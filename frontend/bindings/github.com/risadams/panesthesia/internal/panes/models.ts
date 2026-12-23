@@ -64,7 +64,8 @@ export interface Note {
 
     /**
      * Why it didn't do what was done in the other pane: "missing" if the element isn't there,
-     * "hidden" or "covered" if it is and can't be used, "frame" if it is in a frame of another
+     * "hidden" or "covered" if it is and can't be used, "crowded" if it is too near something else
+     * for a finger, "frame" if it is in a frame of another
      * site, which can't be looked into, and "busy" if the other pane's page was too busy to say
      * what it was. Empty once the pane follows again.
      */
@@ -72,7 +73,7 @@ export interface Note {
 }
 
 /**
- * Pane is one page, at one size.
+ * Pane is one page, and what it is told about where it is.
  */
 export interface Pane {
     "id": number;
@@ -82,4 +83,26 @@ export interface Pane {
      */
     "width": number;
     "height": number;
+
+    /**
+     * Whether it has a touch screen, and so no pointer that hovers. A page not made for phones is
+     * laid out wider and shrunk to fit, as a phone does.
+     */
+    "touch": boolean;
+
+    /**
+     * "light" or "dark". Empty is whatever the system says.
+     */
+    "scheme": string;
+
+    /**
+     * "reduce" or "no-preference". Empty is whatever the system says.
+     */
+    "motion": string;
+
+    /**
+     * The browser it says it is: "iphone", "safari", "android", or empty for the one it is. It is
+     * drawn by Chromium whatever it says.
+     */
+    "agent": string;
 }

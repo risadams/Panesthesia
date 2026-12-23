@@ -14,7 +14,7 @@ import (
 )
 
 // heard has a page write down what it is given, and where.
-const heard = `window.did = []; for (const kind of ['pointerdown', 'click', 'keydown', 'copy', 'paste'])
+const heard = `window.did = []; for (const kind of ['pointerdown', 'pointercancel', 'click', 'keydown', 'copy', 'paste'])
 	addEventListener(kind, e => { if (kind === 'click') e.preventDefault(); if (e.isTrusted) did.push(kind + ' ' + (e.target.closest?.('[data-fixture]')?.dataset.fixture ?? e.target.localName)) }, true); 0`
 
 func click(x, y float64) []Event {
@@ -72,21 +72,35 @@ const pointedAt = `(name => {
 // The pass mark of the syncing proof (docs/PLAN.md): the pointer and a press reach the same
 // element in every pane that shows it, on every fixture page, and nothing in one that doesn't.
 func TestAPressReachesTheSameElementInEveryPane(t *testing.T) {
+	t.Run("with touch screens and mice", func(t *testing.T) { everyPress(t, reference) })
+	mice := slices.Clone(reference)
+	for i := range mice {
+		mice[i].Touch = false
+	}
+	t.Run("with mice", func(t *testing.T) { everyPress(t, mice) })
+}
+
+func everyPress(t *testing.T, panes []Pane) {
 	ctx, s, site := running(t)
+	for _, pane := range panes {
+		if err := s.Change(ctx, pane); err != nil {
+			t.Fatal(err)
+		}
+	}
 	said := collect(s)
 	for _, fixture := range fixtures.Pages() {
 		if _, err := s.Open(ctx, site+fixture.Path); err != nil {
 			t.Fatal(err)
 		}
 		shows := map[int]map[string]bool{}
-		for _, pane := range reference {
+		for _, pane := range panes {
 			ready(ctx, t, s, pane.ID, fixture.Path)
 			ask(ctx, t, s, pane.ID, heard)
 			var all map[string]bool
 			evaluate(ctx, t, s, pane.ID, `Object.fromEntries([...document.querySelectorAll('[data-fixture]')].map(e => [e.dataset.fixture, e.getClientRects().length > 0]))`, &all)
 			shows[pane.ID] = all
 		}
-		reached, refused, hovered, unseen := 0, 0, 0, 0
+		reached, refused, crowded, hovered, unseen := 0, 0, 0, 0, 0
 		for _, from := range []int{1, 5} {
 			names := []string{}
 			for name, shown := range shows[from] {
@@ -104,15 +118,16 @@ func TestAPressReachesTheSameElementInEveryPane(t *testing.T) {
 					const element = document.querySelector('[data-fixture="%s"]')
 					element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
 					const box = element.getClientRects()[0]
-					const x = box.left + Math.min(box.width / 2, 30), y = box.top + Math.min(box.height / 2, 8)
+					const x = box.left + Math.min(box.width / 2, 30) - visualViewport.offsetLeft, y = box.top + Math.min(box.height / 2, 8) - visualViewport.offsetTop
 					return { x, y, name: (%s)(x, y) }
 				})()`, names[i], namedAt), &at)
-				for _, pane := range reference {
+				for _, pane := range panes {
 					ask(ctx, t, s, pane.ID, "did.length = 0")
 				}
 				act(ctx, t, s, from, Event{Kind: "move", X: at.X, Y: at.Y})
-				for _, pane := range reference {
-					if !shows[pane.ID][at.Name] {
+				for _, pane := range panes {
+					// A finger is nowhere until it presses.
+					if !shows[pane.ID][at.Name] || pane.Touch || panes[from-1].Touch {
 						continue
 					}
 					var pointed struct {
@@ -130,16 +145,31 @@ func TestAPressReachesTheSameElementInEveryPane(t *testing.T) {
 					}
 				}
 				act(ctx, t, s, from, click(at.X, at.Y)...)
-				for _, pane := range reference {
+				if panes[from-1].Touch {
+					// A phone takes a finger to mean the nearest thing that can be pressed. Then that
+					// is what the others press.
+					var meant string
+					evaluate(ctx, t, s, from, `(name => document.querySelector('[data-fixture="' + name + '"]')?.matches('a, button, input') ? name : '')((did[0] ?? '').split(' ')[1])`, &meant)
+					if meant != "" && meant != at.Name {
+						t.Logf("%s: a finger on %s in pane %d means %s", fixture.Path, at.Name, from, meant)
+						at.Name = meant
+					}
+				}
+				for _, pane := range panes {
 					got := ask(ctx, t, s, pane.ID, "String(did)")
 					want := fmt.Sprintf(`"pointerdown %[1]s,click %[1]s"`, at.Name)
-					if !shows[pane.ID][at.Name] {
+					switch {
+					case said.of(pane.ID) == "crowded" && pane.Touch:
+						// A finger there would press something else, so there is none.
+						want = `""`
+						crowded++
+					case !shows[pane.ID][at.Name]:
 						want = `""`
 						refused++
 						if said.of(pane.ID) == "" {
 							t.Errorf("%s: %s isn't in pane %d, which doesn't say so", fixture.Path, at.Name, pane.ID)
 						}
-					} else {
+					default:
 						reached++
 					}
 					if got != want {
@@ -148,12 +178,13 @@ func TestAPressReachesTheSameElementInEveryPane(t *testing.T) {
 				}
 			}
 		}
-		t.Logf("%s: %d pressed, %d rightly refused, %d pointed at, %d out of sight", fixture.Path, reached, refused, hovered, unseen)
+		t.Logf("%s: %d pressed, %d rightly refused, %d too crowded for a finger, %d pointed at, %d out of sight", fixture.Path, reached, refused, crowded, hovered, unseen)
 	}
 }
 
 func TestTypingAndThePointerAreFollowed(t *testing.T) {
 	ctx, s, site := running(t)
+	withMice(ctx, t, s)
 	said := collect(s)
 	copied := make(chan string, 20)
 	s.tell.Copied = func(text string) { copied <- text }

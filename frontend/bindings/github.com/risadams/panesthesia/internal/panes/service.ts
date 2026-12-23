@@ -16,6 +16,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * Change sets what a pane emulates. A page learns some of it only as it loads, so if that
+ * changed it is loaded again.
+ */
+export function Change(pane: $models.Pane): $CancellablePromise<void> {
+    return $Call.ByID(675279059, pane);
+}
+
+/**
  * Input passes on what was done in a pane, in order, and has the others do the same. The window
  * sends one batch at a time: two calls at once could swap a press and its release.
  */

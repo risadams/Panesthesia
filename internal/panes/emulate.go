@@ -1,0 +1,288 @@
+package panes
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"runtime"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"github.com/risadams/panesthesia/internal/chromium"
+)
+
+// The sizes a pane can have, in CSS pixels.
+const (
+	least = 200
+	most  = 4000
+)
+
+// told is what a pane's page is told about where it is.
+type told struct {
+	mu       sync.Mutex // Never held during a Call, because what the browser reports needs it.
+	settings []setting
+	frames   map[string]*chromium.Page // Frames from other sites, by session. Each is told by itself.
+
+	touch atomic.Bool
+	scale atomic.Uint64 // How far the browser has shrunk the page to fit, as the bits of a float.
+}
+
+type setting struct {
+	method string
+	params map[string]any
+}
+
+// shrunk returns how large a CSS pixel of the page is drawn, for one of the pane's. It is 1 but
+// for a page that wasn't made for phones, in a pane with touch: that is laid out wider, and
+// shrunk to fit, as a phone does.
+func (t *told) shrunk() float64 {
+	if scale := math.Float64frombits(t.scale.Load()); scale > 0 {
+		return scale
+	}
+	return 1
+}
+
+// identity is the browser a page is told it is in.
+type identity struct {
+	agent, platform string
+	hints           map[string]any // What Chromium says besides. Safari says nothing of the kind.
+}
+
+// identityOf returns what a pane says it is. The names are those in Pane.Agent.
+func identityOf(name string, own *chromium.Browser, system string) (identity, error) {
+	major, _, _ := strings.Cut(own.Version(), ".")
+	hints := func(platform string, mobile bool) map[string]any {
+		brand := "Google Chrome"
+		if strings.Contains(own.Agent, "Edg/") {
+			brand = "Microsoft Edge"
+		}
+		brands := func(version, other string) []map[string]string {
+			return []map[string]string{{"brand": brand, "version": version}, {"brand": "Not/A)Brand", "version": other}, {"brand": "Chromium", "version": version}}
+		}
+		return map[string]any{
+			"brands": brands(major, "8"), "fullVersionList": brands(own.Version(), "8.0.0.0"),
+			"platform": platform, "platformVersion": "", "architecture": "", "model": "", "mobile": mobile,
+		}
+	}
+	switch name {
+	case "":
+		platform := map[string]string{"windows": "Windows", "darwin": "macOS"}[system]
+		if platform == "" {
+			platform = "Linux"
+		}
+		// The browser has no window, and says so in its name. Some sites turn that away.
+		return identity{agent: strings.ReplaceAll(own.Agent, "Headless", ""), hints: hints(platform, false)}, nil
+	case "iphone":
+		return identity{
+			agent:    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+			platform: "iPhone",
+		}, nil
+	case "safari": // An iPad says the same as a Mac.
+		return identity{
+			agent:    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+			platform: "MacIntel",
+		}, nil
+	case "android":
+		return identity{
+			agent:    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + major + ".0.0.0 Mobile Safari/537.36",
+			platform: "Linux armv81",
+			hints:    hints("Android", true),
+		}, nil
+	}
+	return identity{}, fmt.Errorf("there is no browser called %q to be", name)
+}
+
+func (p Pane) check() error {
+	if p.Width < least || p.Width > most || p.Height < least || p.Height > most {
+		return fmt.Errorf("a pane can be from %d to %d pixels each way", least, most)
+	}
+	switch p.Scheme {
+	case "", "light", "dark":
+	default:
+		return fmt.Errorf("there is no colour scheme called %q", p.Scheme)
+	}
+	switch p.Motion {
+	case "", "reduce", "no-preference":
+	default:
+		return fmt.Errorf("there is no motion setting called %q", p.Motion)
+	}
+	return nil
+}
+
+// settings puts what a pane emulates into the browser's terms. Frames are told the same.
+func (p Pane) settings(own *chromium.Browser) ([]setting, error) {
+	who, err := identityOf(p.Agent, own, runtime.GOOS)
+	if err != nil {
+		return nil, err
+	}
+	agent := map[string]any{"userAgent": who.agent}
+	if who.platform != "" {
+		agent["platform"] = who.platform
+	}
+	if who.hints != nil {
+		agent["userAgentMetadata"] = who.hints
+	}
+	touch := map[string]any{"enabled": p.Touch}
+	if p.Touch {
+		touch["maxTouchPoints"] = 5
+	}
+	return []setting{
+		{"Emulation.setTouchEmulationEnabled", touch},
+		// Empty is whatever the system says.
+		{"Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{
+			{"name": "prefers-color-scheme", "value": p.Scheme},
+			{"name": "prefers-reduced-motion", "value": p.Motion},
+		}}},
+		{"Emulation.setUserAgentOverride", agent},
+	}, nil
+}
+
+// emulate has the page be told what the pane says.
+func (p *page) emulate(ctx context.Context, pane Pane, own *chromium.Browser) error {
+	settings, err := pane.settings(own)
+	if err != nil {
+		return err
+	}
+	err = p.Call(ctx, "Emulation.setDeviceMetricsOverride", map[string]any{
+		"width": pane.Width, "height": pane.Height, "deviceScaleFactor": 1,
+		// This is what makes a page that wasn't made for phones wider than one.
+		"mobile": pane.Touch,
+	}, nil)
+	if err != nil {
+		return err
+	}
+	p.told.mu.Lock()
+	p.told.settings = settings
+	frames := make([]*chromium.Page, 0, len(p.told.frames))
+	for _, frame := range p.told.frames {
+		frames = append(frames, frame)
+	}
+	p.told.mu.Unlock()
+	p.told.touch.Store(pane.Touch)
+	for _, setting := range settings {
+		if err := p.Call(ctx, setting.method, setting.params, nil); err != nil {
+			return err
+		}
+		for _, frame := range frames {
+			_ = frame.Send(setting.method, setting.params) // It may have gone meanwhile.
+		}
+	}
+	return nil
+}
+
+// tellFrames has every frame from another site told what the page is. Each runs apart from the
+// page and would otherwise be told the truth. A frame waits until that is done.
+func (p *page) tellFrames(ctx context.Context) error {
+	p.told.frames = map[string]*chromium.Page{}
+	var watch func(of *chromium.Page)
+	watch = func(of *chromium.Page) {
+		of.On("Target.attachedToTarget", func(params json.RawMessage) {
+			var made struct {
+				Session string `json:"sessionId"`
+			}
+			if json.Unmarshal(params, &made) != nil {
+				return
+			}
+			frame := of.Inside(made.Session)
+			p.told.mu.Lock()
+			p.told.frames[made.Session] = frame
+			settings := p.told.settings
+			p.told.mu.Unlock()
+			watch(frame)
+			_ = frame.Send(attach.method, attach.params)
+			for _, setting := range settings {
+				_ = frame.Send(setting.method, setting.params)
+			}
+			_ = frame.Send("Runtime.runIfWaitingForDebugger", nil)
+		})
+		of.On("Target.detachedFromTarget", func(params json.RawMessage) {
+			var gone struct {
+				Session string `json:"sessionId"`
+			}
+			if json.Unmarshal(params, &gone) != nil {
+				return
+			}
+			p.told.mu.Lock()
+			frame := p.told.frames[gone.Session]
+			delete(p.told.frames, gone.Session)
+			p.told.mu.Unlock()
+			if frame != nil {
+				frame.Forget()
+			}
+		})
+	}
+	watch(p.Page)
+	return p.Call(ctx, attach.method, attach.params, nil)
+}
+
+var attach = setting{"Target.setAutoAttach", map[string]any{
+	"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true,
+	"filter": []map[string]any{{"type": "iframe"}, {"type": "worker"}},
+}}
+
+// Change sets what a pane emulates. A page learns some of it only as it loads, so if that
+// changed it is loaded again.
+func (s *Service) Change(ctx context.Context, pane Pane) error {
+	if err := pane.check(); err != nil {
+		return err
+	}
+	page, err := s.page(pane.ID)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	browser := s.browser
+	s.mu.Unlock()
+	if browser == nil {
+		return errors.New("the browser isn't running")
+	}
+	page.mu.Lock()
+	defer page.mu.Unlock()
+	before := page.pane
+	if pane == before {
+		return nil
+	}
+	if err := page.emulate(ctx, pane, browser); err != nil {
+		_ = page.emulate(ctx, before, browser) // All of it or none.
+		return err
+	}
+	page.pane = pane
+	s.mu.Lock()
+	for i := range s.panes {
+		if s.panes[i].ID == pane.ID {
+			s.panes[i] = pane
+		}
+	}
+	s.mu.Unlock()
+	page.settler.again()
+	if pane.Touch != before.Touch || pane.Agent != before.Agent {
+		return page.reload(ctx)
+	}
+	return nil
+}
+
+// reload loads the page again. One that a form led to is asked for afresh, because sending the
+// form a second time could order something twice.
+func (p *page) reload(ctx context.Context) error {
+	var history struct {
+		Current int `json:"currentIndex"`
+		Entries []struct {
+			URL string `json:"url"`
+			By  string `json:"transitionType"`
+		} `json:"entries"`
+	}
+	if err := p.Call(ctx, "Page.getNavigationHistory", nil, &history); err != nil {
+		return err
+	}
+	if history.Current < 0 || history.Current >= len(history.Entries) || history.Entries[history.Current].URL == "about:blank" {
+		return nil
+	}
+	if now := history.Entries[history.Current]; now.By == "form_submit" {
+		address, _, _ := strings.Cut(now.URL, "#") // With one it would only scroll.
+		return p.Call(ctx, "Page.navigate", map[string]any{"url": address}, nil)
+	}
+	return p.Call(ctx, "Page.reload", nil, nil)
+}

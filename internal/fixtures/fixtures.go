@@ -82,6 +82,10 @@ func Handler() http.Handler {
 		mux.HandleFunc("GET "+page.Path, func(w http.ResponseWriter, _ *http.Request) { send(w, "text/html; charset=utf-8", content) })
 		fmt.Fprintf(&list, "<li><a href=%q>%s</a>\n", page.Path, html.EscapeString(page.About))
 	}
+	mux.HandleFunc("GET "+Told, func(w http.ResponseWriter, r *http.Request) { send(w, "text/html; charset=utf-8", told(r)) })
+	mux.HandleFunc("GET "+Unfit, func(w http.ResponseWriter, _ *http.Request) { send(w, "text/html; charset=utf-8", unfit()) })
+	fmt.Fprintf(&list, "<li><a href=%q>What the page was told about where it is</a>\n", Told)
+	fmt.Fprintf(&list, "<li><a href=%q>A page that wasn't made for phones</a>\n", Unfit)
 	index := document("Fixture pages", "", "<ul>\n"+list.String()+"</ul>")
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) { send(w, "text/html; charset=utf-8", index) })
 	mux.HandleFunc("GET /picture/{number}", func(w http.ResponseWriter, r *http.Request) {
@@ -106,7 +110,7 @@ func document(title, style, body string) []byte {
 	return fmt.Appendf(nil, `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <title>%[1]s</title>
 <style>

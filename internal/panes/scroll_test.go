@@ -14,13 +14,14 @@ import (
 // says how far the page can still go.
 const atTop = `(() => {
 	const across = [...document.querySelectorAll('[data-fixture]')].map(e => [e.dataset.fixture, e.getBoundingClientRect()])
-		.filter(([, box]) => box.width > 0 && box.top <= 3 && box.bottom > 3).sort((a, b) => a[1].height - b[1].height)
-	return { names: across.map(([name]) => name), y: scrollY, most: document.documentElement.scrollHeight - document.documentElement.clientHeight }
+		.filter(([, box]) => box.width > 0 && box.top - visualViewport.offsetTop <= 3 && box.bottom - visualViewport.offsetTop > 3).sort((a, b) => a[1].height - b[1].height)
+	return { names: across.map(([name]) => name), y: visualViewport.pageTop, most: document.documentElement.scrollHeight - visualViewport.height, scale: visualViewport.scale }
 })()`
 
 type top struct {
 	Names   []string
 	Y, Most float64
+	Scale   float64 // Of a page that was shrunk to fit, which the wheel turns by less.
 }
 
 // wheel turns the wheel over the middle of a pane.
@@ -47,7 +48,7 @@ func TestEveryPaneScrollsToTheSameContent(t *testing.T) {
 					continue
 				}
 				goal := math.Round(at.Most * share)
-				act(ctx, t, s, leader.ID, wheel(leader, 0, goal-at.Y))
+				act(ctx, t, s, leader.ID, wheel(leader, 0, (goal-at.Y)*at.Scale))
 				eventually(ctx, t, fixture.Path+" is scrolled", func() bool {
 					evaluate(ctx, t, s, leader.ID, atTop, &at)
 					return math.Abs(at.Y-goal) < 1.5
@@ -197,6 +198,7 @@ func TestAScrollInTheMiddleOfAClick(t *testing.T) {
 // Scrolling moves the page under the pointer, so the pointer has to find its place again.
 func TestThePointerIsRightAfterAScroll(t *testing.T) {
 	ctx, s, site := running(t)
+	withMice(ctx, t, s)
 	if _, err := s.Open(ctx, site+"/text"); err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +213,7 @@ func TestThePointerIsRightAfterAScroll(t *testing.T) {
 	for _, distance := range []float64{1500, 900} {
 		var before, on pointed
 		evaluate(ctx, t, s, 1, pointedAt+`("title")`, &before)
-		act(ctx, t, s, 1, wheel(Pane{1, 120, 120}, 0, distance))
+		act(ctx, t, s, 1, wheel(Pane{Width: 120, Height: 120}, 0, distance))
 		eventually(ctx, t, "the pane that scrolled points at something else", func() bool {
 			evaluate(ctx, t, s, 1, pointedAt+`("title")`, &on)
 			return on.On != before.On && on.On != ""

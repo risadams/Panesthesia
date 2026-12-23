@@ -47,6 +47,8 @@ test('a pane says when it has not followed', async ({ page, open }) => {
   const before = await canvas.boundingBox()
   await say(page, 'followed', { pane: 1, problem: 'hidden' })
   await expect(pane.getByRole('status')).toHaveText('Hidden at this size')
+  // There is room for all of it, even in a phone's pane at half its size.
+  expect(await pane.getByRole('status').evaluate((note) => note.scrollWidth <= note.clientWidth)).toBe(true)
   await expect(page.getByText('Hidden at this size')).toHaveCount(1)
   expect(await canvas.boundingBox()).toEqual(before) // Nothing moves under the pointer.
   await say(page, 'followed', { pane: 1, problem: '' })

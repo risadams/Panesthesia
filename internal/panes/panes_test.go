@@ -141,11 +141,25 @@ func ask(ctx context.Context, t *testing.T, s *Service, id int, expression strin
 
 func eventually(ctx context.Context, t *testing.T, what string, happened func() bool) {
 	t.Helper()
+	// The slowest runner takes a few seconds, and a test that waits a minute hides the rest.
+	patience, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
 	for !happened() {
 		select {
-		case <-ctx.Done():
+		case <-patience.Done():
 			t.Fatalf("never happened: %s", what)
 		case <-time.After(20 * time.Millisecond):
+		}
+	}
+}
+
+// withMice takes the touch screens away, for a test of pointers that hover.
+func withMice(ctx context.Context, t *testing.T, s *Service) {
+	t.Helper()
+	for _, pane := range reference {
+		pane.Touch = false
+		if err := s.Change(ctx, pane); err != nil {
+			t.Fatal(err)
 		}
 	}
 }
