@@ -193,3 +193,41 @@ func TestAScrollInTheMiddleOfAClick(t *testing.T) {
 		t.Errorf("got %s, want %s", got, want)
 	}
 }
+
+// Scrolling moves the page under the pointer, so the pointer has to find its place again.
+func TestThePointerIsRightAfterAScroll(t *testing.T) {
+	ctx, s, site := running(t)
+	if _, err := s.Open(ctx, site+"/text"); err != nil {
+		t.Fatal(err)
+	}
+	for _, pane := range reference {
+		ready(ctx, t, s, pane.ID, "/text")
+	}
+	type pointed struct {
+		On    string
+		Sight bool
+	}
+	act(ctx, t, s, 1, Event{Kind: "move", X: 60, Y: 60})
+	for _, distance := range []float64{1500, 900} {
+		var before, on pointed
+		evaluate(ctx, t, s, 1, pointedAt+`("title")`, &before)
+		act(ctx, t, s, 1, wheel(Pane{1, 120, 120}, 0, distance))
+		eventually(ctx, t, "the pane that scrolled points at something else", func() bool {
+			evaluate(ctx, t, s, 1, pointedAt+`("title")`, &on)
+			return on.On != before.On && on.On != ""
+		})
+		for _, pane := range reference[1:] {
+			var got pointed
+			for deadline := time.Now().Add(3 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+				evaluate(ctx, t, s, pane.ID, fmt.Sprintf("%s(%q)", pointedAt, on.On), &got)
+				if got.On == on.On || !got.Sight && got.On == "" {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Errorf("after %v, pane %d points at %q, want %q", distance, pane.ID, got.On, on.On)
+					break
+				}
+			}
+		}
+	}
+}

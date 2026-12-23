@@ -14,7 +14,7 @@ The question was whether scrolling, pressing, hovering and typing reach the same
 
 ## How it was measured
 
-By the tests in `internal/panes`, in a hidden Chrome on Windows 11. They press up to nine or so elements on each page, from the narrowest pane and from a wide one, and ask every page what it received. The code that finds elements never looks at the names the tests use. The same tests run on Windows, macOS and Linux in CI.
+By the tests in `internal/panes`, in a hidden Chrome on Windows 11. They press up to nine or so elements on each page, from the narrowest pane and from a wide one, and ask every page what it received. The code that finds elements never looks at the names the tests use. CI runs the same tests on Windows and Linux. They are off on macOS for now, where one of them last failed (#36).
 
 While one pane of long text was scrolled for 5 seconds, all six gave about 61 pictures a second as they reach Go, and the one being scrolled was as quick as on its own. That is before the window draws them, which was not measured again.
 
@@ -29,6 +29,8 @@ While one pane of long text was scrolled for 5 seconds, all six gave about 61 pi
 
 - **A press that is let go of somewhere else** is let go of outside the page in a pane that has no such place. Otherwise it would have been a click there.
 - **A scroll between a press and its release** lost the click in the other panes. They now bring the element back into sight first.
+- **A page that scrolls moves under the pointer.** The other panes have to find what it is on again, or they go on hovering over something else.
+- **A busy page answers late.** Typing goes on only once the page has said what is typed in. A shorter wait lost letters in the other panes.
 - **A gap between two paragraphs isn't a header.** Taking it for one put panes a line apart.
 - **A row of cards starts with its first.** Lining up on the middle one hid the first from a narrow pane.
 

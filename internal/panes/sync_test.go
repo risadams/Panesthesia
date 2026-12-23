@@ -274,17 +274,18 @@ func TestAPaneThatIsStuckHoldsUpNoOther(t *testing.T) {
 		ready(ctx, t, s, pane.ID, "/moved")
 	}
 	stuck, _ := s.page(3)
+	start := time.Now()
 	if err := stuck.Send("Runtime.evaluate", map[string]any{"expression": "for (const end = Date.now() + 3000; Date.now() < end;);"}); err != nil {
 		t.Fatal(err)
 	}
 	ask(ctx, t, s, 1, "document.querySelector('input').focus()")
-	start := time.Now()
 	for range 5 {
 		if err := s.Input(ctx, 1, letter("a", 0)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if took := time.Since(start); took > time.Second {
+	// It is stuck for 3 seconds, so anything less didn't wait for it.
+	if took := time.Since(start); took > 2500*time.Millisecond {
 		t.Errorf("five letters took %v", took)
 	}
 	repeated(ctx, t, s)
@@ -308,6 +309,28 @@ func TestDescribingAFocusThatIsTheSame(t *testing.T) {
 		}
 		if same := string(got) == `"same"`; same != want {
 			t.Errorf("%d: got %s", i, got)
+		}
+	}
+}
+
+// A page that is busy for a while takes its time to say what is typed in. The others wait for it.
+func TestTypingInABusyPageIsFollowed(t *testing.T) {
+	ctx, s, site := running(t)
+	if _, err := s.Open(ctx, site+"/moved"); err != nil {
+		t.Fatal(err)
+	}
+	for _, pane := range reference {
+		ready(ctx, t, s, pane.ID, "/moved")
+	}
+	ask(ctx, t, s, 1, "document.querySelector('input').focus()")
+	busy, _ := s.page(1)
+	if err := busy.Send("Runtime.evaluate", map[string]any{"expression": "for (const end = Date.now() + 1000; Date.now() < end;);"}); err != nil {
+		t.Fatal(err)
+	}
+	act(ctx, t, s, 1, slices.Concat(letter("o", 0), letter("k", 0))...)
+	for _, pane := range reference {
+		if got := ask(ctx, t, s, pane.ID, "document.querySelector('input').value"); got != `"ok"` {
+			t.Errorf("pane %d has %s", pane.ID, got)
 		}
 	}
 }

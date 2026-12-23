@@ -15,8 +15,9 @@ import (
 type Note struct {
 	Pane int `json:"pane"`
 	// Why it didn't do what was done in the other pane: "missing" if the element isn't there,
-	// "hidden" or "covered" if it is and can't be used, and "frame" if it is in a frame of another
-	// site, which can't be looked into. Empty once the pane follows again.
+	// "hidden" or "covered" if it is and can't be used, "frame" if it is in a frame of another
+	// site, which can't be looked into, and "busy" if the other pane's page was too busy to say
+	// what it was. Empty once the pane follows again.
 	Problem string `json:"problem"`
 }
 
@@ -24,8 +25,9 @@ type Note struct {
 type action struct {
 	leader *page
 	event  Event
-	target json.RawMessage // What it was done to, as page.js describes it. Null if that can't be known.
-	same   bool            // Whether that is what the last typing was done to.
+	target json.RawMessage // What it was done to, as page.js describes it. Null if it is in another site's frame,
+	// and empty if the page never said.
+	same bool // Whether that is what the last typing was done to.
 
 	scroller int // For a scroll, page.js's number for what was scrolled.
 }
@@ -41,6 +43,9 @@ type following struct {
 	waiting []action
 	busy    bool
 	notes   map[int]string
+
+	pointer *action     // The leader's pointer, when no button is held.
+	again   *time.Timer // Finds the pointer's place again after a scroll.
 }
 
 // lead says that a pane is being used, and returns whether others follow it.
@@ -110,16 +115,17 @@ func (s *Service) note(id int, problem string) {
 }
 
 const (
-	// describing is how long a page is given to say what an event is for. The event waits.
-	describing = 300 * time.Millisecond
+	// describing is how long a page is given to say what an event is for. The event waits, which
+	// costs little: a page too busy to answer is too busy to deal with the event as well.
+	describing = 2 * time.Second
+	// resting is how long after a scroll the pointer finds its place again.
+	resting = 100 * time.Millisecond
 	// repeating is how long one pane may take over one event. The others wait.
 	repeating = 5 * time.Second
 	// appearing is how long an element is given to turn up in a page that has loaded. Menus and
 	// the like take a moment.
 	appearing = 300 * time.Millisecond
 )
-
-var unknown = json.RawMessage("null")
 
 // target describes what an event is about to be done to, and says whether it is what the last
 // typing was done to.
@@ -140,7 +146,7 @@ func (s *Service) target(ctx context.Context, page *page, event Event) (target j
 		s.sync.mu.Unlock()
 		err = page.inWorld(ctx, "describeFocus", &target, anew)
 		if err != nil {
-			target = unknown
+			target = nil
 		}
 		s.sync.mu.Lock()
 		defer s.sync.mu.Unlock()
@@ -153,7 +159,7 @@ func (s *Service) target(ctx context.Context, page *page, event Event) (target j
 		}
 	}
 	if err != nil {
-		return unknown, false
+		return nil, false
 	}
 	return target, false
 }
@@ -163,6 +169,52 @@ func (s *Service) follow(next action) {
 	f := &s.sync
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.point(next)
+	s.queue(next)
+}
+
+// queue puts an action in line, and sees that it is dealt with. s.sync.mu is held.
+func (s *Service) queue(next action) {
+	s.sync.add(next)
+	if !s.sync.busy {
+		s.sync.busy = true
+		go s.repeatAll()
+	}
+}
+
+// point keeps track of where the leader's pointer is. f.mu is held.
+func (f *following) point(next action) {
+	switch next.event.Kind {
+	case "press":
+		f.pointer = nil
+	case "move", "release":
+		f.pointer = nil
+		if next.event.Held == 0 {
+			f.pointer = &action{leader: next.leader, event: Event{Kind: "move", X: next.event.X, Y: next.event.Y, Keys: next.event.Keys}}
+		}
+	}
+}
+
+// pointAgain has the panes find what the pointer is on, a moment after they were scrolled. The
+// page moved under it, in the leader too, and nobody moved it.
+func (s *Service) pointAgain(leader *page) {
+	f := &s.sync
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.again != nil {
+		f.again.Stop()
+	}
+	f.again = time.AfterFunc(resting, func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if f.pointer != nil && f.pointer.leader == leader && f.leader == leader.pane.ID && !f.apart[f.leader] {
+			s.queue(*f.pointer)
+		}
+	})
+}
+
+// add puts an action in line. f.mu is held.
+func (f *following) add(next action) {
 	passing := func(a action) bool { return a.event.Kind == "move" || a.event.Kind == "scroll" }
 	for i := len(f.waiting) - 1; i >= 0 && passing(next) && passing(f.waiting[i]); i-- {
 		if next.replaces(f.waiting[i]) {
@@ -171,10 +223,6 @@ func (s *Service) follow(next action) {
 		}
 	}
 	f.waiting = append(f.waiting, next)
-	if !f.busy {
-		f.busy = true
-		go s.repeatAll()
-	}
 }
 
 func (s *Service) repeatAll() {
@@ -198,7 +246,7 @@ func (s *Service) repeatAll() {
 		if next.event.Kind == "move" {
 			// This is described late, so that the pointer is never held up by it.
 			if next.leader.inWorld(ctx, "describe", &next.target, next.event.X, next.event.Y) != nil {
-				next.target = unknown
+				next.target = nil
 			}
 		}
 		var all sync.WaitGroup
@@ -211,6 +259,9 @@ func (s *Service) repeatAll() {
 		}
 		all.Wait()
 		cancel()
+		if next.event.Kind == "scroll" {
+			s.pointAgain(next.leader)
+		}
 	}
 }
 
@@ -302,7 +353,10 @@ func (p *page) focus(ctx context.Context, next action) string {
 
 // look asks page.js for an element, and if it matters, again for a while if it isn't there.
 func (p *page) look(ctx context.Context, matters bool, target json.RawMessage, function string, arguments ...any) answer {
-	if len(target) == 0 || string(target) == "null" {
+	switch string(target) {
+	case "":
+		return answer{Problem: "busy"}
+	case "null":
 		return answer{Problem: "frame"}
 	}
 	for start := time.Now(); ; {
