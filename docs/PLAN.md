@@ -104,6 +104,6 @@ Streaming came first, because the other three are built on it. It passed on 2026
 - **Issues to PRs.** Each issue gets its own branch, named `<issue#>-short-slug`, and one PR that says `Closes #N` and is squash-merged into `main`.
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/).
 - **Versioning.** Semver, from `0.1.0`.
-- **Testing.** Go tests run against generated fixture pages served on this machine, never a live site. risadams.com and gitrevenge.com are checked by hand. CI runs on Windows, macOS and Linux.
+- **Testing.** Go tests run against generated fixture pages served on this machine, never a live site. risadams.com and gitrevenge.com are checked by hand. CI runs on Windows, macOS and Linux. The tests are off on macOS for now, where the app is only built (#36).
 - **Linting.** `golangci-lint`, `svelte-check` and `eslint`.
 - **Licence.** Apache-2.0.
