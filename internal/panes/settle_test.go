@@ -3,6 +3,8 @@ package panes
 import (
 	"context"
 	"errors"
+	"slices"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -11,7 +13,9 @@ import (
 // watched is a settler whose pictures are words. Sharp ones are in capitals.
 type watched struct {
 	*settler
-	page  string // What the page would be drawn as, sharp.
+
+	mu    sync.Mutex // The settler works on its own time, so everything below is shared with it.
+	page  string     // What the page would be drawn as, sharp.
 	fails error
 	shown []string
 	took  int
@@ -20,34 +24,57 @@ type watched struct {
 func watch() *watched {
 	w := &watched{}
 	w.settler = &settler{
-		show: func(picture []byte) { w.shown = append(w.shown, string(picture)) },
+		show: func(picture []byte) {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			w.shown = append(w.shown, string(picture))
+		},
 		still: func(context.Context) ([]byte, error) {
+			w.mu.Lock()
 			w.took++
-			page := w.page
+			page, fails := w.page, w.fails
+			w.mu.Unlock()
 			time.Sleep(50 * time.Millisecond) // About what the browser takes.
-			return []byte(page), w.fails
+			return []byte(page), fails
 		},
 	}
 	return w
 }
 
-func (w *watched) change(stream, sharp string) {
+// becomes changes the page without the browser streaming it.
+func (w *watched) becomes(sharp string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	w.page = sharp
+}
+
+func (w *watched) change(stream, sharp string) {
+	w.becomes(sharp)
 	w.stream([]byte(stream))
+}
+
+func (w *watched) forget() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.shown = nil
+}
+
+func (w *watched) expectTaken(t *testing.T, want int) {
+	t.Helper()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.took != want {
+		t.Errorf("%d sharp pictures were taken, want %d", w.took, want)
+	}
 }
 
 func (w *watched) expect(t *testing.T, what string, want ...string) {
 	t.Helper()
 	synctest.Wait()
-	if len(w.shown) != len(want) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !slices.Equal(w.shown, want) {
 		t.Errorf("%s: showed %q, want %q", what, w.shown, want)
-	} else {
-		for i := range want {
-			if w.shown[i] != want[i] {
-				t.Errorf("%s: showed %q, want %q", what, w.shown, want)
-				break
-			}
-		}
 	}
 	w.shown = nil
 }
@@ -65,9 +92,7 @@ func TestAPaneStreamsWhileItMovesAndIsSharpOnceStill(t *testing.T) {
 		// One to show, one to check, and no more for as long as nothing changes.
 		time.Sleep(time.Minute)
 		w.expect(t, "still still")
-		if w.took != 2 {
-			t.Errorf("%d sharp pictures were taken, want 2", w.took)
-		}
+		w.expectTaken(t, 2)
 	})
 }
 
@@ -80,9 +105,7 @@ func TestTheStreamRepeatingItselfIsNoChange(t *testing.T) {
 		w.change("a", "A")
 		time.Sleep(2 * time.Second)
 		w.expect(t, "the same again")
-		if w.took != 2 {
-			t.Errorf("%d sharp pictures were taken, want 2", w.took)
-		}
+		w.expectTaken(t, 2)
 	})
 }
 
@@ -91,7 +114,7 @@ func TestASmallChangeToASharpPaneStaysSharp(t *testing.T) {
 		w := watch()
 		w.change("a", "A")
 		time.Sleep(time.Second)
-		w.shown = nil
+		w.forget()
 		w.change("caret", "CARET")
 		time.Sleep(time.Second)
 		w.expect(t, "a caret", "CARET")
@@ -107,7 +130,7 @@ func TestMovementIsShownFromItsSecondPicture(t *testing.T) {
 		w := watch()
 		w.change("a", "A")
 		time.Sleep(time.Second)
-		w.shown = nil
+		w.forget()
 		for _, picture := range []string{"b", "c", "d"} {
 			w.change(picture, "D")
 			time.Sleep(16 * time.Millisecond)
@@ -121,7 +144,7 @@ func TestAChangeAfterThePointerIsShownAtOnce(t *testing.T) {
 		w := watch()
 		w.change("a", "A")
 		time.Sleep(time.Second)
-		w.shown = nil
+		w.forget()
 		w.touch()
 		w.change("pressed", "PRESSED")
 		w.expect(t, "a press", "pressed")
@@ -145,8 +168,10 @@ func TestAChangeThatCantBeDrawnSharpIsShownAnyway(t *testing.T) {
 		w := watch()
 		w.change("a", "A")
 		time.Sleep(time.Second)
-		w.shown = nil
+		w.forget()
+		w.mu.Lock()
 		w.fails = errors.New("no")
+		w.mu.Unlock()
 		w.change("b", "B")
 		time.Sleep(time.Second)
 		w.expect(t, "a failure", "b")
@@ -171,7 +196,7 @@ func TestAChangeSwallowedByTheSharpPictureIsFound(t *testing.T) {
 		w := watch()
 		w.change("a", "A")
 		time.Sleep(calm + 10*time.Millisecond) // The sharp picture of "a" is being taken.
-		w.page = "B"
+		w.becomes("B")
 		time.Sleep(2 * time.Second)
 		w.expect(t, "a swallowed change", "a", "A", "B")
 	})
@@ -182,11 +207,13 @@ func TestAPressThatPutsThePageBackIsShown(t *testing.T) {
 		w := watch()
 		w.change("a", "A")
 		time.Sleep(calm - 10*time.Millisecond)
-		w.page = "B" // Just before the sharp picture, which is the first to show it.
+		w.becomes("B") // Just before the sharp picture, which is the first to show it.
 		time.Sleep(20 * time.Millisecond)
 		w.touch()
 		w.change("a", "A")
 		time.Sleep(time.Second)
+		w.mu.Lock()
+		defer w.mu.Unlock()
 		if got := w.shown[len(w.shown)-1]; got != "A" {
 			t.Errorf("it is left showing %q: %q", got, w.shown)
 		}
@@ -198,9 +225,9 @@ func TestAPressIsSeenEvenIfTheBrowserStreamsNothing(t *testing.T) {
 		w := watch()
 		w.change("a", "A")
 		time.Sleep(time.Second)
-		w.shown = nil
+		w.forget()
 		w.touch()
-		w.page = "B"
+		w.becomes("B")
 		time.Sleep(time.Second)
 		w.expect(t, "an unreported press", "B")
 	})
@@ -217,9 +244,7 @@ func TestTheEchoOfASharpPictureIsNotShown(t *testing.T) {
 		w.stream([]byte("a"))
 		time.Sleep(time.Minute)
 		w.expect(t, "an echo", "a", "A")
-		if w.took != 2 {
-			t.Errorf("%d sharp pictures were taken, want 2", w.took)
-		}
+		w.expectTaken(t, 2)
 	})
 }
 

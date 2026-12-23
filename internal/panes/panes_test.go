@@ -189,10 +189,14 @@ func TestPicturesAreAsLargeAsThePaneIsShown(t *testing.T) {
 		}
 	}
 	number := uint32(0)
-	// This page never settles. The last is larger than the pane, and the stream stops at the
-	// pane's own size.
-	for _, test := range []struct{ width, height, want int }{{320, 200, 320}, {640, 400, 640}, {2560, 1600, 1280}} {
-		if err := s.Show(ctx, 5, test.width, test.height); err != nil {
+	// This page never settles, so these all come from the stream. It is at normal density on a
+	// dense screen, and never larger than the pane.
+	for _, test := range []struct {
+		width, height int
+		density       float64
+		want          int
+	}{{320, 200, 1, 320}, {640, 400, 1, 640}, {960, 600, 2, 480}, {2560, 1600, 1, 1280}} {
+		if err := s.Show(ctx, 5, test.width, test.height, test.density); err != nil {
 			t.Fatal(err)
 		}
 		var config image.Config
@@ -202,7 +206,7 @@ func TestPicturesAreAsLargeAsThePaneIsShown(t *testing.T) {
 		})
 	}
 	// Out of sight, it stops. A picture or two may already be on the way.
-	if err := s.Show(ctx, 5, 0, 0); err != nil {
+	if err := s.Show(ctx, 5, 0, 0, 1); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(200 * time.Millisecond)
@@ -299,7 +303,7 @@ func TestASettledPaneIsDrawnForTheScreensOwnPixels(t *testing.T) {
 	number := uint32(0)
 	for _, scale := range []float64{0.5, 1, 2} {
 		width, height := int(768*scale), int(1024*scale)
-		if err := s.Show(ctx, 3, width, height); err != nil {
+		if err := s.Show(ctx, 3, width, height, 1); err != nil {
 			t.Fatal(err)
 		}
 		var picture image.Image
@@ -347,7 +351,7 @@ func TestEveryPressShowsInEveryPane(t *testing.T) {
 		eventually(ctx, t, "the page is ready", func() bool {
 			return ask(ctx, t, s, pane.ID, "location.pathname + document.readyState") == `"/flashcomplete"`
 		})
-		if err := s.Show(ctx, pane.ID, pane.Width/2, pane.Height/2); err != nil {
+		if err := s.Show(ctx, pane.ID, pane.Width/2, pane.Height/2, 1); err != nil {
 			t.Fatal(err)
 		}
 	}

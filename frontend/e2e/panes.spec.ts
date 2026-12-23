@@ -54,11 +54,24 @@ test('asks for pictures at the size they are drawn', async ({ page, open }) => {
   const backend = await open(answers)
   const last = (id: number) => backend.calls.filter(([name, pane]) => name === 'panes.Show' && pane === id).at(-1)?.slice(2)
 
-  await expect.poll(() => last(1)).toEqual([200, 150])
-  await expect.poll(() => last(2)).toEqual([400, 300])
+  await expect.poll(() => last(1)).toEqual([200, 150, 1])
+  await expect.poll(() => last(2)).toEqual([400, 300, 1])
 
   await page.getByLabel('Zoom').selectOption('100%')
-  await expect.poll(() => last(1)).toEqual([400, 300])
+  await expect.poll(() => last(1)).toEqual([400, 300, 1])
+})
+
+test.describe('on a dense screen', () => {
+  test.use({ deviceScaleFactor: 2 })
+
+  test("asks for pictures in the screen's own pixels", async ({ page, open }) => {
+    await servePictures(page, Buffer.alloc(0))
+    const backend = await open(answers)
+    await expect.poll(() => backend.calls.filter(([name, pane]) => name === 'panes.Show' && pane === 1).at(-1)?.slice(2)).toEqual([400, 300, 2])
+    // The canvas covers exactly that many of them.
+    const box = await page.getByLabel('The page at 400 by 300').boundingBox()
+    expect([box!.width, box!.height]).toEqual([200, 150])
+  })
 })
 
 test('asks for no pictures of a pane out of sight', async ({ page, open }) => {
@@ -67,11 +80,11 @@ test('asks for no pictures of a pane out of sight', async ({ page, open }) => {
   const backend = await open(answers)
   const last = (id: number) => backend.calls.filter(([name, pane]) => name === 'panes.Show' && pane === id).at(-1)?.slice(2)
 
-  await expect.poll(() => last(1)).toEqual([200, 150])
-  await expect.poll(() => last(2)).toEqual([400, 300])
+  await expect.poll(() => last(1)).toEqual([200, 150, 1])
+  await expect.poll(() => last(2)).toEqual([400, 300, 1])
 
   await page.locator('main').evaluate((row) => row.scrollTo(1000, 0))
-  await expect.poll(() => last(1)).toEqual([0, 0])
+  await expect.poll(() => last(1)).toEqual([0, 0, 1])
 })
 
 test("passes the pointer on in the pane's own pixels", async ({ page, open }) => {

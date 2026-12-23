@@ -35,13 +35,13 @@
   const density = $derived(devicePixelRatio.current ?? 1)
   const pixels = $derived({ width: Math.round(pane.width * zoom * density), height: Math.round(pane.height * zoom * density) })
 
-  // The browser makes pictures at the size they are drawn, and none for a pane out of sight.
+  // The browser makes pictures for the size they are drawn, and none for a pane out of sight.
   const show = $derived.by(() => {
     const id = pane.id
-    return newestOnly(({ width, height }: { width: number; height: number }) => Panes.Show(id, width, height))
+    return newestOnly(({ width, height, density }: { width: number; height: number; density: number }) => Panes.Show(id, width, height, density))
   })
   $effect(() => {
-    show(inSight ? pixels : { width: 0, height: 0 })
+    show(inSight ? { ...pixels, density } : { width: 0, height: 0, density })
   })
 
   const point = $derived.by(() => {

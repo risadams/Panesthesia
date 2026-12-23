@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"sync"
 	"time"
@@ -42,6 +43,7 @@ type page struct {
 
 	mu            sync.Mutex // Held while the capture changes, so that two changes never mix.
 	width, height int        // The size it is shown at, in the screen's pixels. Zero out of sight.
+	density       float64    // How many of the screen's pixels make one of the window's.
 }
 
 // NewService returns the panes. They are drawn by the browser that find returns, with its
@@ -162,16 +164,16 @@ func (s *Service) Open(ctx context.Context, typed string) (string, error) {
 	return full, failed
 }
 
-// Show says how large a pane is on the screen, in the screen's own pixels. Zero stops its
-// pictures, for a pane that is out of sight.
-func (s *Service) Show(ctx context.Context, id, width, height int) error {
+// Show says how large a pane is on the screen, in the screen's own pixels, and how many of those
+// make one of the window's. Zero stops its pictures, for a pane that is out of sight.
+func (s *Service) Show(ctx context.Context, id, width, height int, density float64) error {
 	page, err := s.page(id)
 	if err != nil {
 		return err
 	}
 	page.mu.Lock()
 	defer page.mu.Unlock()
-	if width == page.width && height == page.height {
+	if width == page.width && height == page.height && density == page.density {
 		return nil
 	}
 	if page.width > 0 {
@@ -184,8 +186,8 @@ func (s *Service) Show(ctx context.Context, id, width, height int) error {
 	if width <= 0 || height <= 0 {
 		return nil
 	}
-	page.width, page.height = width, height
-	if err := page.stream(ctx, width, height); err != nil {
+	page.width, page.height, page.density = width, height, density
+	if err := page.stream(ctx); err != nil {
 		page.width, page.height = 0, 0
 		return err
 	}
@@ -193,10 +195,14 @@ func (s *Service) Show(ctx context.Context, id, width, height int) error {
 	return nil
 }
 
-// stream starts the browser sending pictures as the page changes. It never sends one larger than
-// the pane, however dense the screen is. That is what still is for.
-func (p *page) stream(ctx context.Context, width, height int) error {
-	width, height = min(width, p.pane.Width), min(height, p.pane.Height)
+// stream starts the browser sending pictures as the page changes. They are at normal density,
+// however dense the screen is: at double density they are four times the size, and six panes
+// scroll at under half the speed (ADR 0002). What makes a pane sharp is still, once it settles.
+func (p *page) stream(ctx context.Context) error {
+	normal := func(pixels, most int) int {
+		return min(max(1, int(math.Round(float64(pixels)/max(1, p.density)))), most)
+	}
+	width, height := normal(p.width, p.pane.Width), normal(p.height, p.pane.Height)
 	for {
 		err := p.Call(ctx, "Page.startScreencast",
 			map[string]any{"format": "jpeg", "quality": 85, "maxWidth": width, "maxHeight": height}, nil)
