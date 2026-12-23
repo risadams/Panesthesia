@@ -39,6 +39,8 @@ wails3 dev
 wails3 build
 ```
 
+On Windows, `./run-dev.ps1` checks the tools, makes a development build and launches it. `-Restart` closes a running Panesthesia first. `-Dev` runs `wails3 dev` instead, and `-NoLaunch` only builds.
+
 The Go binary embeds `frontend/dist`, so Go tools can't compile the app until `wails3 build` has run once.
 
 To run the linters, and then every test:
