@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { say } from './backend'
 import { expect, test } from './support'
 
 const answers = {
@@ -13,13 +13,6 @@ const answers = {
 test.beforeEach(async ({ page }) => {
   await page.route('**/frames?*', () => undefined) // Left waiting, as Go leaves it.
 })
-
-/** Has Go say something, as Wails passes it on. */
-function say(page: Page, name: string, data: unknown) {
-  return page.evaluate((event) => {
-    ;(window as unknown as { _wails: { dispatchWailsEvent: (event: unknown) => void } })._wails.dispatchWailsEvent(event)
-  }, { name, data })
-}
 
 test('panes are synced unless they are set apart', async ({ page, open }) => {
   const backend = await open(answers)

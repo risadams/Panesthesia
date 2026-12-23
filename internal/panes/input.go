@@ -14,7 +14,7 @@ import (
 type Event struct {
 	// "move", "press", "release" or "wheel" for the pointer, "keydown" or "keyup" for a key,
 	// "compose" for a word an input method hasn't finished, "text" for text that came without
-	// keys, and "paste".
+	// keys, and "paste". "choose" is the answer to an Ask.
 	Kind string `json:"kind"`
 	Keys int    `json:"keys,omitempty"` // Held down: Alt 1, Control 2, Meta 4, Shift 8.
 
@@ -31,7 +31,9 @@ type Event struct {
 	KeyCode  int    `json:"keyCode,omitempty"`
 	Location int    `json:"location,omitempty"`
 	Repeat   bool   `json:"repeat,omitempty"`
-	Text     string `json:"text,omitempty"` // What the key types, or what is composed or pasted.
+	// What the key types, or what is composed, pasted or chosen. For a drop-down that is the
+	// option's place in the list, from 0.
+	Text string `json:"text,omitempty"`
 }
 
 const (
@@ -57,7 +59,9 @@ func (s *Service) Input(ctx context.Context, id int, events []Event) error {
 		event.X, event.Y = event.X/shrunk, event.Y/shrunk
 		// What it is done to has to be described first, because doing it can change the page.
 		next := action{leader: page, event: event}
-		if followed {
+		if event.Kind == "choose" {
+			next.target = s.choose(ctx, page, event.Text)
+		} else if followed {
 			next.target, next.same = s.target(ctx, page, event)
 		}
 		if err := s.do(ctx, page, event); err != nil {
@@ -80,8 +84,11 @@ const handling = 500 * time.Millisecond
 
 // do gives a page one event.
 func (s *Service) do(ctx context.Context, page *page, event Event) error {
-	if event.Kind == "paste" {
+	switch event.Kind {
+	case "paste":
 		return s.paste(ctx, page, event.Text)
+	case "choose": // Input does this, because it knows what it is about.
+		return nil
 	}
 	put := func(event Event) (string, map[string]any, error) { return command(event, runtime.GOOS) }
 	if page.told.touch.Load() {

@@ -110,7 +110,9 @@ func running(t *testing.T) (context.Context, *Service, string) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	t.Cleanup(cancel)
-	s := NewService(chromium.Find, filepath.Join(t.TempDir(), "profile"), Tell{func(string) {}, func(Note) {}})
+	s := NewService(chromium.Find, filepath.Join(t.TempDir(), "profile"), Tell{
+		Copied: func(string) {}, Followed: func(Note) {}, Asked: func(Ask) {}, Tipped: func(Tip) {},
+	})
 	t.Cleanup(func() { _ = s.ServiceShutdown() })
 	if _, err := s.Panes(ctx); err != nil {
 		t.Fatal(err)

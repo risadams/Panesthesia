@@ -602,6 +602,208 @@
     sight.addEventListener('scroll', note, { passive: true })
   }
 
+  // What the browser opens outside the page is in no picture of it: the options of a drop-down, a
+  // calendar, the colours, suggestions and tooltips. So the app is told what they hold, shows its
+  // own, and says what was chosen.
+
+  const OPENED = 'select:open, input:open'
+  const MANY = 5000
+
+  /** What an element is found through, from the page down. */
+  function rootsOf(element) {
+    const roots = []
+    for (let at = element; at; ) {
+      const root = at.getRootNode()
+      roots.unshift({ root, element: at })
+      at = root === document ? null : (root.host ?? root.defaultView?.frameElement)
+    }
+    return roots
+  }
+
+  /** Where an element is in the pane. */
+  function boxOf(element) {
+    const box = element.getBoundingClientRect()
+    let [x, y] = [box.left - sight.offsetLeft, box.top - sight.offsetTop]
+    for (const { element: around } of rootsOf(element).slice(0, -1)) {
+      if (around.shadowRoot) continue
+      const outer = around.getBoundingClientRect()
+      x += outer.left + around.clientLeft
+      y += outer.top + around.clientTop
+    }
+    return { x: x * sight.scale, y: y * sight.scale, width: box.width * sight.scale, height: box.height * sight.scale }
+  }
+
+  // Focus goes to and fro to close what is open, and the page isn't to know.
+  let hushed = false
+  for (const kind of ['focus', 'blur', 'focusin', 'focusout']) {
+    addEventListener(kind, (event) => hushed && event.stopImmediatePropagation(), true)
+  }
+
+  function close(element) {
+    const before = focused()?.at(-1)?.element
+    hushed = true
+    try {
+      element.focus({ preventScroll: true })
+      element.blur()
+      before?.focus({ preventScroll: true })
+    } finally {
+      hushed = false
+    }
+  }
+
+  // What the app was last asked to show something for.
+  let asked
+
+  function ask(element, kind, holds) {
+    asked = element
+    report(JSON.stringify({ asked: { kind, value: element.value, ...boxOf(element), ...holds } }))
+  }
+
+  // Nothing on a page closes a colour picker, so it stays open, unseen. It does no harm there.
+  const stayed = new WeakSet()
+
+  /** Tells the app of what has opened, and closes it. `pressed` is what that may be due to. */
+  function lookForOpened(pressed) {
+    const roots = new Set([document, ...(focused() ?? []).map(({ root }) => root)])
+    for (const root of roots) {
+      for (const element of root.querySelectorAll(OPENED)) {
+        if (stayed.has(element) && element !== pressed) continue
+        if (element.localName === 'select') {
+          const options = [...element.options].slice(0, MANY).map((option) => ({
+            label: option.label,
+            group: option.parentElement.localName === 'optgroup' ? option.parentElement.label : '',
+            disabled: option.disabled || (option.parentElement.localName === 'optgroup' && option.parentElement.disabled),
+            hidden: option.hidden,
+          }))
+          // One that the page draws itself is in the picture already.
+          if (getComputedStyle(element).appearance === 'base-select') continue
+          ask(element, 'select', { options, selected: element.selectedIndex })
+        } else {
+          const { min, max, step } = element
+          ask(element, element.type, { min, max, step })
+        }
+        if (element.type === 'color') stayed.add(element)
+        else close(element)
+      }
+    }
+    return true
+  }
+
+  /** Says which field the app was asked about, and for a drop-down what is chosen by its number. */
+  function describeAsked(text) {
+    if (!asked?.isConnected) return null
+    const result = { steps: rootsOf(asked).map(({ root, element }) => describeIn(root, element)) }
+    if (asked.localName === 'select') {
+      const option = asked.options[Number(text)]
+      result.option = { index: option?.index, value: option?.value, label: option?.label }
+    }
+    return result
+  }
+
+  function chosen(select, wanted) {
+    const same = (...names) => (option) => names.every((name) => option[name] === wanted[name])
+    const all = [...select.options]
+    // Lists differ by width now and then. The words count for more than the place.
+    for (const alike of [same('index', 'value', 'label'), same('value', 'label'), same('value'), same('label')]) {
+      const found = all.filter(alike)
+      if (found.length === 1) return found[0]
+    }
+    return undefined
+  }
+
+  /** Puts what was chosen in the field described, or in the one asked about if `own` is set. */
+  function choose(wanted, text, own) {
+    let element = asked
+    if (!own) {
+      const found = locate(wanted, false)
+      if (found.problem) return { problem: found.problem }
+      element = found.element
+    }
+    if (!element?.isConnected || element.disabled) return { problem: 'missing' }
+    if (element.localName === 'select') {
+      const option = wanted.option && chosen(element, wanted.option)
+      if (!option || option.disabled) return { problem: 'missing' }
+      if (option.selected) return {}
+      element.selectedIndex = option.index
+    } else {
+      if (element.localName !== 'input') return { problem: 'missing' }
+      if (element.value === text) return {}
+      element.value = text
+    }
+    element.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+    element.dispatchEvent(new Event('change', { bubbles: true }))
+    return {}
+  }
+
+  // A page opens these as it deals with a press or a key, or a moment later.
+  const lookSoon = (event) => {
+    if (!event.isTrusted) return
+    const [target] = event.composedPath()
+    const look = (pressed) => {
+      // Only the page itself can say where something is, and a frame has a page around it.
+      if (window === top) lookForOpened(pressed)
+      else if (document.querySelector(OPENED)) report(JSON.stringify({ opened: true }))
+    }
+    // With a mouse a calendar closes again at once, because the browser has no window to show it
+    // in. So the first look comes as soon as the browser is done with the event.
+    const next = new MessageChannel()
+    next.port1.onmessage = () => {
+      next.port1.close()
+      look(event.type === 'click' ? target : undefined)
+    }
+    next.port2.postMessage(0)
+    setTimeout(look)
+    requestAnimationFrame(() => look())
+  }
+  for (const kind of ['mousedown', 'click', 'keydown']) addEventListener(kind, lookSoon, { capture: true, passive: true })
+
+  /** Offers the suggestions of a field that go with what is typed in it, as a browser would. */
+  function suggest(field) {
+    const typed = field.value.trim().toLowerCase()
+    const options = [...(field.list?.options ?? [])]
+      .filter(({ value, label, disabled }) => value && !disabled && value !== field.value && (value.toLowerCase().includes(typed) || label.toLowerCase().includes(typed)))
+      .slice(0, 100)
+      .map(({ value, label }) => ({ label: value, group: label === value ? '' : label }))
+    if (options.length > 0) ask(field, 'suggestions', { options, selected: -1 })
+    else stopSuggesting()
+    suggesting = options.length > 0
+  }
+  let suggesting = false
+  function stopSuggesting() {
+    if (suggesting) report(JSON.stringify({ asked: { kind: '' } }))
+    suggesting = false
+  }
+  if (window === top) {
+    const field = (event) => {
+      const [target] = event.composedPath()
+      return event.isTrusted && target.localName === 'input' && target.list && !target.readOnly ? target : null
+    }
+    for (const kind of ['input', 'click']) {
+      addEventListener(kind, (event) => field(event) && suggest(field(event)), { capture: true, passive: true })
+    }
+    addEventListener('keydown', (event) => event.key === 'ArrowDown' && !suggesting && field(event) && suggest(field(event)), { capture: true, passive: true })
+    addEventListener('focusout', stopSuggesting, { capture: true, passive: true })
+  }
+
+  // Tooltips.
+  let tip = ''
+  addEventListener(
+    'pointerover',
+    (event) => {
+      if (!event.isTrusted || event.pointerType === 'touch') return
+      let text = ''
+      for (const element of event.composedPath()) {
+        const title = element.getAttribute?.('title') ?? (element.namespaceURI?.endsWith('/svg') ? element.querySelector(':scope > title')?.textContent : null)
+        if (title === null || title === undefined) continue
+        text = title.slice(0, 1000)
+        break
+      }
+      if (text || tip) report(JSON.stringify({ tip: text, tipped: true }))
+      tip = text
+    },
+    { capture: true, passive: true },
+  )
+
   // A page that is still loading may have it in a moment.
   const patiently = (work) => (...given) => {
     const answer = work(...given)
@@ -618,5 +820,8 @@
     focus: afresh(patiently(focus)),
     scrollToPlace: afresh(patiently(scrollToPlace)),
     putHere,
+    lookForOpened: afresh(lookForOpened),
+    describeAsked: afresh(describeAsked),
+    choose: afresh(patiently(choose)),
   }
 })()

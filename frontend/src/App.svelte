@@ -2,7 +2,7 @@
   import { Events } from '@wailsio/runtime'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Pane } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Pane, type Tip } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { followPictures, type Picture } from './lib/frames'
   import PaneView from './lib/PaneView.svelte'
 
@@ -37,6 +37,12 @@
   let notes = $state<Record<number, string>>({})
 
   $effect(() => Events.On('followed', ({ data }) => void (notes[data.pane] = data.problem)))
+
+  // What the pane that is used would open outside its page. Only one does at a time.
+  let ask = $state.raw<Ask>()
+  let tip = $state.raw<Tip>()
+  $effect(() => Events.On('asked', ({ data }) => void (ask = data)))
+  $effect(() => Events.On('tipped', ({ data }) => void (tip = data)))
 
   function sync(all: Pane[]) {
     return () => {
@@ -129,6 +135,9 @@
         {pictures}
         {together}
         note={notes[pane.id]}
+        ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
+        answered={() => (ask = undefined)}
+        tip={tip?.pane === pane.id ? tip.text : ''}
         change={(wanted) => change(all, wanted)}
         bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
       />

@@ -49,6 +49,9 @@ type Service struct {
 	frames  *frames
 	sync    following
 
+	sayMu sync.Mutex
+	toSay []func() // What the window is still to be told, in order.
+
 	mu        sync.Mutex // Held while the browser starts or stops.
 	panes     []Pane
 	browser   *chromium.Browser
@@ -85,6 +88,10 @@ type Tell struct {
 	// Copied is called with text that was copied in a pane. The browser's clipboard is its own, so
 	// the system's has to be given it.
 	Copied func(text string)
+	// Asked is called when a pane needs something shown that the browser would open outside the page.
+	Asked func(Ask)
+	// Tipped is called when what the pointer is on has other words to say for itself, or none.
+	Tipped func(Tip)
 	// Followed is called when what a pane has to say about following another changes.
 	Followed func(Note)
 }
