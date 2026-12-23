@@ -1,3 +1,5 @@
+<img src="build/icons/tile.svg" width="96" alt="">
+
 # Panesthesia
 
 Panesthesia is a desktop browser for building websites. It shows one page at several widths at once, keeps the panes moving together, and lets a coding agent you already use look at them and try changes while you watch.

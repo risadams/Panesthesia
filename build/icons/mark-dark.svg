@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="206 270 612 484">
+  <!-- The mark without its tile, for dark grounds. The ring is a hole. -->
+  <defs><clipPath id="p"><rect x="218" y="367" width="120" height="290" rx="30"/><rect x="366" y="282" width="180" height="460" rx="30"/><rect x="574" y="326" width="232" height="372" rx="30"/></clipPath><mask id="pm" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/>
+  <circle cx="456" cy="512" r="190" fill="#000"/></mask></defs>
+  <g fill="#5ba3b8" mask="url(#pm)"><rect x="218" y="367" width="120" height="290" rx="30"/><rect x="366" y="282" width="180" height="460" rx="30"/><rect x="574" y="326" width="232" height="372" rx="30"/></g>
+  <circle cx="456" cy="512" r="168" fill="#e24a8a" clip-path="url(#p)"/>
+</svg>

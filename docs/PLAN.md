@@ -46,7 +46,7 @@ The maintainer first, as a daily tool on Windows. Nothing in the design may bloc
 
 - **Frames, not web views.** Each pane is a picture of a page. The frontend draws the newest frame and sends input back.
 - **Panes are described in words too.** A picture can't be read by a screen reader, so a pane has a name, a size and a status, and its page can be opened in the user's own browser.
-- **Visual design** follows the Ink and Agency system, as Git Revenge and Inkling do.
+- **Visual design** follows the Ink and Agency system, as Git Revenge and Inkling do. [BRAND.md](BRAND.md) has the icon, colours, type and words.
 
 ## Performance targets
 

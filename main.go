@@ -24,6 +24,12 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// The window's icon and the About box's. On Windows the one linked into the program
+// (build/windows/icon.ico) comes first, and this is the fallback.
+//
+//go:embed build/appicon.png
+var icon []byte
+
 func main() {
 	folder, err := datafolder.Path()
 	if err != nil {
@@ -34,6 +40,7 @@ func main() {
 	app := application.New(application.Options{
 		Name:        about.Name,
 		Description: "A desktop browser that shows a site at every size at once.",
+		Icon:        icon,
 		Services: []application.Service{
 			application.NewService(&about.Service{}),
 			// The page collects the panes' pictures from /frames.
