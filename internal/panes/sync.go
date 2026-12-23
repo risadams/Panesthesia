@@ -372,6 +372,12 @@ func (s *Service) repeat(ctx context.Context, page *page, next action, apart boo
 		if event.Kind == "keydown" {
 			page.keysDown[event.Code] = true
 		}
+	case "choose":
+		if !apart {
+			page.settler.touch()
+			s.note(page.id, page.look(ctx, true, next.target, "choose", next.target, event.Text, false).Problem)
+		}
+		return
 	case "keyup":
 		if !page.keysDown[event.Code] {
 			return

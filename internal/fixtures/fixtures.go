@@ -83,6 +83,8 @@ func Handler() http.Handler {
 		fmt.Fprintf(&list, "<li><a href=%q>%s</a>\n", page.Path, html.EscapeString(page.About))
 	}
 	mux.HandleFunc("GET "+Told, func(w http.ResponseWriter, r *http.Request) { send(w, "text/html; charset=utf-8", told(r)) })
+	mux.HandleFunc("GET "+Pickers, func(w http.ResponseWriter, r *http.Request) { send(w, "text/html; charset=utf-8", pickers(r)) })
+	fmt.Fprintf(&list, "<li><a href=%q>What a browser opens outside the page</a>\n", Pickers)
 	mux.HandleFunc("GET "+Unfit, func(w http.ResponseWriter, _ *http.Request) { send(w, "text/html; charset=utf-8", unfit()) })
 	fmt.Fprintf(&list, "<li><a href=%q>What the page was told about where it is</a>\n", Told)
 	fmt.Fprintf(&list, "<li><a href=%q>A page that wasn't made for phones</a>\n", Unfit)

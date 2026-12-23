@@ -31,8 +31,10 @@ var assets embed.FS
 var icon []byte
 
 func init() {
-	// Registering an event gives the page its type (frontend/bindings).
+	// Registering these gives the page their types (frontend/bindings).
 	application.RegisterEvent[panes.Note]("followed")
+	application.RegisterEvent[panes.Ask]("asked")
+	application.RegisterEvent[panes.Tip]("tipped")
 }
 
 func main() {
@@ -53,6 +55,8 @@ func main() {
 			application.NewServiceWithOptions(
 				panes.NewService(chromium.Find, filepath.Join(folder, "browser"), panes.Tell{
 					Copied:   func(text string) { app.Clipboard.SetText(text) },
+					Asked:    func(ask panes.Ask) { app.Event.Emit("asked", ask) },
+					Tipped:   func(tip panes.Tip) { app.Event.Emit("tipped", tip) },
 					Followed: func(note panes.Note) { app.Event.Emit("followed", note) },
 				}),
 				application.ServiceOptions{Route: "/frames"},

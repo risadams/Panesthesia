@@ -44,6 +44,13 @@ A pane is a picture of a page, and the pointer and keys are sent to it. Anything
 | Suggestions (`<datalist>`) | Typing works, and the list isn't shown. #23 |
 | Tooltips (`title`) | Never appear. #23 |
 
+**Since then (#23)** the window shows its own for all four, on Windows and Linux. macOS wasn't tried. What it took:
+
+- The page can be asked what is open (`:open`), whoever opened it. The browser's own is then closed, without the page hearing of it.
+- With a mouse, a calendar closes by itself at once, because the browser has no window to put it in. It has to be noticed right away.
+- A choice is found in the other panes by its value and its words, because lists differ by width now and then.
+- Fields in a frame from another site still have none of these.
+
 The window can draw its own for all four, because the page knows what is in them. They won't look exactly as the browser's do, which matters little: a page can't style most of them either.
 
 ## What this doesn't show

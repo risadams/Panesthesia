@@ -61,13 +61,31 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		var report struct {
 			Copied   string          `json:"copied"`
 			Scrolled json.RawMessage `json:"scrolled"`
+			Asked    *Ask            `json:"asked"`
+			Opened   bool            `json:"opened"` // Something is open in a frame.
+			Tip      string          `json:"tip"`
+			Tipped   bool            `json:"tipped"`
 		}
 		if json.Unmarshal(params, &call) != nil || json.Unmarshal([]byte(call.Payload), &report) != nil {
 			return
 		}
 		// Panes that follow copy too, and theirs may differ.
 		if report.Copied != "" && s.sync.leads(p.id) {
-			go s.tell.Copied(report.Copied) // Nothing else is heard from the browser until this returns.
+			s.say(func() { s.tell.Copied(report.Copied) })
+		}
+		if report.Asked != nil {
+			s.asked(p, *report.Asked)
+		}
+		if report.Opened {
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), describing)
+				defer cancel()
+				var done bool
+				_ = p.inWorld(ctx, "lookForOpened", &done)
+			}()
+		}
+		if report.Tipped && s.sync.leads(p.id) {
+			s.say(func() { s.tell.Tipped(Tip{p.id, report.Tip}) })
 		}
 		if len(report.Scrolled) > 0 && s.sync.follows(p.id) {
 			s.follow(action{leader: p, event: Event{Kind: "scroll"}, target: report.Scrolled, scroller: scroller(report.Scrolled)})
@@ -91,6 +109,10 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		p.worldMu.Lock()
 		p.world = made.Context.ID
 		p.worldMu.Unlock()
+		s.asked(p, Ask{}) // What an earlier page asked for is gone with it.
+		if s.sync.leads(p.id) {
+			s.say(func() { s.tell.Tipped(Tip{Pane: p.id}) })
+		}
 	})
 	// Without this none of these events are sent.
 	if err := p.Call(ctx, "Runtime.enable", nil, nil); err != nil {

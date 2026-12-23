@@ -75,3 +75,10 @@ export async function stubBackend(page: Page, answers: Answers): Promise<Backend
 
   return backend
 }
+
+/** Has Go say something, as Wails passes it on. */
+export function say(page: Page, name: string, data: unknown) {
+  return page.evaluate((event) => {
+    ;(window as unknown as { _wails: { dispatchWailsEvent: (event: unknown) => void } })._wails.dispatchWailsEvent(event)
+  }, { name, data })
+}

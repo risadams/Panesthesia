@@ -12,7 +12,9 @@ import type * as panes$0 from "../../../../risadams/panesthesia/internal/panes/m
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "asked": panes$0.Ask;
             "followed": panes$0.Note;
+            "tipped": panes$0.Tip;
         }
     }
 }

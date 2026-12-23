@@ -7,7 +7,10 @@ export {
 };
 
 export type {
+    Ask,
     Event,
     Note,
-    Pane
+    Option,
+    Pane,
+    Tip
 } from "./models.js";

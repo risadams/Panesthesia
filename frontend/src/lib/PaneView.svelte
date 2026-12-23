@@ -1,9 +1,11 @@
 <script lang="ts">
   import { devicePixelRatio } from 'svelte/reactivity/window'
-  import { Service as Panes, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import { painter, type Picture } from './frames'
-  import { inputQueue, newestOnly, pointerEvent } from './input'
+  import { inputQueue, newestOnly, pointerEvent, type PaneEvent } from './input'
   import PaneSettings from './PaneSettings.svelte'
+  import Picker from './Picker.svelte'
+  import Suggestions from './Suggestions.svelte'
   import { takeTyping } from './typing'
 
   interface Props {
@@ -18,11 +20,17 @@
     synced: boolean
     /** Why the pane didn't do what was done in another, if it didn't. */
     note?: string
+    /** What the page would open outside itself, if anything. */
+    ask?: Ask
+    /** There is no more need to show that. */
+    answered: () => void
+    /** The tooltip of what the pointer is on. */
+    tip: string
     /** Asks for the pane to be something else. It is once `pane` says so. */
     change: (wanted: Pane) => Promise<void>
   }
 
-  let { pane, zoom, pictures, together, synced = $bindable(), note, change }: Props = $props()
+  let { pane, zoom, pictures, together, synced = $bindable(), note, ask, answered, tip, change }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -69,7 +77,49 @@
     return inputQueue((events) => Panes.Input(id, events))
   })
 
-  $effect(() => takeTyping(field, send))
+  $effect(() => takeTyping(field, type))
+
+  function choose(text: string) {
+    send({ kind: 'choose', text })
+  }
+
+  function close() {
+    if (!ask) return
+    answered()
+    field.focus({ preventScroll: true })
+  }
+
+  // The arrows choose from what a field suggests, and Enter takes it. Everything else is typing.
+  let suggested = $state(-1)
+  $effect(() => {
+    void ask
+    suggested = -1
+  })
+  let taken = ''
+  function type(event: PaneEvent) {
+    const count = ask?.kind === 'suggestions' ? (ask.options?.length ?? 0) : 0
+    if (event.kind === 'keyup' && event.code === taken) {
+      taken = ''
+      return
+    }
+    if (event.kind === 'keydown' && count > 0) {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key ?? '']
+      if (step) suggested = suggested < 0 && step < 0 ? count - 1 : (suggested + step + count) % count
+      else if (event.key === 'Enter' && suggested >= 0) take(ask?.options?.[suggested].label ?? '')
+      else if (event.key === 'Escape') answered()
+      else return send(event)
+      taken = event.code ?? ''
+      return
+    }
+    send(event)
+  }
+
+  function take(text: string) {
+    answered()
+    choose(text)
+  }
+
+  let held = $state(false)
 
   let clicks = 1
 
@@ -84,6 +134,8 @@
 
   function press(event: PointerEvent) {
     event.preventDefault()
+    if (ask) answered()
+    held = true
     // The pointer stays with the pane while a button is down, so a drag can leave it and return.
     canvas.setPointerCapture(event.pointerId)
     // An input method shows its suggestions beside the field, so the field goes where the typing
@@ -99,8 +151,14 @@
     pass('press', event)
   }
 
+  function release(event: PointerEvent) {
+    held = event.buttons !== 0
+    pass('release', event)
+  }
+
   function wheel(event: WheelEvent) {
     event.preventDefault()
+    if (ask) answered() // The field is about to be somewhere else.
     pass('wheel', event)
   }
 </script>
@@ -120,7 +178,9 @@
       aria-label="The page at {pane.width} by {pane.height}"
       onpointermove={(event) => pass('move', event)}
       onpointerdown={press}
-      onpointerup={(event) => pass('release', event)}
+      onpointerup={release}
+      onpointercancel={() => (held = false)}
+      title={tip || undefined}
       onwheel={wheel}
       oncontextmenu={(event) => event.preventDefault()}
     ></canvas>
@@ -134,6 +194,13 @@
       autocapitalize="off"
       spellcheck="false"
     ></textarea>
+    {#if ask?.kind === 'suggestions'}
+      <Suggestions {ask} {zoom} at={suggested} choose={take} />
+    {:else if ask}
+      {#key ask}
+        <Picker {ask} {zoom} {held} {choose} done={close} />
+      {/key}
+    {/if}
     <span role="status">{note ? (NOTES[note] ?? 'Not followed here') : ''}</span>
   </div>
 </figure>
