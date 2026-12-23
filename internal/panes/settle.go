@@ -10,6 +10,11 @@ import (
 const (
 	// calm is how long a pane has to go without changing before it is drawn sharp.
 	calm = 150 * time.Millisecond
+	// echo is how long after a sharp picture the stream may still be sending what taking it
+	// caused.
+	echo = 100 * time.Millisecond
+	// recheck is how long after a sharp picture another is taken, to see whether it still holds.
+	recheck = time.Second
 	// attention is how long after the pointer was used a change is shown the moment it comes.
 	attention = time.Second
 )
@@ -20,11 +25,13 @@ const (
 //
 // Taking the sharp picture disturbs the stream, in two ways that have to be put right:
 //
-//   - A change that happens meanwhile may never be streamed. So the stream is started afresh
-//     afterwards, which always sends the page as it is now.
-//   - The stream's last picture often comes again. One with the same bytes is no change, and is
-//     ignored, unless the pointer has been used since: then the page may have changed, unseen,
-//     and changed back.
+//   - It echoes. The stream sends a picture or two that show nothing new: often one drawn a
+//     little differently, and then the one from before. Shown, they would flicker, and each would
+//     bring another sharp picture. So what arrives while one is taken, or just after, is kept
+//     back, and only counts if the last of it differs from what came before.
+//   - It hides. A change that happens meanwhile may never be streamed. So a sharp picture always
+//     follows the pointer, and each new one is checked a little later for what the page did by
+//     itself. (Starting the stream afresh would tell sooner, but it holds up every other pane.)
 //
 // A caret or a clock changes a little now and then, and showing each change from the stream
 // would make the text flicker between soft and sharp. So a single change to a sharp pane waits
@@ -34,8 +41,8 @@ type settler struct {
 	show func(picture []byte)
 	// still takes the sharp picture. It returns nothing if there is none to take.
 	still func(ctx context.Context) ([]byte, error)
-	// refresh starts the stream afresh.
-	refresh func(ctx context.Context)
+
+	taking sync.Mutex // Held while a sharp picture is taken, so there is one at a time.
 
 	mu       sync.Mutex
 	timer    *time.Timer
@@ -44,14 +51,24 @@ type settler struct {
 	sharp    []byte // The sharp picture being shown, if one is.
 	held     bool   // Whether a change is waiting for its sharp picture.
 	touched  time.Time
-	taken    time.Time // When the sharp picture was last begun.
+
+	taken   time.Time // When the last sharp picture was begun.
+	echoing bool      // Whether what the stream sends may be caused by it.
+	kept    []byte    // The last picture that came meanwhile.
 }
 
 // stream takes the next picture of the browser's stream.
 func (s *settler) stream(picture []byte) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if bytes.Equal(picture, s.streamed) && (s.sharp == nil || s.touched.Before(s.taken)) {
+	untouched := s.touched.Before(s.taken)
+	if s.echoing && untouched {
+		s.kept = picture
+		return
+	}
+	// The same bytes again are no change. But if the pointer has been used since the sharp
+	// picture, the page may have changed, unseen, and changed back.
+	if bytes.Equal(picture, s.streamed) && (s.sharp == nil || untouched) {
 		return
 	}
 	s.streamed = picture
@@ -61,17 +78,17 @@ func (s *settler) stream(picture []byte) {
 		s.sharp, s.held = nil, false
 		s.show(picture)
 	}
-	s.wait()
+	s.settleIn(calm)
 }
 
 // touch says that the pointer has been used. A sharp picture always follows, whether or not the
-// stream reports a change, because the browser doesn't stream every change there is.
+// stream reports a change.
 func (s *settler) touch() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.touched = time.Now()
 	if s.streamed != nil {
-		s.wait()
+		s.settleIn(calm)
 	}
 }
 
@@ -79,8 +96,8 @@ func (s *settler) touch() {
 func (s *settler) again() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.sharp, s.held, s.streamed = nil, false, nil
-	s.wait()
+	s.sharp, s.held = nil, false
+	s.settleIn(calm)
 }
 
 // stop ends it, until the next picture arrives.
@@ -93,30 +110,42 @@ func (s *settler) stop() {
 	}
 }
 
-// wait starts the wait for calm again. s.mu is held.
-func (s *settler) wait() {
+// settleIn waits before the next sharp picture, in place of any wait before. s.mu is held.
+func (s *settler) settleIn(wait time.Duration) {
 	s.round++
 	round := s.round
 	if s.timer != nil {
 		s.timer.Stop()
 	}
-	s.timer = time.AfterFunc(calm, func() { s.settle(round) })
+	s.timer = time.AfterFunc(wait, func() { s.settle(round) })
 }
 
 func (s *settler) settle(round int) {
+	s.taking.Lock()
+	defer s.taking.Unlock()
+	if !s.begin(round) {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	s.mu.Lock()
-	s.taken = time.Now()
-	s.mu.Unlock()
 	picture, err := s.still(ctx)
-	if s.settled(round, picture, err) {
-		s.refresh(ctx)
-	}
+	fresh := s.finish(round, picture, err)
+	time.Sleep(echo)
+	s.listen(round, fresh)
 }
 
-// settled shows the sharp picture, and says whether it was still wanted.
-func (s *settler) settled(round int, picture []byte, err error) bool {
+func (s *settler) begin(round int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.round != round {
+		return false
+	}
+	s.taken, s.echoing, s.kept = time.Now(), true, nil
+	return true
+}
+
+// finish shows the sharp picture, and says whether it is a new one.
+func (s *settler) finish(round int, picture []byte, err error) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.round != round {
@@ -129,11 +158,30 @@ func (s *settler) settled(round int, picture []byte, err error) bool {
 			s.sharp = nil
 			s.show(s.streamed)
 		}
-		return true
+		return false
 	}
-	if !bytes.Equal(picture, s.sharp) {
-		s.sharp = picture
-		s.show(picture)
+	if bytes.Equal(picture, s.sharp) {
+		return false
 	}
+	s.sharp = picture
+	s.show(picture)
 	return true
+}
+
+// listen ends the echo, and looks again if there was more to it, or if the picture was new.
+func (s *settler) listen(round int, fresh bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.echoing = false
+	changed := s.kept != nil && !bytes.Equal(s.kept, s.streamed)
+	if changed {
+		s.streamed = s.kept
+	}
+	switch {
+	case s.round != round: // It is going to settle again anyway.
+	case changed:
+		s.settleIn(calm)
+	case fresh:
+		s.settleIn(recheck)
+	}
 }

@@ -15,8 +15,6 @@ type watched struct {
 	fails error
 	shown []string
 	took  int
-
-	now string // What the stream would send if it were asked now.
 }
 
 func watch() *watched {
@@ -29,18 +27,14 @@ func watch() *watched {
 			time.Sleep(50 * time.Millisecond) // About what the browser takes.
 			return []byte(page), w.fails
 		},
-		refresh: func(context.Context) { w.stream([]byte(w.now)) },
 	}
 	return w
 }
 
 func (w *watched) change(stream, sharp string) {
-	w.unseen(stream, sharp)
+	w.page = sharp
 	w.stream([]byte(stream))
 }
-
-// unseen is a change that the browser never streams.
-func (w *watched) unseen(stream, sharp string) { w.now, w.page = stream, sharp }
 
 func (w *watched) expect(t *testing.T, what string, want ...string) {
 	t.Helper()
@@ -68,8 +62,11 @@ func TestAPaneStreamsWhileItMovesAndIsSharpOnceStill(t *testing.T) {
 		w.expect(t, "moving", "a", "b", "c")
 		time.Sleep(time.Second)
 		w.expect(t, "still", "C")
-		if w.took != 1 {
-			t.Errorf("%d sharp pictures were taken, want 1", w.took)
+		// One to show, one to check, and no more for as long as nothing changes.
+		time.Sleep(time.Minute)
+		w.expect(t, "still still")
+		if w.took != 2 {
+			t.Errorf("%d sharp pictures were taken, want 2", w.took)
 		}
 	})
 }
@@ -78,13 +75,13 @@ func TestTheStreamRepeatingItselfIsNoChange(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := watch()
 		w.change("a", "A")
-		time.Sleep(time.Second)
+		time.Sleep(2 * time.Second)
 		w.expect(t, "still", "a", "A")
 		w.change("a", "A")
-		time.Sleep(time.Second)
+		time.Sleep(2 * time.Second)
 		w.expect(t, "the same again")
-		if w.took != 1 {
-			t.Errorf("%d sharp pictures were taken, want 1", w.took)
+		if w.took != 2 {
+			t.Errorf("%d sharp pictures were taken, want 2", w.took)
 		}
 	})
 }
@@ -136,9 +133,10 @@ func TestASharpPictureOfAnOlderPageIsDropped(t *testing.T) {
 		w := watch()
 		w.change("a", "A")
 		time.Sleep(calm + 10*time.Millisecond) // The sharp picture of "a" is being taken.
+		w.touch()
 		w.change("b", "B")
 		time.Sleep(time.Second)
-		w.expect(t, "a change meanwhile", "a", "b", "B")
+		w.expect(t, "a press meanwhile", "a", "b", "B")
 	})
 }
 
@@ -173,8 +171,8 @@ func TestAChangeSwallowedByTheSharpPictureIsFound(t *testing.T) {
 		w := watch()
 		w.change("a", "A")
 		time.Sleep(calm + 10*time.Millisecond) // The sharp picture of "a" is being taken.
-		w.unseen("b", "B")
-		time.Sleep(time.Second)
+		w.page = "B"
+		time.Sleep(2 * time.Second)
 		w.expect(t, "a swallowed change", "a", "A", "B")
 	})
 }
@@ -184,7 +182,7 @@ func TestAPressThatPutsThePageBackIsShown(t *testing.T) {
 		w := watch()
 		w.change("a", "A")
 		time.Sleep(calm - 10*time.Millisecond)
-		w.unseen("b", "B") // Just before the sharp picture, which is the first to show it.
+		w.page = "B" // Just before the sharp picture, which is the first to show it.
 		time.Sleep(20 * time.Millisecond)
 		w.touch()
 		w.change("a", "A")
@@ -205,5 +203,46 @@ func TestAPressIsSeenEvenIfTheBrowserStreamsNothing(t *testing.T) {
 		w.page = "B"
 		time.Sleep(time.Second)
 		w.expect(t, "an unreported press", "B")
+	})
+}
+
+func TestTheEchoOfASharpPictureIsNotShown(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := watch()
+		w.touch() // Even just after the pointer was used, as when a scroll ends.
+		w.change("a", "A")
+		time.Sleep(calm + 20*time.Millisecond) // The sharp picture is being taken.
+		w.stream([]byte("a, drawn differently"))
+		time.Sleep(50 * time.Millisecond)
+		w.stream([]byte("a"))
+		time.Sleep(time.Minute)
+		w.expect(t, "an echo", "a", "A")
+		if w.took != 2 {
+			t.Errorf("%d sharp pictures were taken, want 2", w.took)
+		}
+	})
+}
+
+func TestARealChangeDuringTheEchoIsFoundSoon(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := watch()
+		w.change("a", "A")
+		time.Sleep(calm + 60*time.Millisecond) // The sharp picture has just been taken.
+		w.change("b", "B")
+		time.Sleep(400 * time.Millisecond)
+		w.expect(t, "a change in the echo", "a", "A", "B")
+	})
+}
+
+func TestAPressDuringTheEchoIsShownAtOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := watch()
+		w.change("a", "A")
+		time.Sleep(calm + 60*time.Millisecond)
+		w.touch()
+		w.change("b", "B")
+		w.expect(t, "a press in the echo", "a", "A", "b")
+		time.Sleep(2 * time.Second)
+		w.expect(t, "and once still", "B")
 	})
 }

@@ -96,13 +96,6 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	made.settler = &settler{
 		show:  func(picture []byte) { s.frames.put(pane.ID, picture) },
 		still: made.still,
-		refresh: func(ctx context.Context) {
-			made.mu.Lock()
-			defer made.mu.Unlock()
-			if made.width > 0 {
-				_ = made.stream(ctx, made.width, made.height)
-			}
-		},
 	}
 	opened.On("Page.screencastFrame", func(params json.RawMessage) {
 		var picture struct {
