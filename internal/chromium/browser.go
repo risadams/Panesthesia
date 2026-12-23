@@ -58,9 +58,17 @@ func Start(ctx context.Context, installed Installed, profile string) (*Browser, 
 	}
 
 	cmd := exec.Command(installed.Path, append([]string{"--user-data-dir=" + profile}, flags...)...)
+	var family family
+	family.prepare(cmd)
 	err = givePipe(cmd, theirIn, theirOut)
 	if err == nil {
 		err = cmd.Start()
+	}
+	if err == nil {
+		if err = family.adopt(cmd); err != nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+		}
 	}
 	// The browser has its own copies now. Holding on to these would keep the pipe open after it
 	// has gone.
@@ -73,6 +81,7 @@ func Start(ctx context.Context, installed Installed, profile string) (*Browser, 
 	b := &Browser{conn: newConn(ourIn, ourOut), process: cmd.Process, exited: make(chan struct{})}
 	go func() {
 		_ = cmd.Wait()
+		family.end(time.Second)
 		_ = ourIn.Close()
 		close(b.exited)
 	}()

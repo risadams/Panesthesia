@@ -150,7 +150,6 @@ func eventually(ctx context.Context, t *testing.T, what string, happened func() 
 }
 
 func TestEveryPaneOpensTheAddressAtItsOwnSize(t *testing.T) {
-	t.Parallel()
 	ctx, s, site := running(t)
 	if full, err := s.Open(ctx, site+"/layout"); err != nil || full != site+"/layout" {
 		t.Fatalf("got %q, %v", full, err)
@@ -169,7 +168,6 @@ func TestEveryPaneOpensTheAddressAtItsOwnSize(t *testing.T) {
 }
 
 func TestPicturesAreAsLargeAsThePaneIsShown(t *testing.T) {
-	t.Parallel()
 	ctx, s, site := running(t)
 	if _, err := s.Open(ctx, site+"/animation"); err != nil {
 		t.Fatal(err)
@@ -218,7 +216,6 @@ func TestPicturesAreAsLargeAsThePaneIsShown(t *testing.T) {
 }
 
 func TestThePointerReachesThePage(t *testing.T) {
-	t.Parallel()
 	ctx, s, site := running(t)
 	if _, err := s.Open(ctx, site+"/layout"); err != nil {
 		t.Fatal(err)
@@ -255,7 +252,6 @@ func TestThePointerReachesThePage(t *testing.T) {
 }
 
 func TestABrowserThatStoppedIsStartedAgain(t *testing.T) {
-	t.Parallel()
 	ctx, s, site := running(t)
 	s.browser.Close()
 	if _, err := s.Panes(ctx); err != nil {

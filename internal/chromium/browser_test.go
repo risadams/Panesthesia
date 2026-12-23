@@ -58,7 +58,6 @@ func started(t *testing.T) *Browser {
 }
 
 func TestAPageAnswersOverThePipe(t *testing.T) {
-	t.Parallel()
 	b := started(t)
 	t.Log("driving", b.Product)
 	page, err := b.NewPage(soon(t))
@@ -91,7 +90,6 @@ func TestAPageAnswersOverThePipe(t *testing.T) {
 }
 
 func TestNoDevToolsPortIsOpened(t *testing.T) {
-	t.Parallel()
 	profile := filepath.Join(t.TempDir(), "profile")
 	b, err := Start(soon(t), installed(t), profile)
 	if err != nil {
@@ -105,17 +103,23 @@ func TestNoDevToolsPortIsOpened(t *testing.T) {
 }
 
 func TestClosingEndsTheBrowserAndLaterCalls(t *testing.T) {
-	t.Parallel()
-	b := started(t)
+	profile := filepath.Join(t.TempDir(), "profile")
+	b, err := Start(soon(t), installed(t), profile)
+	if err != nil {
+		t.Fatal(err)
+	}
 	b.Close()
 	b.Close() // A second time does no harm.
+	// Every process has let go of the profile, so it can be used again, or removed, at once.
+	if err := os.RemoveAll(profile); err != nil {
+		t.Error(err)
+	}
 	if err := b.Call(soon(t), "Browser.getVersion", nil, nil); !errors.Is(err, ErrClosed) {
 		t.Errorf("got %v, want ErrClosed", err)
 	}
 }
 
 func TestTheBrowserStopsWhenPanesthesiaDies(t *testing.T) {
-	t.Parallel()
 	installed(t)
 	self, err := os.Executable()
 	if err != nil {
@@ -154,8 +158,6 @@ func TestTheBrowserStopsWhenPanesthesiaDies(t *testing.T) {
 			t.Fatal("the browser outlived Panesthesia")
 		}
 	}
-	// Its helpers let go of the profile a moment later, and the folder can't be removed before.
-	time.Sleep(500 * time.Millisecond)
 }
 
 func TestAProgramThatIsntABrowserIsReported(t *testing.T) {
