@@ -169,3 +169,14 @@ wide.addEventListener('change', place);
 place();
 </script>`, sentence(9, 30), Wide)
 }
+
+const flashStyle = `body { min-height: 100vh; background: #000; color: #888; }
+body.on { background: #fff; }
+`
+
+// flash changes every pixel at once, so that how long a press takes to show can be timed by
+// looking at any one of them.
+func flash() string {
+	return `<p>Press anywhere.</p>
+<script>addEventListener('mousedown', () => document.body.classList.toggle('on'));</script>`
+}

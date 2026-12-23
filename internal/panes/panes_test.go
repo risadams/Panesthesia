@@ -335,3 +335,53 @@ func TestASettledPaneIsDrawnForTheScreensOwnPixels(t *testing.T) {
 		t.Errorf("a page that isn't changing sent %d pictures in a second", s.frames.last-before)
 	}
 }
+
+// A press can land while a sharp picture is being taken, and the browser then streams nothing for
+// it. Six panes together, pressed at every moment around that, is what brings it out.
+func TestEveryPressShowsInEveryPane(t *testing.T) {
+	ctx, s, site := running(t)
+	if _, err := s.Open(ctx, site+"/flash"); err != nil {
+		t.Fatal(err)
+	}
+	for _, pane := range reference {
+		eventually(ctx, t, "the page is ready", func() bool {
+			return ask(ctx, t, s, pane.ID, "location.pathname + document.readyState") == `"/flashcomplete"`
+		})
+		if err := s.Show(ctx, pane.ID, pane.Width/2, pane.Height/2); err != nil {
+			t.Fatal(err)
+		}
+	}
+	white := func(id int) bool {
+		s.frames.mu.Lock()
+		data := s.frames.newest[id].data
+		s.frames.mu.Unlock()
+		picture, _, err := image.Decode(bytes.NewReader(data))
+		if err != nil {
+			return false
+		}
+		r, _, _, _ := picture.At(picture.Bounds().Dx()/2, picture.Bounds().Dy()/2).RGBA()
+		return r > 0x8000
+	}
+	for press := range 24 {
+		for _, pane := range reference {
+			err := s.Point(pane.ID, []Event{
+				{Kind: "press", X: 50, Y: 50, Button: "left", Held: 1, Clicks: 1},
+				{Kind: "release", X: 50, Y: 50, Button: "left", Clicks: 1},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, pane := range reference {
+			patience, cancel := context.WithTimeout(ctx, 5*time.Second)
+			for white(pane.ID) != (press%2 == 0) {
+				if patience.Err() != nil {
+					t.Fatalf("press %d never showed in pane %d", press, pane.ID)
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			cancel()
+		}
+		time.Sleep(time.Duration(100+press*8) * time.Millisecond)
+	}
+}

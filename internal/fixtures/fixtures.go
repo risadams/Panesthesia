@@ -46,6 +46,7 @@ func Pages() []Page {
 		{"/repeated", "Many elements that look alike, and buttons with the same words", repeatedStyle, repeated},
 		{"/moved", "The same elements in a different order when wide", movedStyle, moved},
 		{"/missing", "Elements that some widths hide, and others that they leave out", missingStyle, missing},
+		{"/flash", "A page that turns white when pressed, and black when pressed again", flashStyle, flash},
 	}
 }
 

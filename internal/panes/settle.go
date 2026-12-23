@@ -18,18 +18,24 @@ const (
 // stream, which is quick and a little soft. Once it is still, it is one sharp picture, drawn for
 // the screen's own pixels.
 //
-// Two things would spoil the sharp picture if they were let through:
+// Taking the sharp picture disturbs the stream, in two ways that have to be put right:
 //
-//   - Taking it can make the browser send the stream's last picture again. One with the same
-//     bytes as the last is no change, and is ignored.
-//   - A caret or a clock changes a little now and then, and showing each change from the stream
-//     would make the text flicker between soft and sharp. So a single change to a sharp pane
-//     waits for its own sharp picture. A second one soon after means that the pane is moving,
-//     and is shown. So is any change that follows the pointer, which has to feel immediate.
+//   - A change that happens meanwhile may never be streamed. So the stream is started afresh
+//     afterwards, which always sends the page as it is now.
+//   - The stream's last picture often comes again. One with the same bytes is no change, and is
+//     ignored, unless the pointer has been used since: then the page may have changed, unseen,
+//     and changed back.
+//
+// A caret or a clock changes a little now and then, and showing each change from the stream
+// would make the text flicker between soft and sharp. So a single change to a sharp pane waits
+// for its own sharp picture. A second one soon after means that the pane is moving, and is
+// shown. So is any change that follows the pointer, which has to feel immediate.
 type settler struct {
 	show func(picture []byte)
 	// still takes the sharp picture. It returns nothing if there is none to take.
 	still func(ctx context.Context) ([]byte, error)
+	// refresh starts the stream afresh.
+	refresh func(ctx context.Context)
 
 	mu       sync.Mutex
 	timer    *time.Timer
@@ -38,13 +44,14 @@ type settler struct {
 	sharp    []byte // The sharp picture being shown, if one is.
 	held     bool   // Whether a change is waiting for its sharp picture.
 	touched  time.Time
+	taken    time.Time // When the sharp picture was last begun.
 }
 
 // stream takes the next picture of the browser's stream.
 func (s *settler) stream(picture []byte) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if bytes.Equal(picture, s.streamed) {
+	if bytes.Equal(picture, s.streamed) && (s.sharp == nil || s.touched.Before(s.taken)) {
 		return
 	}
 	s.streamed = picture
@@ -57,11 +64,15 @@ func (s *settler) stream(picture []byte) {
 	s.wait()
 }
 
-// touch says that the pointer has been used.
+// touch says that the pointer has been used. A sharp picture always follows, whether or not the
+// stream reports a change, because the browser doesn't stream every change there is.
 func (s *settler) touch() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.touched = time.Now()
+	if s.streamed != nil {
+		s.wait()
+	}
 }
 
 // again asks for a new sharp picture, when the size it is shown at has changed.
@@ -95,11 +106,21 @@ func (s *settler) wait() {
 func (s *settler) settle(round int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	s.mu.Lock()
+	s.taken = time.Now()
+	s.mu.Unlock()
 	picture, err := s.still(ctx)
+	if s.settled(round, picture, err) {
+		s.refresh(ctx)
+	}
+}
+
+// settled shows the sharp picture, and says whether it was still wanted.
+func (s *settler) settled(round int, picture []byte, err error) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.round != round {
-		return // It changed meanwhile, and will settle again.
+		return false // It changed meanwhile, and will settle again.
 	}
 	s.held = false
 	if err != nil || picture == nil {
@@ -108,10 +129,11 @@ func (s *settler) settle(round int) {
 			s.sharp = nil
 			s.show(s.streamed)
 		}
-		return
+		return true
 	}
 	if !bytes.Equal(picture, s.sharp) {
 		s.sharp = picture
 		s.show(picture)
 	}
+	return true
 }

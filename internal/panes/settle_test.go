@@ -15,6 +15,8 @@ type watched struct {
 	fails error
 	shown []string
 	took  int
+
+	now string // What the stream would send if it were asked now.
 }
 
 func watch() *watched {
@@ -27,14 +29,18 @@ func watch() *watched {
 			time.Sleep(50 * time.Millisecond) // About what the browser takes.
 			return []byte(page), w.fails
 		},
+		refresh: func(context.Context) { w.stream([]byte(w.now)) },
 	}
 	return w
 }
 
 func (w *watched) change(stream, sharp string) {
-	w.page = sharp
+	w.unseen(stream, sharp)
 	w.stream([]byte(stream))
 }
+
+// unseen is a change that the browser never streams.
+func (w *watched) unseen(stream, sharp string) { w.now, w.page = stream, sharp }
 
 func (w *watched) expect(t *testing.T, what string, want ...string) {
 	t.Helper()
@@ -159,5 +165,45 @@ func TestAPaneOutOfSightIsLeftAlone(t *testing.T) {
 		w.again()
 		time.Sleep(time.Second)
 		w.expect(t, "back in sight", "A")
+	})
+}
+
+func TestAChangeSwallowedByTheSharpPictureIsFound(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := watch()
+		w.change("a", "A")
+		time.Sleep(calm + 10*time.Millisecond) // The sharp picture of "a" is being taken.
+		w.unseen("b", "B")
+		time.Sleep(time.Second)
+		w.expect(t, "a swallowed change", "a", "A", "B")
+	})
+}
+
+func TestAPressThatPutsThePageBackIsShown(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := watch()
+		w.change("a", "A")
+		time.Sleep(calm - 10*time.Millisecond)
+		w.unseen("b", "B") // Just before the sharp picture, which is the first to show it.
+		time.Sleep(20 * time.Millisecond)
+		w.touch()
+		w.change("a", "A")
+		time.Sleep(time.Second)
+		if got := w.shown[len(w.shown)-1]; got != "A" {
+			t.Errorf("it is left showing %q: %q", got, w.shown)
+		}
+	})
+}
+
+func TestAPressIsSeenEvenIfTheBrowserStreamsNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := watch()
+		w.change("a", "A")
+		time.Sleep(time.Second)
+		w.shown = nil
+		w.touch()
+		w.page = "B"
+		time.Sleep(time.Second)
+		w.expect(t, "an unreported press", "B")
 	})
 }
