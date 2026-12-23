@@ -3,11 +3,12 @@ import type { Event as PaneEvent } from '../../bindings/github.com/risadams/pane
 export type { PaneEvent }
 
 /**
- * Sends what the pointer does in one pane, in order and one batch at a time. Two calls to Go at
- * once could arrive the wrong way round, and release a button before it was pressed. While a
+ * Sends what is done in one pane, in order and one batch at a time. Two calls to Go at once could
+ * arrive the wrong way round, and release a button before it was pressed. The pointer and the keys
+ * share a queue for the same reason: a field has to be pressed before it is typed in. While a
  * batch is on its way, moves are merged into the newest and scrolling is added up.
  */
-export function pointerQueue(send: (events: PaneEvent[]) => Promise<void>): (event: PaneEvent) => void {
+export function inputQueue(send: (events: PaneEvent[]) => Promise<void>): (event: PaneEvent) => void {
   let waiting: PaneEvent[] = []
   let sending = false
 
@@ -60,15 +61,20 @@ export function newestOnly<T>(act: (value: T) => Promise<void>): (value: T) => v
 
 const BUTTONS = ['left', 'middle', 'right']
 
-/** Puts a DOM event into the pane's own terms. The canvas may be drawn at any size. */
-export function paneEvent(kind: string, event: MouseEvent, canvas: HTMLElement, width: number, height: number): PaneEvent {
+/** The keys held down during an event, as Go wants them. */
+export function keysHeld(event: MouseEvent | KeyboardEvent): number {
+  return (event.altKey ? 1 : 0) + (event.ctrlKey ? 2 : 0) + (event.metaKey ? 4 : 0) + (event.shiftKey ? 8 : 0)
+}
+
+/** Puts a pointer's DOM event into the pane's own terms. The canvas may be drawn at any size. */
+export function pointerEvent(kind: string, event: MouseEvent, canvas: HTMLElement, width: number, height: number): PaneEvent {
   const box = canvas.getBoundingClientRect()
   const result: PaneEvent = {
     kind,
     x: ((event.clientX - box.left) / box.width) * width,
     y: ((event.clientY - box.top) / box.height) * height,
     held: event.buttons,
-    keys: (event.altKey ? 1 : 0) + (event.ctrlKey ? 2 : 0) + (event.metaKey ? 4 : 0) + (event.shiftKey ? 8 : 0),
+    keys: keysHeld(event),
   }
   if (kind === 'press' || kind === 'release') {
     result.button = BUTTONS[event.button] ?? 'none'

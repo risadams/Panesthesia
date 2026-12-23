@@ -34,6 +34,16 @@
     return `${message.charAt(0).toUpperCase()}${message.slice(1)}.`
   }
 
+  // Every key goes to the page being typed in, Tab included. F6 is the way out, as it is between the
+  // parts of a browser's own window.
+  function move(event: KeyboardEvent) {
+    if (event.key !== 'F6') return
+    event.preventDefault()
+    const stops = [...document.querySelectorAll<HTMLElement>('[data-stop]')]
+    const at = stops.indexOf(document.activeElement as HTMLElement)
+    stops.at((at + (event.shiftKey ? -1 : 1)) % stops.length)?.focus()
+  }
+
   async function open(event: SubmitEvent) {
     event.preventDefault()
     problem = ''
@@ -48,10 +58,12 @@
   }
 </script>
 
+<svelte:window onkeydown={move} />
+
 <header>
   <h1>Panesthesia</h1>
   <form onsubmit={open}>
-    <label>Address <input bind:value={address} placeholder="localhost:5173" autocomplete="off" spellcheck="false" required /></label>
+    <label>Address <input data-stop bind:value={address} placeholder="localhost:5173" autocomplete="off" spellcheck="false" required /></label>
     <button disabled={opening}>Open</button>
     <label>
       Zoom

@@ -28,11 +28,13 @@ var reference = []Pane{{1, 390, 844}, {2, 430, 932}, {3, 768, 1024}, {4, 1024, 7
 type Service struct {
 	find    func() (chromium.Installed, error)
 	profile string
+	copied  func(text string)
 	frames  *frames
 
-	mu      sync.Mutex // Held while the browser starts or stops.
-	browser *chromium.Browser
-	pages   map[int]*page
+	mu        sync.Mutex // Held while the browser starts or stops.
+	browser   *chromium.Browser
+	pages     map[int]*page
+	clipboard *clipboard
 }
 
 // page is a pane's page in the browser.
@@ -47,9 +49,10 @@ type page struct {
 }
 
 // NewService returns the panes. They are drawn by the browser that find returns, with its
-// profile in the folder named.
-func NewService(find func() (chromium.Installed, error), profile string) *Service {
-	return &Service{find: find, profile: profile, frames: newFrames()}
+// profile in the folder named. The browser's clipboard is its own, so copied is called with any
+// text that is copied in a pane.
+func NewService(find func() (chromium.Installed, error), profile string, copied func(text string)) *Service {
+	return &Service{find: find, profile: profile, copied: copied, frames: newFrames()}
 }
 
 // ServeHTTP serves the panes' pictures.
@@ -85,7 +88,12 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 		}
 		pages[pane.ID] = opened
 	}
-	s.browser, s.pages = browser, pages
+	clipboard, err := newClipboard(ctx, browser)
+	if err != nil {
+		browser.Close()
+		return nil, err
+	}
+	s.browser, s.pages, s.clipboard = browser, pages, clipboard
 	return reference, nil
 }
 
@@ -117,6 +125,14 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	err = opened.Call(ctx, "Emulation.setDeviceMetricsOverride",
 		map[string]any{"width": pane.Width, "height": pane.Height, "deviceScaleFactor": 1, "mobile": false}, nil)
 	if err != nil {
+		return nil, err
+	}
+	// Every pane's page is told that it has focus. Without it there is no caret, and a page that
+	// asks is told that nobody is there.
+	if err := opened.Call(ctx, "Emulation.setFocusEmulationEnabled", map[string]any{"enabled": true}, nil); err != nil {
+		return nil, err
+	}
+	if err := s.prepare(ctx, made); err != nil {
 		return nil, err
 	}
 	return made, nil
@@ -249,48 +265,6 @@ func (p *page) still(ctx context.Context) ([]byte, error) {
 		},
 	}, &picture)
 	return picture.Data, err
-}
-
-// Event is something the pointer did in a pane. X and Y are in the pane's CSS pixels.
-type Event struct {
-	Kind   string  `json:"kind"` // "move", "press", "release" or "wheel".
-	X      float64 `json:"x"`
-	Y      float64 `json:"y"`
-	Button string  `json:"button,omitempty"` // "left", "middle" or "right".
-	Held   int     `json:"held,omitempty"`   // The buttons held down, as a DOM event's buttons.
-	Clicks int     `json:"clicks,omitempty"` // 2 for the second press of a double click.
-	Keys   int     `json:"keys,omitempty"`   // Alt 1, Control 2, Meta 4, Shift 8.
-	DeltaX float64 `json:"deltaX,omitempty"`
-	DeltaY float64 `json:"deltaY,omitempty"`
-}
-
-var kinds = map[string]string{"move": "mouseMoved", "press": "mousePressed", "release": "mouseReleased", "wheel": "mouseWheel"}
-
-// Point passes on what the pointer did in a pane, in order. The window sends one batch at a time:
-// two calls at once could swap a press and its release.
-func (s *Service) Point(id int, events []Event) error {
-	page, err := s.page(id)
-	if err != nil {
-		return err
-	}
-	page.settler.touch()
-	for _, event := range events {
-		kind := kinds[event.Kind]
-		if kind == "" {
-			return fmt.Errorf("a pointer can't %q", event.Kind)
-		}
-		params := map[string]any{"type": kind, "x": event.X, "y": event.Y, "buttons": event.Held, "modifiers": event.Keys}
-		if event.Button != "" {
-			params["button"], params["clickCount"] = event.Button, event.Clicks
-		}
-		if event.Kind == "wheel" {
-			params["deltaX"], params["deltaY"] = event.DeltaX, event.DeltaY
-		}
-		if err := page.Send("Input.dispatchMouseEvent", params); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // ServiceShutdown stops the browser when the app quits.

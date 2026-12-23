@@ -37,7 +37,8 @@ func main() {
 	}
 	var window *application.WebviewWindow
 
-	app := application.New(application.Options{
+	var app *application.App
+	app = application.New(application.Options{
 		Name:        about.Name,
 		Description: "A desktop browser that shows a site at every size at once.",
 		Icon:        icon,
@@ -45,7 +46,7 @@ func main() {
 			application.NewService(&about.Service{}),
 			// The page collects the panes' pictures from /frames.
 			application.NewServiceWithOptions(
-				panes.NewService(chromium.Find, filepath.Join(folder, "browser")),
+				panes.NewService(chromium.Find, filepath.Join(folder, "browser"), func(text string) { app.Clipboard.SetText(text) }),
 				application.ServiceOptions{Route: "/frames"},
 			),
 		},
