@@ -1,6 +1,6 @@
 # 0002 — The panes are a driven Chromium
 
-- Status: Accepted, until the streaming proof confirms it or not
+- Status: Accepted, and confirmed by [the streaming proof](../research/streaming-proof.md) on 2026-12-23
 - Date: 2026-12-23
 
 ## Context
@@ -24,3 +24,4 @@ A [first measurement](../research/streaming-first-look.md) with six panes found 
 - Emulation doesn't depend on the system's own web view.
 - A pane is a picture. Text selection, drop-downs, context menus and typing in other scripts all need work that a real view would give for free. The proof has to list which of them fail.
 - Screen readers can't read a streamed page. The plan's frontend section says what the app does about it.
+- The browser draws drop-downs, pickers and tooltips outside the page, so they are never in the picture, and the window has to draw its own ([what a streamed pane can't do](../research/what-a-streamed-pane-cant-do.md)).
