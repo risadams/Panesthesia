@@ -2,7 +2,7 @@
 
 Panesthesia is a desktop browser that shows a site at every size at once. It has a Go backend and a Svelte frontend in a Wails shell, and it drives a separate Chromium for the pages themselves.
 
-This document records the decisions from the requirements session of 2026-12-23. Decisions with lasting consequences are in [`docs/adr/`](adr/), and what was read and measured is in [`docs/research/`](research/). Nothing is built yet. Progress is tracked in GitHub issues, grouped by milestone.
+This document records the decisions from the requirements session of 2026-12-23. Decisions with lasting consequences are in [`docs/adr/`](adr/), and what was read and measured is in [`docs/research/`](research/). Only the skeleton is built so far. Progress is tracked in GitHub issues, grouped by milestone.
 
 ## Goals
 

@@ -1,0 +1,17 @@
+{
+	"fixed": {
+		"file_version": "0.1.0",
+		"product_version": "0.1.0"
+	},
+	"info": {
+		"0409": {
+			"FileVersion": "0.1.0",
+			"ProductVersion": "0.1.0",
+			"CompanyName": "Ris Adams",
+			"FileDescription": "Panesthesia",
+			"LegalCopyright": "Copyright 2026 Ris Adams. Licensed under Apache-2.0.",
+			"ProductName": "Panesthesia",
+			"Comments": "A desktop browser that shows a site at every size at once."
+		}
+	}
+}
