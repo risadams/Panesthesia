@@ -2,7 +2,7 @@
 
 Panesthesia is a desktop browser for building websites. It shows one page at several widths at once, keeps the panes moving together, and lets a coding agent you already use look at them and try changes while you watch.
 
-**There's nothing to install yet.** This repository holds the plan and the decisions behind it. [docs/PLAN.md](docs/PLAN.md) says what gets built and in what order.
+**There's nothing to install yet.** This repository holds the plan, the decisions behind it, and the skeleton of the app: a window that shows the shell, the page and the Go backend are joined up. [docs/PLAN.md](docs/PLAN.md) says what gets built and in what order.
 
 ## Why build it
 
@@ -23,6 +23,37 @@ The next step is 0.1.0, the first cut: four proofs of the riskiest parts, joined
 ## How it's put together
 
 A Go backend starts Chromium, drives it over the DevTools protocol and streams each pane into a Svelte page in a Wails v3 window. The reasons are in short decision records under [docs/adr/](docs/adr/), and the measurements behind them are in [docs/research/](docs/research/).
+
+## Building from source
+
+You'll need Go 1.27.5 or newer, Node 24, and the Wails v3 command at the version pinned in `go.mod`:
+
+```sh
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+```
+
+`wails3 doctor` says what else your platform needs. To run the app with hot reload, or build it to `bin/panesthesia` (`bin\panesthesia.exe` on Windows):
+
+```sh
+wails3 dev
+wails3 build
+```
+
+The Go binary embeds `frontend/dist`, so Go tools can't compile the app until `wails3 build` has run once.
+
+To run the linters, and then every test:
+
+```sh
+golangci-lint run
+cd frontend && npm run check && npm run lint && cd ..
+wails3 task test
+```
+
+The browser tests need Playwright's WebKit, which `npx playwright install webkit` fetches once, from `frontend/`. On Windows the Chromium tests use Edge. Anywhere else they need `npx playwright install chromium` too.
+
+`frontend/bindings` is generated from the Go services each time the app is built. Commit exactly what the build writes. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) records the licence of everything the app is built from, and the tests fail if it falls behind.
+
+The skeleton began as [Inkling](https://github.com/risadams/Inkling)'s, which is by the same author and under the same licence.
 
 ## License
 
