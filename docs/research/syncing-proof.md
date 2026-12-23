@@ -34,6 +34,10 @@ While one pane of long text was scrolled for 5 seconds, all six gave about 61 pi
 - **A gap between two paragraphs isn't a header.** Taking it for one put panes a line apart.
 - **A row of cards starts with its first.** Lining up on the middle one hid the first from a narrow pane.
 
+## Since then
+
+The panes for phones and tablets now have a touch screen, which brought other cases with it. [The emulation proof](emulation-proof.md) has them. The figures above are for panes with mice, and still hold.
+
 ## What this doesn't show
 
 - **Real sites.** Fixture pages were written with this in mind. Pages with different markup for phones, or with lists that load as they scroll, will match less often.

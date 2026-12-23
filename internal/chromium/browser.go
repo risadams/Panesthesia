@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"time"
 )
@@ -16,6 +17,9 @@ import (
 // it would do on its own account in the background is turned off.
 var flags = []string{
 	"--headless=new",
+	// There is always a mouse, whatever this computer has. Without this, a page is told what is
+	// plugged in here, and a pane without a touch screen may say that it has nothing at all.
+	"--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
 	"--no-first-run",
 	"--no-default-browser-check",
 	"--disable-default-apps",
@@ -37,6 +41,8 @@ var flags = []string{
 type Browser struct {
 	// Product is the name and version the browser gives itself, such as "Chrome/159.0.8154.113".
 	Product string
+	// Agent is the user agent it gives to pages, such as "Mozilla/5.0 (Windows NT 10.0; …".
+	Agent string
 
 	conn    *conn
 	process *os.Process
@@ -93,6 +99,7 @@ func Start(ctx context.Context, installed Installed, profile string) (*Browser, 
 
 	var version struct {
 		Product string `json:"product"`
+		Agent   string `json:"userAgent"`
 	}
 	if err := b.Call(ctx, "Browser.getVersion", nil, &version); err != nil {
 		b.Close()
@@ -101,8 +108,14 @@ func Start(ctx context.Context, installed Installed, profile string) (*Browser, 
 		}
 		return nil, fmt.Errorf("waiting for %s to answer: %w", installed.Name, err)
 	}
-	b.Product = version.Product
+	b.Product, b.Agent = version.Product, version.Agent
 	return b, nil
+}
+
+// Version is the number in Product, such as "159.0.8154.113".
+func (b *Browser) Version() string {
+	_, version, _ := strings.Cut(b.Product, "/")
+	return version
 }
 
 // Done is closed when the browser has gone, whoever ended it.
@@ -181,6 +194,15 @@ func (p *Page) On(event string, handle func(params json.RawMessage)) {
 
 // Frame is the browser's name for the page's own frame, as opposed to those inside it.
 func (p *Page) Frame() string { return p.target }
+
+// Inside returns a frame or a worker of the page, by the session the browser gave it. It takes
+// the same commands as a page.
+func (p *Page) Inside(session string) *Page {
+	return &Page{browser: p.browser, target: p.target, session: session}
+}
+
+// Forget removes every handler, for a frame that has gone.
+func (p *Page) Forget() { p.browser.conn.drop(p.session) }
 
 // Close closes the page.
 func (p *Page) Close(ctx context.Context) error {

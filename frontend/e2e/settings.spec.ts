@@ -1,0 +1,71 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from './support'
+
+const phone = { id: 1, width: 390, height: 300, touch: true, scheme: '', motion: '', agent: 'iphone' }
+const desk = { id: 2, width: 800, height: 500, touch: false, scheme: '', motion: '', agent: '' }
+const answers = { 'panes.Panes': [phone, desk], 'panes.Show': null, 'panes.Change': null, 'panes.Input': null }
+
+/** The first pane, and what is set for it. */
+const first = (page: Page) => page.getByRole('figure').first()
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/frames?*', () => undefined) // Left waiting, as Go leaves it.
+})
+
+test('each setting changes its own pane and nothing else', async ({ page, open }) => {
+  const backend = await open(answers)
+  const last = () => backend.calls.filter(([name]) => name === 'panes.Change').at(-1)?.[1]
+  await page.getByLabel('Settings of the 390 by 300 pane').click()
+  await first(page).getByLabel('Colours').selectOption('Dark')
+  await expect.poll(last).toEqual({ ...phone, scheme: 'dark' })
+  await first(page).getByLabel('Motion').selectOption('Reduced')
+  await expect.poll(last).toEqual({ ...phone, scheme: 'dark', motion: 'reduce' })
+  await first(page).getByLabel('Says it is').selectOption('Chrome on Android')
+  await expect.poll(last).toEqual({ ...phone, scheme: 'dark', motion: 'reduce', agent: 'android' })
+  await first(page).getByLabel('Touch screen').uncheck()
+  await expect.poll(last).toEqual({ ...phone, scheme: 'dark', motion: 'reduce', agent: 'android', touch: false })
+
+  await first(page).getByLabel('Width').fill('500')
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('The page at 500 by 300')).toBeVisible()
+  await first(page).getByRole('button', { name: 'Turn on its side' }).click()
+  await expect(page.getByLabel('The page at 300 by 500')).toBeVisible()
+  await expect(page.getByLabel('The page at 800 by 500')).toBeVisible()
+  // The pictures are asked for at the new size.
+  await expect.poll(() => backend.calls.filter(([name, id]) => name === 'panes.Show' && id === 1).at(-1)).toEqual(['panes.Show', 1, 150, 250, 1])
+})
+
+test("a size that can't be is not asked for", async ({ page, open }) => {
+  const backend = await open(answers)
+  await page.getByLabel('Settings of the 390 by 300 pane').click()
+  await first(page).getByLabel('Width').fill('20')
+  await page.keyboard.press('Enter')
+  await expect(first(page).getByLabel('Width')).toHaveJSProperty('validity.valid', false)
+  expect(backend.calls.filter(([name]) => name === 'panes.Change')).toEqual([])
+})
+
+test('a pane stays as it was when a change fails', async ({ page, open }) => {
+  await open({
+    ...answers,
+    'panes.Change': () => {
+      throw new Error("the browser isn't running")
+    },
+  })
+  await page.getByLabel('Settings of the 390 by 300 pane').click()
+  await first(page).getByLabel('Touch screen').uncheck()
+  await expect(page.getByRole('alert')).toContainText("browser isn't running")
+  await expect(first(page).getByLabel('Touch screen')).toBeChecked()
+})
+
+test('the settings go away with Escape or a press elsewhere', async ({ page, open }) => {
+  await open(answers)
+  const button = page.getByLabel('Settings of the 390 by 300 pane')
+  await button.click()
+  await expect(first(page).getByLabel('Colours')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(first(page).getByLabel('Colours')).toBeHidden()
+  await expect(button).toBeFocused()
+  await button.click()
+  await page.getByLabel('The page at 800 by 500').click()
+  await expect(first(page).getByLabel('Colours')).toBeHidden()
+})

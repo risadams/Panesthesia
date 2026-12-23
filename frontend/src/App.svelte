@@ -8,11 +8,28 @@
 
   const version = About.Version()
 
-  let panes = $state(Panes.Panes())
+  let panes = $state(load())
   let address = $state('')
   let zoom = $state(0.5)
   let problem = $state('')
   let opening = $state(false)
+
+  /** The panes, to be changed in place. */
+  async function load() {
+    const all = $state((await Panes.Panes()) ?? [])
+    return all
+  }
+
+  /** Has a pane be what it is asked to be. If it can't, it stays as it was. */
+  async function change(all: Pane[], wanted: Pane) {
+    problem = ''
+    try {
+      await Panes.Change(wanted)
+      all[all.findIndex(({ id }) => id === wanted.id)] = wanted
+    } catch (error) {
+      problem = reason(error)
+    }
+  }
 
   // What is done in one pane is done in all of them, but for those that are on their own.
   let together = $state(true)
@@ -104,19 +121,20 @@
 {#await panes}
   <p>Starting the browser…</p>
 {:then all}
-  <main {@attach follow} {@attach sync(all ?? [])}>
-    {#each all ?? [] as pane (pane.id)}
+  <main {@attach follow} {@attach sync(all)}>
+    {#each all as pane (pane.id)}
       <PaneView
         {pane}
         {zoom}
         {pictures}
         {together}
         note={notes[pane.id]}
+        change={(wanted) => change(all, wanted)}
         bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
       />
     {/each}
   </main>
 {:catch error}
   <p role="alert">{reason(error)}</p>
-  <button onclick={() => (panes = Panes.Panes())}>Try again</button>
+  <button onclick={() => (panes = load())}>Try again</button>
 {/await}

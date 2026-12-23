@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,13 +15,14 @@ import (
 // says how far the page can still go.
 const atTop = `(() => {
 	const across = [...document.querySelectorAll('[data-fixture]')].map(e => [e.dataset.fixture, e.getBoundingClientRect()])
-		.filter(([, box]) => box.width > 0 && box.top <= 3 && box.bottom > 3).sort((a, b) => a[1].height - b[1].height)
-	return { names: across.map(([name]) => name), y: scrollY, most: document.documentElement.scrollHeight - document.documentElement.clientHeight }
+		.filter(([, box]) => box.width > 0 && box.top - visualViewport.offsetTop <= 3 && box.bottom - visualViewport.offsetTop > 3).sort((a, b) => a[1].height - b[1].height)
+	return { names: across.map(([name]) => name), y: visualViewport.pageTop, most: document.documentElement.scrollHeight - visualViewport.height, scale: visualViewport.scale }
 })()`
 
 type top struct {
 	Names   []string
 	Y, Most float64
+	Scale   float64 // Of a page that was shrunk to fit, which the wheel turns by less.
 }
 
 // wheel turns the wheel over the middle of a pane.
@@ -47,7 +49,7 @@ func TestEveryPaneScrollsToTheSameContent(t *testing.T) {
 					continue
 				}
 				goal := math.Round(at.Most * share)
-				act(ctx, t, s, leader.ID, wheel(leader, 0, goal-at.Y))
+				act(ctx, t, s, leader.ID, wheel(leader, 0, (goal-at.Y)*at.Scale))
 				eventually(ctx, t, fixture.Path+" is scrolled", func() bool {
 					evaluate(ctx, t, s, leader.ID, atTop, &at)
 					return math.Abs(at.Y-goal) < 1.5
@@ -174,29 +176,63 @@ func TestScrollingWhenPagesDiffer(t *testing.T) {
 	eventually(ctx, t, "it leads now", func() bool { return math.Abs(measure(1, "scrollY")-was-1000) < 3 })
 }
 
-// A page that scrolls between a press and its release still gets the click.
+// A page that scrolls between a press and its release still gets the click, and gets it where it
+// was meant.
 func TestAScrollInTheMiddleOfAClick(t *testing.T) {
 	ctx, s, site := running(t)
-	if _, err := s.Open(ctx, site+"/text"); err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []int{1, 5} {
-		ready(ctx, t, s, id, "/text")
-		ask(ctx, t, s, id, heard)
-	}
-	press := click(60, 60)
-	act(ctx, t, s, 1, press[0])
-	ask(ctx, t, s, 5, "scrollTo(0, 5000)")
-	act(ctx, t, s, 1, press[1])
-	want := ask(ctx, t, s, 1, "String(did)")
-	if got := ask(ctx, t, s, 5, "String(did)"); got != want {
-		t.Errorf("got %s, want %s", got, want)
+	for _, panes := range [][2]int{{1, 5}, {5, 1}, {5, 6}, {1, 2}} { // The first three have a touch screen.
+		from, to := panes[0], panes[1]
+		if _, err := s.Open(ctx, site+"/flash"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Open(ctx, site+"/text"); err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range panes {
+			ready(ctx, t, s, id, "/text")
+			ask(ctx, t, s, id, "scrollTo(0, 1000)")
+			ask(ctx, t, s, id, heard)
+		}
+		// What one is scrolled by here, others may still be following.
+		was := ""
+		eventually(ctx, t, "the panes are still", func() bool {
+			repeated(ctx, t, s)
+			before := was
+			was = ask(ctx, t, s, from, "scrollY") + " " + ask(ctx, t, s, to, "scrollY")
+			time.Sleep(100 * time.Millisecond)
+			return was == before
+		})
+		// Something that comes to be elsewhere in the pane when it is brought back into sight.
+		var at struct {
+			X, Y float64
+			Name string
+		}
+		evaluate(ctx, t, s, from, `(() => {
+			for (const element of document.querySelectorAll('p[data-fixture]')) {
+				const { left, top } = element.getBoundingClientRect()
+				if (top > 20) return { x: left + 20, y: top + 8, name: element.dataset.fixture }
+			}
+		})()`, &at)
+		press := click(at.X, at.Y)
+		act(ctx, t, s, from, press[0])
+		ask(ctx, t, s, to, "scrollTo(0, 5000)")
+		act(ctx, t, s, from, press[1])
+		want := fmt.Sprintf(`"pointerdown %s,click %s"`, at.Name, at.Name)
+		for _, id := range panes {
+			eventually(ctx, t, fmt.Sprintf("from pane %d to %d, pane %d is pressed", from, to, id), func() bool {
+				return strings.Contains(ask(ctx, t, s, id, "String(did)"), "click")
+			})
+			if got := ask(ctx, t, s, id, "String(did)"); got != want {
+				t.Errorf("from pane %d to %d: pane %d heard %s, want %s", from, to, id, got, want)
+			}
+		}
 	}
 }
 
 // Scrolling moves the page under the pointer, so the pointer has to find its place again.
 func TestThePointerIsRightAfterAScroll(t *testing.T) {
 	ctx, s, site := running(t)
+	withMice(ctx, t, s)
 	if _, err := s.Open(ctx, site+"/text"); err != nil {
 		t.Fatal(err)
 	}
@@ -210,8 +246,11 @@ func TestThePointerIsRightAfterAScroll(t *testing.T) {
 	act(ctx, t, s, 1, Event{Kind: "move", X: 60, Y: 60})
 	for _, distance := range []float64{1500, 900} {
 		var before, on pointed
-		evaluate(ctx, t, s, 1, pointedAt+`("title")`, &before)
-		act(ctx, t, s, 1, wheel(Pane{1, 120, 120}, 0, distance))
+		eventually(ctx, t, "the pane points at something", func() bool {
+			evaluate(ctx, t, s, 1, pointedAt+`("title")`, &before)
+			return before.On != ""
+		})
+		act(ctx, t, s, 1, wheel(Pane{Width: 120, Height: 120}, 0, distance))
 		eventually(ctx, t, "the pane that scrolled points at something else", func() bool {
 			evaluate(ctx, t, s, 1, pointedAt+`("title")`, &on)
 			return on.On != before.On && on.On != ""

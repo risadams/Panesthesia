@@ -16,7 +16,8 @@ var pageScript string
 
 var errNoWorld = errors.New("no page has opened in the pane")
 
-// inWorld calls a function of page.js in the pane's page, and reads what it returns into result.
+// inWorld calls a function of page.js in the pane's page, and reads what it returns, or promises,
+// into result.
 func (p *page) inWorld(ctx context.Context, function string, result any, arguments ...any) error {
 	p.worldMu.Lock()
 	place := p.world
@@ -24,7 +25,7 @@ func (p *page) inWorld(ctx context.Context, function string, result any, argumen
 	if place == "" {
 		return errNoWorld
 	}
-	quoted, err := json.Marshal(arguments)
+	quoted, err := json.Marshal(append([]any{}, arguments...)) // Never null.
 	if err != nil {
 		return err
 	}
@@ -40,7 +41,7 @@ func (p *page) inWorld(ctx context.Context, function string, result any, argumen
 	}
 	err = p.Call(ctx, "Runtime.evaluate", map[string]any{
 		"expression":      fmt.Sprintf("panesthesia.%s(...%s)", function, quoted),
-		"uniqueContextId": place, "returnByValue": true,
+		"uniqueContextId": place, "returnByValue": true, "awaitPromise": true,
 	}, &answer)
 	if err != nil {
 		return err
@@ -65,10 +66,10 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 			return
 		}
 		// Panes that follow copy too, and theirs may differ.
-		if report.Copied != "" && s.sync.leads(p.pane.ID) {
+		if report.Copied != "" && s.sync.leads(p.id) {
 			go s.tell.Copied(report.Copied) // Nothing else is heard from the browser until this returns.
 		}
-		if len(report.Scrolled) > 0 && s.sync.follows(p.pane.ID) {
+		if len(report.Scrolled) > 0 && s.sync.follows(p.id) {
 			s.follow(action{leader: p, event: Event{Kind: "scroll"}, target: report.Scrolled, scroller: scroller(report.Scrolled)})
 		}
 	})

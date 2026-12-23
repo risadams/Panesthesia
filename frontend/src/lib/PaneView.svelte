@@ -3,6 +3,7 @@
   import { Service as Panes, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import { painter, type Picture } from './frames'
   import { inputQueue, newestOnly, pointerEvent } from './input'
+  import PaneSettings from './PaneSettings.svelte'
   import { takeTyping } from './typing'
 
   interface Props {
@@ -17,14 +18,17 @@
     synced: boolean
     /** Why the pane didn't do what was done in another, if it didn't. */
     note?: string
+    /** Asks for the pane to be something else. It is once `pane` says so. */
+    change: (wanted: Pane) => Promise<void>
   }
 
-  let { pane, zoom, pictures, together, synced = $bindable(), note }: Props = $props()
+  let { pane, zoom, pictures, together, synced = $bindable(), note, change }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
     hidden: 'Hidden at this size',
     covered: 'Covered at this size',
+    crowded: 'Too close to something else here',
     frame: "Can't follow into this frame",
     busy: 'The other page was too busy',
   }
@@ -104,8 +108,8 @@
 <figure style:width="{pixels.width / density}px">
   <figcaption>
     {pane.width} × {pane.height}
+    <PaneSettings {pane} {change} />
     <label><input type="checkbox" bind:checked={synced} disabled={!together} aria-label="Sync the {pane.width} by {pane.height} pane" /> Sync</label>
-    <span role="status">{note ? (NOTES[note] ?? 'Not followed here') : ''}</span>
   </figcaption>
   <div>
     <canvas
@@ -130,6 +134,7 @@
       autocapitalize="off"
       spellcheck="false"
     ></textarea>
+    <span role="status">{note ? (NOTES[note] ?? 'Not followed here') : ''}</span>
   </div>
 </figure>
 
@@ -140,6 +145,7 @@
   }
 
   figcaption {
+    position: relative;
     display: flex;
     gap: 0.75rem;
     white-space: nowrap;
@@ -150,10 +156,21 @@
     line-height: 1.25rem;
   }
 
-  /* A narrow pane has little room, and a row that wrapped would push its picture down. */
-  figcaption span {
-    overflow: hidden;
-    text-overflow: ellipsis;
+  /* It lies over the picture, because a narrow pane has no room above it and a line of its own
+     would move the picture. */
+  span {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    max-width: 100%;
+    background: Canvas;
+    color: CanvasText;
+    font-size: 0.8125rem;
+    pointer-events: none;
+  }
+
+  span:not(:empty) {
+    padding: 0.125rem 0.5rem;
   }
 
   figcaption input {

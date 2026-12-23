@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"slices"
 	"sync"
 	"time"
@@ -15,7 +16,8 @@ import (
 type Note struct {
 	Pane int `json:"pane"`
 	// Why it didn't do what was done in the other pane: "missing" if the element isn't there,
-	// "hidden" or "covered" if it is and can't be used, "frame" if it is in a frame of another
+	// "hidden" or "covered" if it is and can't be used, "crowded" if it is too near something else
+	// for a finger, "frame" if it is in a frame of another
 	// site, which can't be looked into, and "busy" if the other pane's page was too busy to say
 	// what it was. Empty once the pane follows again.
 	Problem string `json:"problem"`
@@ -29,7 +31,8 @@ type action struct {
 	// and empty if the page never said.
 	same bool // Whether that is what the last typing was done to.
 
-	scroller int // For a scroll, page.js's number for what was scrolled.
+	scroller int  // For a scroll, page.js's number for what was scrolled.
+	finger   bool // Whether it was done with a finger, which is nowhere once it is lifted.
 }
 
 // following is what keeps the panes together (ADR 0004). What is done in one pane, the leader,
@@ -182,6 +185,53 @@ func (s *Service) queue(next action) {
 	}
 }
 
+// slip is how far a finger can move and still be tapping, in CSS pixels.
+const slip = 15
+
+// finger has the others do what a finger did, once it is known what that was. A finger that
+// scrolls begins with a press, like one that taps, and would press something in every pane.
+func (s *Service) finger(ctx context.Context, next action) {
+	page := next.leader
+	if !finger(next.event) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, describing)
+	defer cancel()
+	switch next.event.Kind {
+	case "press":
+		var meant json.RawMessage
+		if page.inWorld(ctx, "meantByTouch", &meant) == nil && string(meant) != "null" {
+			next.target = meant
+		}
+		page.gesture = []action{next}
+		return
+	case "move":
+		if len(page.gesture) > 0 {
+			page.gesture = append(page.gesture[:1], next) // Where it went on the way doesn't matter.
+		}
+		return
+	}
+	gesture := page.gesture
+	page.gesture = nil
+	if len(gesture) == 0 {
+		return
+	}
+	press := gesture[0]
+	if math.Hypot(next.event.X-press.event.X, next.event.Y-press.event.Y) <= slip {
+		next.target = press.target
+		gesture = gesture[:1]
+	} else {
+		scrolled := true
+		if next.leader.inWorld(ctx, "scrolledByTouch", &scrolled) != nil || scrolled {
+			return // What it scrolled is followed instead.
+		}
+	}
+	for _, each := range append(gesture, next) {
+		each.finger = true
+		s.follow(each)
+	}
+}
+
 // point keeps track of where the leader's pointer is. f.mu is held.
 func (f *following) point(next action) {
 	switch next.event.Kind {
@@ -189,7 +239,7 @@ func (f *following) point(next action) {
 		f.pointer = nil
 	case "move", "release":
 		f.pointer = nil
-		if next.event.Held == 0 {
+		if next.event.Held == 0 && !next.finger {
 			f.pointer = &action{leader: next.leader, event: Event{Kind: "move", X: next.event.X, Y: next.event.Y, Keys: next.event.Keys}}
 		}
 	}
@@ -207,7 +257,7 @@ func (s *Service) pointAgain(leader *page) {
 	f.again = time.AfterFunc(resting, func() {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		if f.pointer != nil && f.pointer.leader == leader && f.leader == leader.pane.ID && !f.apart[f.leader] {
+		if f.pointer != nil && f.pointer.leader == leader && f.leader == leader.id && !f.apart[f.leader] {
 			s.queue(*f.pointer)
 		}
 	})
@@ -277,13 +327,29 @@ func (s *Service) repeat(ctx context.Context, page *page, next action, apart boo
 		if event.Kind == "release" && !page.pressed || apart && event.Kind != "release" {
 			return
 		}
-		x, y, problem := page.find(ctx, next)
+		touch := page.told.touch.Load()
+		if touch && !finger(event) || touch && event.Kind == "move" && !page.drags {
+			return // Dragging a finger would scroll, unless what it is on is there to be dragged.
+		}
+		if event.Kind == "release" && page.held != nil {
+			s.tap(ctx, page, next, apart)
+			return
+		}
+		got := page.find(ctx, next)
+		x, y, problem := got.X, got.Y, got.Problem
 		if event.Kind == "press" {
-			s.note(page.pane.ID, problem)
+			s.note(page.id, problem)
 			if problem != "" {
 				return
 			}
-			page.pressed = true
+			page.pressed, page.drags = true, got.Drags
+			if touch && !got.Drags {
+				page.held = &next
+				return
+			}
+		}
+		if event.Kind == "release" && touch && problem != "" {
+			event.Kind, page.pressed = "cancel", false
 		}
 		if problem != "" {
 			// It isn't on the same thing any more, so it is on nothing. A button that is let go
@@ -299,7 +365,7 @@ func (s *Service) repeat(ctx context.Context, page *page, next action, apart boo
 			return
 		}
 		problem := page.focus(ctx, next)
-		s.note(page.pane.ID, problem)
+		s.note(page.id, problem)
 		if problem != "" {
 			return
 		}
@@ -314,7 +380,11 @@ func (s *Service) repeat(ctx context.Context, page *page, next action, apart boo
 	case "scroll":
 		if !apart {
 			page.settler.touch()
-			s.note(page.pane.ID, page.look(ctx, false, next.target, "scrollToPlace", next.target).Problem)
+			got := page.look(ctx, false, next.target, "scrollToPlace", next.target)
+			s.note(page.id, got.Problem)
+			if got.Sight != nil {
+				page.moveSight(ctx, got.Sight)
+			}
 		}
 		return
 	default:
@@ -331,19 +401,68 @@ func (s *Service) repeat(ctx context.Context, page *page, next action, apart boo
 	_ = s.do(ctx, page, event)
 }
 
+// tap has a finger do a press and its release in one go. A finger taps where it was put down,
+// and can't be moved from there without scrolling. If the page moved in between, it would tap
+// whatever is there by then.
+func (s *Service) tap(ctx context.Context, page *page, release action, apart bool) {
+	press := *page.held
+	page.held, page.pressed = nil, false
+	if apart || !page.told.touch.Load() {
+		return
+	}
+	same := page.find(ctx, release).Same
+	at := page.find(ctx, press)
+	s.note(page.id, at.Problem)
+	if at.Problem != "" {
+		return
+	}
+	page.settler.touch()
+	press.event.X, press.event.Y = at.X, at.Y
+	release.event.X, release.event.Y = at.X, at.Y
+	if !same {
+		release.event.Kind = "cancel" // It was let go of somewhere else, which presses nothing.
+	}
+	_ = s.do(ctx, page, press.event)
+	_ = s.do(ctx, page, release.event)
+}
+
 type answer struct {
 	X       float64 `json:"x"`
 	Y       float64 `json:"y"`
 	Problem string  `json:"problem"`
 	Loading bool    `json:"loading"`
+
+	// The part of the page that should be in sight, if the page couldn't see to that itself.
+	Sight map[string]float64 `json:"sight"`
+
+	Same  bool `json:"same"`  // Whether it is what was pressed last.
+	Drags bool `json:"drags"` // Whether it is there to be dragged, as a slider is.
+}
+
+// moveSight moves what is in sight over a page that is larger than a phone's screen.
+func (p *page) moveSight(ctx context.Context, sight map[string]float64) {
+	p.worldMu.Lock()
+	place := p.world
+	p.worldMu.Unlock()
+	var root struct {
+		Result struct {
+			ID string `json:"objectId"`
+		} `json:"result"`
+	}
+	err := p.Call(ctx, "Runtime.evaluate", map[string]any{"expression": "document.documentElement", "uniqueContextId": place}, &root)
+	if err != nil {
+		return // The page has gone, and the next one will be scrolled in its turn.
+	}
+	_ = p.Call(ctx, "DOM.scrollIntoViewIfNeeded", map[string]any{"objectId": root.Result.ID, "rect": sight}, nil)
+	_ = p.Send("Runtime.releaseObject", map[string]any{"objectId": root.Result.ID})
+	var done bool
+	_ = p.inWorld(ctx, "putHere", &done)
 }
 
 // find returns the point where the same can be done in this pane, or why it can't.
-func (p *page) find(ctx context.Context, next action) (x, y float64, problem string) {
-	// It may have been scrolled out of sight since the press, and a click needs both.
-	reach := next.event.Kind == "press" || next.event.Kind == "release"
-	got := p.look(ctx, reach, next.target, "find", next.target, reach)
-	return got.X, got.Y, got.Problem
+func (p *page) find(ctx context.Context, next action) answer {
+	kind := next.event.Kind
+	return p.look(ctx, kind != "move", next.target, "find", next.target, kind)
 }
 
 // focus gives focus to the same element, or says why it can't.

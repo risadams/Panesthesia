@@ -17,8 +17,8 @@ type spotted struct {
 	Problem string
 }
 
-// namedAt says which of the fixture page's elements is at a point.
-const namedAt = `(x, y) => document.elementFromPoint(x, y)?.closest('[data-fixture]')?.dataset.fixture ?? ''`
+// namedAt says which of the fixture page's elements is at a point of what is in sight.
+const namedAt = `(x, y) => document.elementFromPoint(x + visualViewport.offsetLeft, y + visualViewport.offsetTop)?.closest('[data-fixture]')?.dataset.fixture ?? ''`
 
 // evaluate runs an expression in the pane's page, waits for what it promises, and reads it.
 func evaluate(ctx context.Context, t *testing.T, s *Service, id int, expression string, result any) {
@@ -74,7 +74,7 @@ func TestTheSameElementIsFoundInEveryPane(t *testing.T) {
 					const element = document.querySelector('[data-fixture="%s"]')
 					element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
 					const box = element.getClientRects()[0]
-					const x = box.left + Math.min(box.width / 2, 30), y = box.top + Math.min(box.height / 2, 8)
+					const x = box.left + Math.min(box.width / 2, 30) - visualViewport.offsetLeft, y = box.top + Math.min(box.height / 2, 8) - visualViewport.offsetTop
 					return { x, y, name: (%s)(x, y) }
 				})()`, name, namedAt), &at)
 				var wanted json.RawMessage
@@ -87,7 +87,7 @@ func TestTheSameElementIsFoundInEveryPane(t *testing.T) {
 					}
 					other, _ := s.page(to)
 					var spot spotted
-					if err := other.inWorld(ctx, "find", &spot, wanted, true); err != nil {
+					if err := other.inWorld(ctx, "find", &spot, wanted, "press"); err != nil {
 						t.Fatal(err)
 					}
 					if !shows[to][at.Name] {
@@ -196,7 +196,7 @@ func TestFindingWhenPagesDiffer(t *testing.T) {
 			continue
 		}
 		var spot spotted
-		if err := to.inWorld(ctx, "find", &spot, wanted, true); err != nil {
+		if err := to.inWorld(ctx, "find", &spot, wanted, "press"); err != nil {
 			t.Fatal(err)
 		}
 		got := spot.Problem

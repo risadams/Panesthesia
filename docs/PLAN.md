@@ -2,7 +2,7 @@
 
 Panesthesia is a desktop browser that shows a site at every size at once. It has a Go backend and a Svelte frontend in a Wails shell, and it drives a separate Chromium for the pages themselves.
 
-This document records the decisions from the requirements session of 2026-12-23. Decisions with lasting consequences are in [`docs/adr/`](adr/), and what was read and measured is in [`docs/research/`](research/). The first two proofs, streaming and syncing, have passed. Progress is tracked in GitHub issues, grouped by milestone.
+This document records the decisions from the requirements session of 2026-12-23. Decisions with lasting consequences are in [`docs/adr/`](adr/), and what was read and measured is in [`docs/research/`](research/). The first three proofs, streaming, syncing and emulation, have passed. Progress is tracked in GitHub issues, grouped by milestone.
 
 ## Goals
 
@@ -85,7 +85,7 @@ How the steps run:
 | **Emulation** | Size, touch, dark mode, reduced motion and user agent are set separately for each pane | What can't be set for one pane is set for all, and says so |
 | **Agent** | Claude Code opens a page, reads every pane, and tries a CSS change the user can keep or undo | The tools shrink to reading only until it's safe |
 
-Streaming came first, because the other three are built on it. It passed on 2026-12-23 ([the proof](research/streaming-proof.md)), and so did syncing ([the proof](research/syncing-proof.md)).
+Streaming came first, because the other three are built on it. It passed on 2026-12-23 ([the proof](research/streaming-proof.md)), and so did syncing ([the proof](research/syncing-proof.md)) and emulation ([the proof](research/emulation-proof.md)).
 
 ## House rules
 

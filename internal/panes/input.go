@@ -52,7 +52,9 @@ func (s *Service) Input(ctx context.Context, id int, events []Event) error {
 	}
 	page.settler.touch()
 	followed := s.sync.lead(id)
+	shrunk := page.told.shrunk()
 	for _, event := range events {
+		event.X, event.Y = event.X/shrunk, event.Y/shrunk
 		// What it is done to has to be described first, because doing it can change the page.
 		next := action{leader: page, event: event}
 		if followed {
@@ -61,8 +63,12 @@ func (s *Service) Input(ctx context.Context, id int, events []Event) error {
 		if err := s.do(ctx, page, event); err != nil {
 			return err
 		}
-		// Turning the wheel is followed by what it scrolls.
-		if followed && event.Kind != "wheel" {
+		if !followed {
+			continue
+		}
+		if _, pointer := pointerKinds[event.Kind]; pointer && page.told.touch.Load() {
+			s.finger(ctx, next)
+		} else if event.Kind != "wheel" { // That is followed by what it scrolls.
 			s.follow(next)
 		}
 	}
@@ -77,7 +83,16 @@ func (s *Service) do(ctx context.Context, page *page, event Event) error {
 	if event.Kind == "paste" {
 		return s.paste(ctx, page, event.Text)
 	}
-	method, params, err := command(event, runtime.GOOS)
+	put := func(event Event) (string, map[string]any, error) { return command(event, runtime.GOOS) }
+	if page.told.touch.Load() {
+		if _, pointer := pointerKinds[event.Kind]; pointer && event.Kind != "wheel" || event.Kind == "cancel" {
+			if !finger(event) {
+				return nil
+			}
+			put = touch
+		}
+	}
+	method, params, err := put(event)
 	if err != nil {
 		return err
 	}
@@ -95,12 +110,50 @@ func (s *Service) do(ctx context.Context, page *page, event Event) error {
 	return err
 }
 
+// holding names the button that a DOM event's buttons say is held down.
+func holding(buttons int) string {
+	switch {
+	case buttons&1 != 0:
+		return "left"
+	case buttons&2 != 0:
+		return "right"
+	case buttons&4 != 0:
+		return "middle"
+	}
+	return "none"
+}
+
+// finger says whether something done with the pointer is something a finger can do. It can't
+// hover, and it has no other button.
+func finger(event Event) bool {
+	switch event.Kind {
+	case "press", "release":
+		return event.Button == "left"
+	case "move":
+		return event.Held&1 != 0
+	}
+	return event.Kind == "cancel"
+}
+
+// touch puts something done with the pointer into the browser's terms, as done with a finger.
+func touch(event Event) (string, map[string]any, error) {
+	kind := map[string]string{"press": "touchStart", "move": "touchMove", "release": "touchEnd", "cancel": "touchCancel"}[event.Kind]
+	points := []map[string]any{}
+	if event.Kind == "press" || event.Kind == "move" {
+		points = append(points, map[string]any{"x": event.X, "y": event.Y})
+	}
+	return "Input.dispatchTouchEvent", map[string]any{"type": kind, "touchPoints": points, "modifiers": event.Keys}, nil
+}
+
 // command puts an event into the browser's terms.
 func command(event Event, system string) (string, map[string]any, error) {
 	if kind := pointerKinds[event.Kind]; kind != "" {
 		params := map[string]any{"type": kind, "x": event.X, "y": event.Y, "buttons": event.Held, "modifiers": event.Keys}
 		if event.Button != "" {
 			params["button"], params["clickCount"] = event.Button, event.Clicks
+		} else if event.Kind == "move" && event.Held != 0 {
+			// Without this it is a move with nothing held, and neither selects nor drags.
+			params["button"] = holding(event.Held)
 		}
 		if event.Kind == "wheel" {
 			params["deltaX"], params["deltaY"] = event.DeltaX, event.DeltaY

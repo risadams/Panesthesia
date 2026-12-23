@@ -169,10 +169,18 @@
     }
   }
 
+  // On a phone, a page with something too wide in it is larger than what is in sight, which moves
+  // about over it. The page counts points from its own corner. The app, and the browser's input,
+  // count them from the corner of what is in sight. They are the same in any other page.
+  const sight = visualViewport
+
   /** Describes what is at a point, so that another pane can find its own. */
   function describe(x, y) {
-    const hit = through(x, y)
-    if (!hit) return null
+    const hit = through(x + sight.offsetLeft, y + sight.offsetTop)
+    return hit ? describeHit(hit) : null
+  }
+
+  function describeHit(hit) {
     const steps = hit.roots.map(({ root, element }) => describeIn(root, element))
     const { root, element } = hit.roots.at(-1)
     const box = element.getBoundingClientRect()
@@ -212,14 +220,37 @@
     return { problem: 'missing' }
   }
 
+  // A browser takes a finger to mean the nearest thing that can be pressed, up to this far away.
+  const NEAR = 11
+
+  /** Whether a finger here would be taken to mean something else than the element. */
+  function crowded(element, acts, x, y) {
+    if (acts || !matchMedia('(pointer: coarse)').matches) return false
+    const near = NEAR / sight.scale
+    for (const far of [near / 2, near]) {
+      for (let turn = 0; turn < 8; turn++) {
+        const hit = through(x + far * Math.cos((turn * Math.PI) / 4), y + far * Math.sin((turn * Math.PI) / 4))
+        if (hit && acting(hit.roots.at(-1).element)) return true
+      }
+    }
+    return false
+  }
+
+  // What was last pressed here, for a pane that follows.
+  let pressedOn
+
   /**
-   * Finds what was described, and a point where a press would land on it. With `reach`, it is
-   * scrolled into sight first. Otherwise `problem` says why there is none: "missing", "hidden",
-   * "away" (out of sight) or "covered".
+   * Finds what was described, and a point where `what` ("move", "press" or "release") would land
+   * on it. Otherwise `problem` says why there is none: "missing", "hidden", "away" (out of sight)
+   * "covered", or
+   * "crowded" (too near something else for a finger). A press brings it into sight, and so does letting go of the same thing.
    */
-  function find(wanted, reach) {
-    const { element, left, top, problem } = locate(wanted, reach)
+  function find(wanted, what) {
+    const { element, left, top, problem } = locate(wanted, what === 'press')
+    if (what === 'press') pressedOn = element
     if (problem) return { problem }
+    const same = element === pressedOn
+    const reach = what === 'press' || (what === 'release' && same)
     // The same place in it first, as for a slider. Then others, because a line of text that wraps
     // leaves some of its box empty.
     const points = [[wanted.across, wanted.down], [0.5, 0.5], [0.1, 0.5], [0.5, 0.1], [0.9, 0.9], [0.02, 0.1]]
@@ -228,6 +259,7 @@
     const bare = wanted.steps.at(-1).landmark
     const aim = () => {
       let sighted = false
+      let tight = false
       for (const box of [element.getBoundingClientRect(), ...element.getClientRects()]) {
         const spots = points.map(([across, down]) => [box.width * across, box.height * down])
         spots.splice(1, 0, [wanted.right, wanted.below])
@@ -235,21 +267,72 @@
           if (right > box.width || below > box.height) continue
           const x = left + box.left + right
           const y = top + box.top + below
-          if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue
+          const [across, down] = [x - sight.offsetLeft, y - sight.offsetTop]
+          if (across < 0 || down < 0 || across >= sight.width || down >= sight.height) continue
           sighted = true
           const hit = through(x, y)?.roots.at(-1).element
-          if (hit === element || (!bare && hit && element.contains(hit) && acting(hit) === acts)) return { x, y }
+          if (hit !== element && (bare || !hit || !element.contains(hit) || acting(hit) !== acts)) continue
+          if (what !== 'press' || !crowded(element, acts, x, y)) return { x: across, y: down }
+          tight = true
         }
       }
-      return { problem: sighted ? 'covered' : 'away' }
+      return { problem: tight ? 'crowded' : sighted ? 'covered' : 'away' }
     }
+    const pulled = drags(element)
     let answer = aim()
     if (answer.problem && reach) {
       element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
       answer = aim()
     }
-    return answer
+    return { ...answer, same, drags: pulled }
   }
+
+  /** Whether an element is there to be dragged. A page that wants a finger's drag has to say so. */
+  function drags(element) {
+    if (element.localName === 'input' && element.type === 'range') return true
+    for (let around = element; around; around = around.parentElement) {
+      if (!['auto', 'manipulation'].includes(getComputedStyle(around).touchAction)) return true
+    }
+    return false
+  }
+
+  // Every touch ends in one of two ways. The page hears that it was lifted, or that the browser
+  // took it away, which it does once it is scrolling. This promises whether it scrolled.
+  let taken = Promise.resolve(false)
+  let end = () => {}
+  const LATE = 100
+  // What a finger was taken to mean, if that isn't what was under it. It is described before the
+  // page hears of it and can change.
+  let meant = null
+  const mean = afresh((event) => {
+    const { target, clientX: x, clientY: y } = event
+    if (target.getRootNode() !== document || document.elementFromPoint(x, y) === target) return null
+    const box = target.getBoundingClientRect()
+    return describeHit({ roots: [{ root: document, element: target }], x: box.left + box.width / 2, y: box.top + box.height / 2 })
+  })
+  addEventListener(
+    'pointerdown',
+    (event) => {
+      taken = new Promise((done) => (end = done))
+      meant = event.isTrusted && event.pointerType === 'touch' && window === top ? mean(event) : null
+    },
+    { capture: true, passive: true },
+  )
+  addEventListener(
+    'pointerup',
+    () => {
+      // A finger that was quicker than the page is lifted first, and scrolls a frame later.
+      const ended = end
+      const scrolls = () => ended(true)
+      addEventListener('scroll', scrolls, { capture: true, passive: true })
+      setTimeout(() => {
+        removeEventListener('scroll', scrolls, { capture: true })
+        ended(false)
+      }, LATE)
+    },
+    { capture: true, passive: true },
+  )
+  addEventListener('pointercancel', () => end(true), { capture: true, passive: true })
 
   /** The element that has focus, however deep, and what it is found through. */
   function focused() {
@@ -309,15 +392,22 @@
   // thing there. How far each one scrolls is its own affair.
 
   const AXES = [
-    { from: 'top', size: 'height', length: 'clientHeight', whole: 'scrollHeight', at: 'scrollTop', border: 'clientTop' },
-    { from: 'left', size: 'width', length: 'clientWidth', whole: 'scrollWidth', at: 'scrollLeft', border: 'clientLeft' },
+    { from: 'top', size: 'height', length: 'clientHeight', whole: 'scrollHeight', at: 'scrollTop', border: 'clientTop', offset: 'offsetTop', page: 'pageTop' },
+    { from: 'left', size: 'width', length: 'clientWidth', whole: 'scrollWidth', at: 'scrollLeft', border: 'clientLeft', offset: 'offsetLeft', page: 'pageLeft' },
   ]
 
-  /** Where what a scroller shows begins, and how much there is of it. */
+  /** Where what a scroller shows begins, how much there is of it, and how far it is scrolled. */
   function view(scroller, axis) {
-    const start = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect()[axis.from] + scroller[axis.border]
-    return { start, length: scroller[axis.length], most: scroller[axis.whole] - scroller[axis.length] }
+    const whole = scroller[axis.whole]
+    if (scroller === document.scrollingElement) {
+      const length = sight[axis.size]
+      return { start: sight[axis.offset], length, most: whole - length, at: sight[axis.page] }
+    }
+    const length = scroller[axis.length]
+    return { start: scroller.getBoundingClientRect()[axis.from] + scroller[axis.border], length, most: whole - length, at: scroller[axis.at] }
   }
+
+  const position = (scroller) => AXES.map((axis) => view(scroller, axis).at)
 
   /** Whether an element stays where it is while the scroller scrolls, as a sticky header does. */
   function stays(element, scroller, known) {
@@ -423,8 +513,8 @@
   /** Describes how far a scroller is scrolled, in terms of what it shows. */
   function place(scroller) {
     const axes = AXES.map((axis) => {
-      const { start, most } = view(scroller, axis)
-      const at = Math.abs(scroller[axis.at])
+      const { start, most, at: signed } = view(scroller, axis)
+      const at = Math.abs(signed)
       if (most < 1) return null
       const result = { share: at / most, end: at < 1 ? 'near' : at > most - 1 ? 'far' : '', anchors: [] }
       if (result.end) return result
@@ -451,18 +541,32 @@
     }
     aim(scroller, wanted)
     // A header may only have stuck, or come out, once the page had scrolled.
-    aim(scroller, wanted)
-    placed.set(scroller, [scroller.scrollTop, scroller.scrollLeft])
-    return {}
+    const to = aim(scroller, wanted)
+    placed.set(scroller, position(scroller))
+    // On a phone, a page with something too wide in it is larger than what is in sight. A script
+    // can't move that over the page, but the app can. It is told what should be in sight.
+    const larger = innerHeight - sight.height > 1 && innerWidth - sight.width > 1
+    if (scroller !== document.scrollingElement || !larger) return {}
+    const [top, left] = AXES.map((axis) => {
+      const { most, at } = view(scroller, axis)
+      return Math.max(0, Math.min(most, to[axis.from] ?? at))
+    })
+    return { sight: { x: left, y: top, width: sight.width, height: sight.height } }
+  }
+
+  /** Says that what is in sight now is where the app put it. */
+  function putHere() {
+    placed.set(document.scrollingElement, position(document.scrollingElement))
+    return true
   }
 
   function aim(scroller, wanted) {
     const to = {}
     for (const [i, axis] of AXES.entries()) {
       const goal = wanted.axes[i]
-      const { start, most } = view(scroller, axis)
+      const { start, most, at } = view(scroller, axis)
       if (!goal || most < 1) continue
-      const direction = scroller[axis.at] < 0 || (axis.from === 'left' && getComputedStyle(scroller).direction === 'rtl') ? -1 : 1
+      const direction = at < 0 || (axis.from === 'left' && getComputedStyle(scroller).direction === 'rtl') ? -1 : 1
       to[axis.from] = direction * goal.share * most
       if (goal.end) continue
       // A sticky header may be taller here, or not be here at all.
@@ -471,33 +575,31 @@
         const element = findIn(document, anchor.step)
         if (!element || !shown(element) || !scroller.contains(element)) continue
         const box = element.getBoundingClientRect()
-        to[axis.from] = scroller[axis.at] + box[axis.from] + box[axis.size] * anchor.through - edge - anchor.beyond
+        to[axis.from] = at + box[axis.from] + box[axis.size] * anchor.through - edge - anchor.beyond
         break
       }
     }
     scroller.scrollTo({ ...to, behavior: 'instant' })
+    return to
   }
 
   if (window === top) {
     const scrolled = new Set()
     const tell = afresh(() => {
       for (const scroller of scrolled) {
-        const [top, left] = placed.get(scroller) ?? []
-        if (scroller.isConnected && (scroller.scrollTop !== top || scroller.scrollLeft !== left)) {
+        if (scroller.isConnected && String(position(scroller)) !== String(placed.get(scroller))) {
           placed.delete(scroller)
           report(JSON.stringify({ scrolled: place(scroller) }))
         }
       }
       scrolled.clear()
     })
-    addEventListener(
-      'scroll',
-      ({ target }) => {
-        if (scrolled.size === 0) requestAnimationFrame(tell)
-        scrolled.add(target === document ? document.scrollingElement : target)
-      },
-      { capture: true, passive: true },
-    )
+    const note = ({ target }) => {
+      if (scrolled.size === 0) requestAnimationFrame(tell)
+      scrolled.add(target === document || target === sight ? document.scrollingElement : target)
+    }
+    addEventListener('scroll', note, { capture: true, passive: true })
+    sight.addEventListener('scroll', note, { passive: true })
   }
 
   // A page that is still loading may have it in a moment.
@@ -510,8 +612,11 @@
   globalThis.panesthesia = {
     describe: afresh(describe),
     find: afresh(patiently(find)),
+    scrolledByTouch: () => taken,
+    meantByTouch: () => meant,
     describeFocus: afresh(describeFocus),
     focus: afresh(patiently(focus)),
     scrollToPlace: afresh(patiently(scrollToPlace)),
+    putHere,
   }
 })()
