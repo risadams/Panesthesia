@@ -22,6 +22,11 @@ var flags = []string{
 	"--disable-sync",
 	"--disable-background-networking",
 	"--disable-component-update",
+	// Without these it opens its own start page, which asks Google for things, and runs the
+	// extensions it comes with.
+	"--no-startup-window",
+	"--disable-extensions",
+	"--disable-component-extensions-with-background-pages",
 	// Panes are all watched at once. Chromium would slow down the ones it takes to be hidden.
 	"--disable-renderer-backgrounding",
 	"--disable-background-timer-throttling",

@@ -102,6 +102,28 @@ func TestNoDevToolsPortIsOpened(t *testing.T) {
 	}
 }
 
+func TestTheBrowserOpensNothingOfItsOwn(t *testing.T) {
+	b := started(t)
+	if _, err := b.NewPage(soon(t)); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(time.Second) // Its start page and extensions would be there by now.
+	var open struct {
+		Targets []struct {
+			Kind string `json:"type"`
+			URL  string `json:"url"`
+		} `json:"targetInfos"`
+	}
+	if err := b.Call(soon(t), "Target.getTargets", nil, &open); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range open.Targets {
+		if target.Kind != "browser_ui" && target.URL != "about:blank" {
+			t.Errorf("it opened a %s at %s", target.Kind, target.URL)
+		}
+	}
+}
+
 func TestClosingEndsTheBrowserAndLaterCalls(t *testing.T) {
 	profile := filepath.Join(t.TempDir(), "profile")
 	b, err := Start(soon(t), installed(t), profile)
@@ -150,7 +172,9 @@ func TestTheBrowserStopsWhenPanesthesiaDies(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = cmd.Wait()
-	for deadline := time.Now().Add(15 * time.Second); running(pid); time.Sleep(50 * time.Millisecond) {
+	// It takes under a second. On a Mac with several other browsers starting it has taken 55, and
+	// it always went in the end.
+	for deadline := time.Now().Add(90 * time.Second); running(pid); time.Sleep(50 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			if p, err := os.FindProcess(pid); err == nil {
 				_ = p.Kill()
