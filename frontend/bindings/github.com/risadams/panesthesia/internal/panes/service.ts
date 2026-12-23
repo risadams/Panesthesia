@@ -16,6 +16,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * Input passes on what was done in a pane, in order. The window sends one batch at a time: two
+ * calls at once could swap a press and its release.
+ */
+export function Input(id: number, events: $models.Event[] | null): $CancellablePromise<void> {
+    return $Call.ByID(3950251285, id, events);
+}
+
+/**
  * Open goes to an address in every pane, and returns the address in full. It doesn't wait for
  * the pages to load.
  */
@@ -28,14 +36,6 @@ export function Open(typed: string): $CancellablePromise<string> {
  */
 export function Panes(): $CancellablePromise<$models.Pane[] | null> {
     return $Call.ByID(3623090814);
-}
-
-/**
- * Point passes on what the pointer did in a pane, in order. The window sends one batch at a time:
- * two calls at once could swap a press and its release.
- */
-export function Point(id: number, events: $models.Event[] | null): $CancellablePromise<void> {
-    return $Call.ByID(2836576015, id, events);
 }
 
 /**

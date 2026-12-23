@@ -4,7 +4,7 @@
 
 Panesthesia is a desktop browser for building websites. It shows one page at several widths at once, keeps the panes moving together, and lets a coding agent you already use look at them and try changes while you watch.
 
-**There's nothing to install yet.** This repository holds the plan, the decisions behind it, and an early version of the app that opens an address in six panes and passes the pointer on to them. [docs/PLAN.md](docs/PLAN.md) says what gets built and in what order.
+**There's nothing to install yet.** This repository holds the plan, the decisions behind it, and an early version of the app that opens an address in six panes, where you can press, scroll and type. [docs/PLAN.md](docs/PLAN.md) says what gets built and in what order.
 
 ## Why build it
 

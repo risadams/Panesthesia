@@ -2,7 +2,8 @@
   import { devicePixelRatio } from 'svelte/reactivity/window'
   import { Service as Panes, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import { painter, type Picture } from './frames'
-  import { newestOnly, paneEvent, pointerQueue } from './pointer'
+  import { inputQueue, newestOnly, pointerEvent } from './input'
+  import { takeTyping } from './typing'
 
   interface Props {
     pane: Pane
@@ -15,6 +16,7 @@
   const { pane, zoom, pictures }: Props = $props()
 
   let canvas: HTMLCanvasElement
+  let field: HTMLTextAreaElement
   let inSight = $state(false)
 
   $effect(() => {
@@ -44,24 +46,32 @@
     show(inSight ? { ...pixels, density } : { width: 0, height: 0, density })
   })
 
-  const point = $derived.by(() => {
+  const send = $derived.by(() => {
     const id = pane.id
-    return pointerQueue((events) => Panes.Point(id, events))
+    return inputQueue((events) => Panes.Input(id, events))
   })
+
+  $effect(() => takeTyping(field, send))
+
   let clicks = 1
 
   function pass(kind: string, event: MouseEvent) {
-    const passed = paneEvent(kind, event, canvas, pane.width, pane.height)
+    const passed = pointerEvent(kind, event, canvas, pane.width, pane.height)
     if (kind === 'press' || kind === 'release') passed.clicks = clicks
-    point(passed)
+    send(passed)
   }
 
+  let typing = $state({ x: 0, y: 0 })
   let pressed = { at: 0, x: 0, y: 0, button: -1 }
 
   function press(event: PointerEvent) {
     event.preventDefault()
     // The pointer stays with the pane while a button is down, so a drag can leave it and return.
     canvas.setPointerCapture(event.pointerId)
+    // An input method shows its suggestions beside the field, so the field goes where the typing
+    // is likely to be.
+    typing = { x: event.offsetX, y: event.offsetY }
+    field.focus({ preventScroll: true })
     const again =
       event.timeStamp - pressed.at < 500 &&
       event.button === pressed.button &&
@@ -79,18 +89,30 @@
 
 <figure style:width="{pixels.width / density}px">
   <figcaption>{pane.width} × {pane.height}</figcaption>
-  <canvas
-    bind:this={canvas}
-    width="1"
-    height="1"
-    style:height="{pixels.height / density}px"
-    aria-label="The page at {pane.width} by {pane.height}"
-    onpointermove={(event) => pass('move', event)}
-    onpointerdown={press}
-    onpointerup={(event) => pass('release', event)}
-    onwheel={wheel}
-    oncontextmenu={(event) => event.preventDefault()}
-  ></canvas>
+  <div>
+    <canvas
+      bind:this={canvas}
+      width="1"
+      height="1"
+      style:height="{pixels.height / density}px"
+      aria-label="The page at {pane.width} by {pane.height}"
+      onpointermove={(event) => pass('move', event)}
+      onpointerdown={press}
+      onpointerup={(event) => pass('release', event)}
+      onwheel={wheel}
+      oncontextmenu={(event) => event.preventDefault()}
+    ></canvas>
+    <textarea
+      bind:this={field}
+      data-stop
+      style:left="{typing.x}px"
+      style:top="{typing.y}px"
+      aria-label="Typing for the {pane.width} by {pane.height} pane. F6 leaves it."
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+    ></textarea>
+  </div>
 </figure>
 
 <style>
@@ -105,6 +127,28 @@
     /* A whole number of pixels, so that the canvas below starts on one. Text drawn across two
        half pixels is blurred. */
     line-height: 1.25rem;
+  }
+
+  div {
+    position: relative;
+  }
+
+  div:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  /* Takes the typing, and is never seen: what is typed shows in the picture. */
+  textarea {
+    position: absolute;
+    width: 1px;
+    height: 1em;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    resize: none;
+    overflow: hidden;
+    pointer-events: none;
   }
 
   canvas {

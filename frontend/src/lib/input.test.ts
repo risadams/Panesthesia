@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { newestOnly, pointerQueue, type PaneEvent } from './pointer'
+import { inputQueue, newestOnly, type PaneEvent } from './input'
 
 const move = (x: number): PaneEvent => ({ kind: 'move', x, y: 0 })
 const wheel = (deltaY: number): PaneEvent => ({ kind: 'wheel', x: 0, y: 0, deltaY })
@@ -16,10 +16,10 @@ function held<T>() {
   return { calls, act, finish: async (ok = true) => (finish.shift()?.(ok), await new Promise((done) => setTimeout(done))) }
 }
 
-describe('pointerQueue', () => {
+describe('inputQueue', () => {
   it('sends one batch at a time, in order, with moves and scrolling merged', async () => {
     const go = held<PaneEvent[]>()
-    const point = pointerQueue(go.act)
+    const point = inputQueue(go.act)
     for (const event of [move(1), move(2), move(3), { kind: 'press', x: 3, y: 0 }, wheel(10), wheel(20), move(4)]) point(event)
     expect(go.calls).toEqual([[move(1)]])
 
@@ -29,7 +29,7 @@ describe('pointerQueue', () => {
 
   it('goes on after a call that fails', async () => {
     const go = held<PaneEvent[]>()
-    const point = pointerQueue(go.act)
+    const point = inputQueue(go.act)
     point(move(1))
     point(move(2))
     await go.finish(false)

@@ -29,7 +29,7 @@ async function servePictures(page: Page, body: Buffer): Promise<string[]> {
   return asked
 }
 
-const answers = { 'panes.Panes': PANES, 'panes.Show': null, 'panes.Point': null }
+const answers = { 'panes.Panes': PANES, 'panes.Show': null, 'panes.Input': null }
 
 test('draws each picture in its own pane', async ({ page, open, stopped, errors }) => {
   const asked = await servePictures(page, Buffer.concat([packed(2, 6), packed(1, 7)]))
@@ -95,7 +95,7 @@ test("passes the pointer on in the pane's own pixels", async ({ page, open }) =>
   await canvas.dblclick({ position: { x: 50, y: 30 } })
   await page.mouse.wheel(0, 120)
 
-  const events = () => backend.calls.filter(([name, pane]) => name === 'panes.Point' && pane === 1).flatMap(([, , batch]) => batch as Record<string, unknown>[])
+  const events = () => backend.calls.filter(([name, pane]) => name === 'panes.Input' && pane === 1).flatMap(([, , batch]) => batch as Record<string, unknown>[])
   await expect.poll(() => events().at(-1)?.kind).toBe('wheel')
   expect(events().filter(({ kind }) => kind === 'press' || kind === 'release').map(({ kind, button, clicks }) => [kind, button, clicks])).toEqual([
     ['press', 'left', 1],

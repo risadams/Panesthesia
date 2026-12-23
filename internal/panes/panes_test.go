@@ -93,7 +93,7 @@ func TestARequestEndsWithItsPage(t *testing.T) {
 }
 
 func TestNoBrowserIsReported(t *testing.T) {
-	s := NewService(func() (chromium.Installed, error) { return chromium.Installed{}, chromium.ErrNoBrowser }, t.TempDir())
+	s := NewService(func() (chromium.Installed, error) { return chromium.Installed{}, chromium.ErrNoBrowser }, t.TempDir(), nil)
 	if _, err := s.Panes(t.Context()); !errors.Is(err, chromium.ErrNoBrowser) {
 		t.Errorf("got %v", err)
 	}
@@ -110,7 +110,7 @@ func running(t *testing.T) (context.Context, *Service, string) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	t.Cleanup(cancel)
-	s := NewService(chromium.Find, filepath.Join(t.TempDir(), "profile"))
+	s := NewService(chromium.Find, filepath.Join(t.TempDir(), "profile"), func(string) {})
 	t.Cleanup(func() { _ = s.ServiceShutdown() })
 	if _, err := s.Panes(ctx); err != nil {
 		t.Fatal(err)
@@ -150,15 +150,21 @@ func eventually(ctx context.Context, t *testing.T, what string, happened func() 
 	}
 }
 
+// ready waits until a pane has loaded a fixture page.
+func ready(ctx context.Context, t *testing.T, s *Service, id int, path string) {
+	t.Helper()
+	eventually(ctx, t, "the page is ready", func() bool {
+		return ask(ctx, t, s, id, "location.pathname + document.readyState") == strconv.Quote(path+"complete")
+	})
+}
+
 func TestEveryPaneOpensTheAddressAtItsOwnSize(t *testing.T) {
 	ctx, s, site := running(t)
 	if full, err := s.Open(ctx, site+"/layout"); err != nil || full != site+"/layout" {
 		t.Fatalf("got %q, %v", full, err)
 	}
 	for _, pane := range reference {
-		eventually(ctx, t, "the page is ready", func() bool {
-			return ask(ctx, t, s, pane.ID, "location.pathname + document.readyState") == `"/layoutcomplete"`
-		})
+		ready(ctx, t, s, pane.ID, "/layout")
 		if got := ask(ctx, t, s, pane.ID, "innerWidth"); got != strconv.Itoa(pane.Width) {
 			t.Errorf("pane %d is %s wide, want %d", pane.ID, got, pane.Width)
 		}
@@ -226,9 +232,7 @@ func TestThePointerReachesThePage(t *testing.T) {
 	if _, err := s.Open(ctx, site+"/layout"); err != nil {
 		t.Fatal(err)
 	}
-	eventually(ctx, t, "the page is ready", func() bool {
-		return ask(ctx, t, s, 1, "location.pathname + document.readyState") == `"/layoutcomplete"`
-	})
+	ready(ctx, t, s, 1, "/layout")
 	ask(ctx, t, s, 1, `window.did = []; for (const kind of ['mousedown', 'mouseup', 'click', 'dblclick'])
 		addEventListener(kind, e => did.push(kind + ' ' + e.clientX + ' ' + e.clientY + (e.shiftKey ? ' shift' : ''))); 0`)
 	press := func(clicks int) []Event {
@@ -238,21 +242,21 @@ func TestThePointerReachesThePage(t *testing.T) {
 			{Kind: "release", X: 40, Y: 50, Button: "left", Clicks: clicks, Keys: 8},
 		}
 	}
-	if err := s.Point(1, append(press(1), press(2)...)); err != nil {
+	if err := s.Input(ctx, 1, append(press(1), press(2)...)); err != nil {
 		t.Fatal(err)
 	}
 	want := `"mousedown 40 50 shift,mouseup 40 50 shift,click 40 50 shift,mousedown 40 50 shift,mouseup 40 50 shift,click 40 50 shift,dblclick 40 50 shift"`
 	eventually(ctx, t, "a double click", func() bool { return ask(ctx, t, s, 1, "String(did)") == want })
 
-	if err := s.Point(1, []Event{{Kind: "wheel", X: 40, Y: 50, DeltaY: 300}}); err != nil {
+	if err := s.Input(ctx, 1, []Event{{Kind: "wheel", X: 40, Y: 50, DeltaY: 300}}); err != nil {
 		t.Fatal(err)
 	}
 	eventually(ctx, t, "a scroll", func() bool { return ask(ctx, t, s, 1, "scrollY") == "300" })
 
-	if err := s.Point(1, []Event{{Kind: "pinch"}}); err == nil {
+	if err := s.Input(ctx, 1, []Event{{Kind: "pinch"}}); err == nil {
 		t.Error("a pointer did something it can't")
 	}
-	if err := s.Point(99, nil); err == nil {
+	if err := s.Input(ctx, 99, nil); err == nil {
 		t.Error("a pane that isn't there took the pointer")
 	}
 }
@@ -291,9 +295,7 @@ func TestASettledPaneIsDrawnForTheScreensOwnPixels(t *testing.T) {
 	if _, err := s.Open(ctx, site+"/layout"); err != nil {
 		t.Fatal(err)
 	}
-	eventually(ctx, t, "the page is ready", func() bool {
-		return ask(ctx, t, s, 3, "location.pathname + document.readyState") == `"/layoutcomplete"`
-	})
+	ready(ctx, t, s, 3, "/layout")
 	// Something fixed, a page scrolled part of the way, and a page that would say if it noticed.
 	ask(ctx, t, s, 3, `document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;left:0;top:0;width:100px;height:50px;background:rgb(0,0,255)"></div>');
 		scrollTo(0, 333); window.noticed = [];
@@ -348,9 +350,7 @@ func TestEveryPressShowsInEveryPane(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, pane := range reference {
-		eventually(ctx, t, "the page is ready", func() bool {
-			return ask(ctx, t, s, pane.ID, "location.pathname + document.readyState") == `"/flashcomplete"`
-		})
+		ready(ctx, t, s, pane.ID, "/flash")
 		if err := s.Show(ctx, pane.ID, pane.Width/2, pane.Height/2, 1); err != nil {
 			t.Fatal(err)
 		}
@@ -368,7 +368,7 @@ func TestEveryPressShowsInEveryPane(t *testing.T) {
 	}
 	for press := range 24 {
 		for _, pane := range reference {
-			err := s.Point(pane.ID, []Event{
+			err := s.Input(ctx, pane.ID, []Event{
 				{Kind: "press", X: 50, Y: 50, Button: "left", Held: 1, Clicks: 1},
 				{Kind: "release", X: 50, Y: 50, Button: "left", Clicks: 1},
 			})

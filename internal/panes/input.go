@@ -1,0 +1,182 @@
+package panes
+
+import (
+	"context"
+	"fmt"
+	"runtime"
+	"unicode/utf16"
+)
+
+// Event is something done in a pane, with the pointer or the keyboard. Which fields count depends
+// on its kind.
+type Event struct {
+	// "move", "press", "release" or "wheel" for the pointer, "keydown" or "keyup" for a key,
+	// "compose" for a word an input method hasn't finished, "text" for text that came without
+	// keys, and "paste".
+	Kind string `json:"kind"`
+	Keys int    `json:"keys,omitempty"` // Held down: Alt 1, Control 2, Meta 4, Shift 8.
+
+	X      float64 `json:"x,omitempty"` // In the pane's CSS pixels, as is Y.
+	Y      float64 `json:"y,omitempty"`
+	Button string  `json:"button,omitempty"` // "left", "middle" or "right".
+	Held   int     `json:"held,omitempty"`   // The buttons held down, as a DOM event's buttons.
+	Clicks int     `json:"clicks,omitempty"` // 2 for the second press of a double click.
+	DeltaX float64 `json:"deltaX,omitempty"`
+	DeltaY float64 `json:"deltaY,omitempty"`
+
+	Key      string `json:"key,omitempty"` // This and the next three are as in a DOM event.
+	Code     string `json:"code,omitempty"`
+	KeyCode  int    `json:"keyCode,omitempty"`
+	Location int    `json:"location,omitempty"`
+	Repeat   bool   `json:"repeat,omitempty"`
+	Text     string `json:"text,omitempty"` // What the key types, or what is composed or pasted.
+}
+
+const (
+	alt = 1 << iota
+	control
+	meta
+	shift
+)
+
+var pointerKinds = map[string]string{"move": "mouseMoved", "press": "mousePressed", "release": "mouseReleased", "wheel": "mouseWheel"}
+
+// Input passes on what was done in a pane, in order. The window sends one batch at a time: two
+// calls at once could swap a press and its release.
+func (s *Service) Input(ctx context.Context, id int, events []Event) error {
+	page, err := s.page(id)
+	if err != nil {
+		return err
+	}
+	page.settler.touch()
+	for _, event := range events {
+		if event.Kind == "paste" {
+			err = s.paste(ctx, page, event.Text)
+		} else {
+			var method string
+			var params map[string]any
+			if method, params, err = command(event, runtime.GOOS); err == nil {
+				err = page.Send(method, params)
+			}
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// command puts an event into the browser's terms.
+func command(event Event, system string) (string, map[string]any, error) {
+	if kind := pointerKinds[event.Kind]; kind != "" {
+		params := map[string]any{"type": kind, "x": event.X, "y": event.Y, "buttons": event.Held, "modifiers": event.Keys}
+		if event.Button != "" {
+			params["button"], params["clickCount"] = event.Button, event.Clicks
+		}
+		if event.Kind == "wheel" {
+			params["deltaX"], params["deltaY"] = event.DeltaX, event.DeltaY
+		}
+		return "Input.dispatchMouseEvent", params, nil
+	}
+	switch event.Kind {
+	case "keydown", "keyup":
+		return "Input.dispatchKeyEvent", keyParams(event, system), nil
+	case "compose":
+		end := len(utf16.Encode([]rune(event.Text)))
+		return "Input.imeSetComposition", map[string]any{"text": event.Text, "selectionStart": end, "selectionEnd": end}, nil
+	case "text":
+		return "Input.insertText", map[string]any{"text": event.Text}, nil
+	}
+	return "", nil, fmt.Errorf("nothing in a pane can %q", event.Kind)
+}
+
+func keyParams(event Event, system string) map[string]any {
+	params := map[string]any{
+		"type": "keyUp", "modifiers": event.Keys,
+		"key": event.Key, "code": event.Code, "windowsVirtualKeyCode": event.KeyCode,
+		// The browser has its own idea of the numeric keypad, and takes only left and right here.
+		"isKeypad": event.Location == 3, "location": event.Location % 3,
+	}
+	if event.Kind == "keyup" {
+		return params
+	}
+	params["type"], params["autoRepeat"] = "rawKeyDown", event.Repeat
+	if event.Text != "" {
+		params["type"], params["text"] = "keyDown", event.Text
+	}
+	if system == "darwin" {
+		if command := macCommand(event); command != "" {
+			params["commands"] = []string{command}
+		}
+	}
+	return params
+}
+
+// paste gives the page the text as if it had been pasted in the browser, with the keys that do so.
+func (s *Service) paste(ctx context.Context, page *page, text string) error {
+	s.mu.Lock()
+	clipboard := s.clipboard
+	s.mu.Unlock()
+	clipboard.mu.Lock()
+	defer clipboard.mu.Unlock()
+	if err := clipboard.fill(ctx, text); err != nil {
+		return err
+	}
+	key := Event{Kind: "keydown", Key: "v", Code: "KeyV", KeyCode: 'V', Keys: control}
+	if runtime.GOOS == "darwin" {
+		key.Keys = meta
+	}
+	// This waits, because the page reads the clipboard when it handles the key.
+	if err := page.Call(ctx, "Input.dispatchKeyEvent", keyParams(key, runtime.GOOS), nil); err != nil {
+		return err
+	}
+	key.Kind = "keyup"
+	return page.Send("Input.dispatchKeyEvent", keyParams(key, runtime.GOOS))
+}
+
+// On Windows and Linux the browser knows what an editing key does. On macOS the system says, and a
+// key sent to a browser with no window never passes through it. So the commands it would give
+// are named here.
+var (
+	macMoves = map[string]struct{ plain, word, line string }{
+		"ArrowLeft":  {"moveLeft", "moveWordLeft", "moveToLeftEndOfLine"},
+		"ArrowRight": {"moveRight", "moveWordRight", "moveToRightEndOfLine"},
+		"ArrowUp":    {"moveUp", "moveToBeginningOfParagraph", "moveToBeginningOfDocument"},
+		"ArrowDown":  {"moveDown", "moveToEndOfParagraph", "moveToEndOfDocument"},
+	}
+	macDeletes = map[string]struct{ plain, word, line string }{
+		"Backspace": {"deleteBackward", "deleteWordBackward", "deleteToBeginningOfLine"},
+		"Delete":    {"deleteForward", "deleteWordForward", "deleteToEndOfLine"},
+	}
+	macShortcuts = map[string]string{"KeyA": "selectAll", "KeyC": "copy", "KeyX": "cut", "KeyV": "paste", "KeyZ": "undo"}
+)
+
+func macCommand(event Event) string {
+	held := event.Keys &^ shift
+	edit, moves := macMoves[event.Key]
+	if !moves {
+		edit = macDeletes[event.Key]
+	}
+	name := ""
+	switch held {
+	case 0:
+		name = edit.plain
+	case alt:
+		name = edit.word
+	case meta:
+		name = edit.line
+		if name == "" {
+			name = macShortcuts[event.Code]
+		}
+	}
+	if event.Keys&shift == 0 || name == "" {
+		return name
+	}
+	switch {
+	case moves:
+		return name + "AndModifySelection"
+	case name == "undo":
+		return "redo"
+	}
+	return name
+}
