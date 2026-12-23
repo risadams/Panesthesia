@@ -1,0 +1,132 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from './support'
+
+const PANES = [
+  { id: 1, width: 400, height: 300 },
+  { id: 2, width: 800, height: 600 },
+]
+
+// Sixteen by eight pixels of #cb0162.
+const JPEG = '/9j/2wCEABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6QBHB4eKCMoTisrTqRuXW6kpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpP/AABEIAAgAEAMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/AM6iiitD2z//2Q=='
+
+/** Packs a picture as internal/panes/frames.go does. */
+function packed(pane: number, number: number): Buffer {
+  const jpeg = Buffer.from(JPEG, 'base64')
+  const header = Buffer.alloc(12)
+  header.writeUInt32LE(pane, 0)
+  header.writeUInt32LE(number, 4)
+  header.writeUInt32LE(jpeg.length, 8)
+  return Buffer.concat([header, jpeg])
+}
+
+/** Answers the page's first request for pictures, and leaves the next one waiting, as Go does. */
+async function servePictures(page: Page, body: Buffer): Promise<string[]> {
+  const asked: string[] = []
+  await page.route('**/frames?*', async (route) => {
+    asked.push(new URL(route.request().url()).search)
+    if (asked.length === 1) await route.fulfill({ contentType: 'application/octet-stream', body })
+  })
+  return asked
+}
+
+const answers = { 'panes.Panes': PANES, 'panes.Show': null, 'panes.Point': null }
+
+test('draws each picture in its own pane', async ({ page, open, stopped, errors }) => {
+  const asked = await servePictures(page, Buffer.concat([packed(2, 6), packed(1, 7)]))
+  await open(answers)
+
+  for (const name of ['The page at 400 by 300', 'The page at 800 by 600']) {
+    const canvas = page.getByLabel(name)
+    await expect(canvas).toHaveJSProperty('width', 16)
+    const [red, green, blue] = await canvas.evaluate((element: HTMLCanvasElement) => [...element.getContext('2d')!.getImageData(8, 4, 1, 1).data])
+    expect(red).toBeGreaterThan(180)
+    expect(green).toBeLessThan(30)
+    expect(blue).toBeLessThan(130)
+  }
+  // The next request asks only for what is newer than both.
+  await expect.poll(() => asked).toEqual(['?after=0', '?after=7'])
+  expect(stopped).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('asks for pictures at the size they are drawn', async ({ page, open }) => {
+  await servePictures(page, Buffer.alloc(0))
+  const backend = await open(answers)
+  const last = (id: number) => backend.calls.filter(([name, pane]) => name === 'panes.Show' && pane === id).at(-1)?.slice(2)
+
+  await expect.poll(() => last(1)).toEqual([200, 150])
+  await expect.poll(() => last(2)).toEqual([400, 300])
+
+  await page.getByLabel('Zoom').selectOption('100%')
+  await expect.poll(() => last(1)).toEqual([400, 300])
+})
+
+test('asks for no pictures of a pane out of sight', async ({ page, open }) => {
+  await page.setViewportSize({ width: 300, height: 600 })
+  await servePictures(page, Buffer.alloc(0))
+  const backend = await open(answers)
+  const last = (id: number) => backend.calls.filter(([name, pane]) => name === 'panes.Show' && pane === id).at(-1)?.slice(2)
+
+  await expect.poll(() => last(1)).toEqual([200, 150])
+  await expect.poll(() => last(2)).toEqual([400, 300])
+
+  await page.locator('main').evaluate((row) => row.scrollTo(1000, 0))
+  await expect.poll(() => last(1)).toEqual([0, 0])
+})
+
+test("passes the pointer on in the pane's own pixels", async ({ page, open }) => {
+  await servePictures(page, Buffer.alloc(0))
+  const backend = await open(answers)
+  const canvas = page.getByLabel('The page at 400 by 300')
+  // Drawn at half size, so this is 100, 60 in the pane.
+  await canvas.dblclick({ position: { x: 50, y: 30 } })
+  await page.mouse.wheel(0, 120)
+
+  const events = () => backend.calls.filter(([name, pane]) => name === 'panes.Point' && pane === 1).flatMap(([, , batch]) => batch as Record<string, unknown>[])
+  await expect.poll(() => events().at(-1)?.kind).toBe('wheel')
+  expect(events().filter(({ kind }) => kind === 'press' || kind === 'release').map(({ kind, button, clicks }) => [kind, button, clicks])).toEqual([
+    ['press', 'left', 1],
+    ['release', 'left', 1],
+    ['press', 'left', 2],
+    ['release', 'left', 2],
+  ])
+  expect(events().at(-1)).toMatchObject({ deltaY: 120 })
+  for (const { x, y } of events()) {
+    expect(x).toBeCloseTo(100, 0)
+    expect(y).toBeCloseTo(60, 0)
+  }
+})
+
+test('opens an address, and says why one failed', async ({ page, open }) => {
+  let works = true
+  const backend = await open({
+    'panes.Open': (typed: unknown) => {
+      if (!works) throw new Error("that isn't a web address")
+      return `https://${String(typed)}`
+    },
+  })
+  const address = page.getByLabel('Address')
+  await address.fill('example.com')
+  await address.press('Enter')
+  await expect(address).toHaveValue('https://example.com')
+  expect(backend.calls.at(-1)).toEqual(['panes.Open', 'example.com'])
+
+  works = false
+  await page.getByRole('button', { name: 'Open' }).click()
+  await expect(page.getByRole('alert')).toContainText("hat isn't a web address")
+})
+
+test('says why there are no panes, and tries again', async ({ page, open }) => {
+  let found = false
+  await open({
+    ...answers,
+    'panes.Panes': () => {
+      if (!found) throw new Error('no Chrome or Edge was found on this computer')
+      return PANES
+    },
+  })
+  await expect(page.getByRole('alert')).toContainText('no Chrome or Edge was found')
+  found = true
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByLabel('The page at 400 by 300')).toBeVisible()
+})

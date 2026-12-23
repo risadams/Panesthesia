@@ -1,17 +1,38 @@
-/* Plain on purpose. The look of the shell is its own track (docs/PLAN.md, Frontend), and
-   screens stay plain until it lands. The font is the system's: every asset ships inside the
-   app, and nothing is fetched (docs/PLAN.md, House rules). */
+/* Plain on purpose until the streaming proof is in. The look is drawn on the design canvas and
+   lands with its own issue. The font is the system's: every asset ships inside the app, and
+   nothing is fetched (docs/PLAN.md, House rules). */
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+  /* Said outright, because a web view has no white page behind it as a browser does. Without
+     this the window is black, and so is the text. */
+  background: Canvas;
+  color: CanvasText;
 }
 
 body {
   margin: 0;
+  padding: 0.75rem 1rem;
+}
+
+header,
+form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1rem;
 }
 
 main {
-  max-width: 40rem;
-  padding: 2rem;
+  display: flex;
+  gap: 1rem;
+  align-items: start;
+  padding-block: 0.5rem 1rem;
+  overflow-x: auto;
 }
