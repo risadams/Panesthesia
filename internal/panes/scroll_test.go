@@ -212,7 +212,10 @@ func TestThePointerIsRightAfterAScroll(t *testing.T) {
 	act(ctx, t, s, 1, Event{Kind: "move", X: 60, Y: 60})
 	for _, distance := range []float64{1500, 900} {
 		var before, on pointed
-		evaluate(ctx, t, s, 1, pointedAt+`("title")`, &before)
+		eventually(ctx, t, "the pane points at something", func() bool {
+			evaluate(ctx, t, s, 1, pointedAt+`("title")`, &before)
+			return before.On != ""
+		})
 		act(ctx, t, s, 1, wheel(Pane{Width: 120, Height: 120}, 0, distance))
 		eventually(ctx, t, "the pane that scrolled points at something else", func() bool {
 			evaluate(ctx, t, s, 1, pointedAt+`("title")`, &on)
