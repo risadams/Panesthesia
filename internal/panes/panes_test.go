@@ -7,7 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"image"
-	"image/jpeg"
+	_ "image/jpeg"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -50,10 +51,10 @@ func TestOnlyTheNewestPictureOfEachPaneIsKept(t *testing.T) {
 	f.put(2, []byte("other"))
 	f.put(1, []byte("new"))
 	got := f.since(t.Context(), 0)
-	if len(got) != 2 || string(got[1].jpeg) != "new" || string(got[2].jpeg) != "other" {
+	if len(got) != 2 || string(got[1].data) != "new" || string(got[2].data) != "other" {
 		t.Errorf("got %v", got)
 	}
-	if got := f.since(t.Context(), got[2].number); len(got) != 1 || string(got[1].jpeg) != "new" {
+	if got := f.since(t.Context(), got[2].number); len(got) != 1 || string(got[1].data) != "new" {
 		t.Errorf("after the other pane's picture: got %v", got)
 	}
 }
@@ -179,7 +180,7 @@ func TestPicturesAreAsLargeAsThePaneIsShown(t *testing.T) {
 				t.Fatal("no picture came")
 			}
 			if found {
-				config, err := jpeg.DecodeConfig(bytes.NewReader(got.jpeg))
+				config, _, err := image.DecodeConfig(bytes.NewReader(got.data))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -188,7 +189,8 @@ func TestPicturesAreAsLargeAsThePaneIsShown(t *testing.T) {
 		}
 	}
 	number := uint32(0)
-	// The last is larger than the pane, which never needs more pixels than it has.
+	// This page never settles. The last is larger than the pane, and the stream stops at the
+	// pane's own size.
 	for _, test := range []struct{ width, height, want int }{{320, 200, 320}, {640, 400, 640}, {2560, 1600, 1280}} {
 		if err := s.Show(ctx, 5, test.width, test.height); err != nil {
 			t.Fatal(err)
@@ -259,5 +261,78 @@ func TestABrowserThatStoppedIsStartedAgain(t *testing.T) {
 	}
 	if _, err := s.Open(ctx, site+"/text"); err != nil {
 		t.Error(err)
+	}
+}
+
+// sharpOf waits for a pane's sharp picture, which is the only kind that is a PNG.
+func sharpOf(ctx context.Context, t *testing.T, s *Service, id int, after uint32) (image.Image, uint32) {
+	t.Helper()
+	for {
+		got, found := s.frames.since(ctx, after)[id]
+		if ctx.Err() != nil {
+			t.Fatal("the pane never settled")
+		}
+		if !found {
+			continue
+		}
+		after = got.number
+		if picture, err := png.Decode(bytes.NewReader(got.data)); err == nil {
+			return picture, after
+		}
+	}
+}
+
+func TestASettledPaneIsDrawnForTheScreensOwnPixels(t *testing.T) {
+	t.Parallel()
+	ctx, s, site := running(t)
+	if _, err := s.Open(ctx, site+"/layout"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(ctx, t, "the page is ready", func() bool {
+		return ask(ctx, t, s, 3, "location.pathname + document.readyState") == `"/layoutcomplete"`
+	})
+	// Something fixed, a page scrolled part of the way, and a page that would say if it noticed.
+	ask(ctx, t, s, 3, `document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;left:0;top:0;width:100px;height:50px;background:rgb(0,0,255)"></div>');
+		scrollTo(0, 333); window.noticed = [];
+		addEventListener('resize', () => noticed.push('resize'));
+		(function look() { if (devicePixelRatio !== 1 || innerWidth !== 768 || scrollY !== 333) noticed.push('changed'); requestAnimationFrame(look) })(); 0`)
+
+	number := uint32(0)
+	for _, scale := range []float64{0.5, 1, 2} {
+		width, height := int(768*scale), int(1024*scale)
+		if err := s.Show(ctx, 3, width, height); err != nil {
+			t.Fatal(err)
+		}
+		var picture image.Image
+		eventually(ctx, t, "a sharp picture of the new size", func() bool {
+			picture, number = sharpOf(ctx, t, s, 3, number)
+			return picture.Bounds().Dx() == width
+		})
+		if picture.Bounds().Dy() != height {
+			t.Errorf("at %v it is %d high, want %d", scale, picture.Bounds().Dy(), height)
+		}
+		// The fixed corner is still in the corner, to the pixel.
+		blue := func(x, y float64) bool {
+			r, _, b, _ := picture.At(int(x*scale), int(y*scale)).RGBA()
+			return r == 0 && b == 0xffff
+		}
+		if !blue(0, 0) || !blue(98, 48) || blue(102, 20) || blue(20, 52) {
+			t.Errorf("at %v the picture isn't of what the pane shows", scale)
+		}
+	}
+	if got := ask(ctx, t, s, 3, "String(noticed)"); got != `""` {
+		t.Errorf("the page noticed: %s", got)
+	}
+
+	// Nothing on the page is changing, so nothing more is sent.
+	time.Sleep(time.Second)
+	s.frames.mu.Lock()
+	before := s.frames.last
+	s.frames.mu.Unlock()
+	time.Sleep(time.Second)
+	s.frames.mu.Lock()
+	defer s.frames.mu.Unlock()
+	if s.frames.last != before {
+		t.Errorf("a page that isn't changing sent %d pictures in a second", s.frames.last-before)
 	}
 }

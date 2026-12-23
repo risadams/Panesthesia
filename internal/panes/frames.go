@@ -20,18 +20,18 @@ type frames struct {
 
 type frame struct {
 	number uint32 // Counts up across all the panes.
-	jpeg   []byte
+	data   []byte // A JPEG from the browser's stream, or a PNG once the pane is still.
 }
 
 func newFrames() *frames {
 	return &frames{newest: map[int]frame{}, change: make(chan struct{})}
 }
 
-func (f *frames) put(pane int, jpeg []byte) {
+func (f *frames) put(pane int, data []byte) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.last++
-	f.newest[pane] = frame{f.last, jpeg}
+	f.newest[pane] = frame{f.last, data}
 	close(f.change)
 	f.change = make(chan struct{})
 }
@@ -68,7 +68,7 @@ const patience = 10 * time.Second
 // than it can take them. frontend/src/lib/frames.ts reads what this writes.
 //
 // Each picture is its pane, its number and its length, as 32-bit little-endian numbers, and then
-// its JPEG data.
+// a JPEG or a PNG.
 func (f *frames) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	after, err := strconv.ParseUint(r.URL.Query().Get("after"), 10, 32)
 	if err != nil {
@@ -80,14 +80,14 @@ func (f *frames) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	newer := f.since(ctx, uint32(after))
 	size := 0
 	for _, frame := range newer {
-		size += 12 + len(frame.jpeg)
+		size += 12 + len(frame.data)
 	}
 	body := make([]byte, 0, size)
 	for pane, frame := range newer {
 		body = binary.LittleEndian.AppendUint32(body, uint32(pane))
 		body = binary.LittleEndian.AppendUint32(body, frame.number)
-		body = binary.LittleEndian.AppendUint32(body, uint32(len(frame.jpeg)))
-		body = append(body, frame.jpeg...)
+		body = binary.LittleEndian.AppendUint32(body, uint32(len(frame.data)))
+		body = append(body, frame.data...)
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Cache-Control", "no-store")

@@ -37,10 +37,11 @@ type Service struct {
 // page is a pane's page in the browser.
 type page struct {
 	*chromium.Page
-	pane Pane
+	pane    Pane
+	settler *settler
 
 	mu            sync.Mutex // Held while the capture changes, so that two changes never mix.
-	width, height int        // The size it is captured at. Zero while it isn't.
+	width, height int        // The size it is shown at, in the screen's pixels. Zero out of sight.
 }
 
 // NewService returns the panes. They are drawn by the browser that find returns, with its
@@ -91,6 +92,11 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	if err != nil {
 		return nil, err
 	}
+	made := &page{Page: opened, pane: pane}
+	made.settler = &settler{
+		show:  func(picture []byte) { s.frames.put(pane.ID, picture) },
+		still: made.still,
+	}
 	opened.On("Page.screencastFrame", func(params json.RawMessage) {
 		var picture struct {
 			Data []byte `json:"data"` // Written as base64, which is how Go reads bytes.
@@ -101,7 +107,7 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 		}
 		// The browser sends no more than a couple of pictures ahead of these.
 		_ = opened.Send("Page.screencastFrameAck", map[string]any{"sessionId": picture.ID})
-		s.frames.put(pane.ID, picture.Data)
+		made.settler.stream(picture.Data)
 	})
 	if err := opened.Call(ctx, "Page.enable", nil, nil); err != nil {
 		return nil, err
@@ -111,7 +117,7 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	if err != nil {
 		return nil, err
 	}
-	return &page{Page: opened, pane: pane}, nil
+	return made, nil
 }
 
 func (s *Service) page(id int) (*page, error) {
@@ -163,7 +169,6 @@ func (s *Service) Show(ctx context.Context, id, width, height int) error {
 	if err != nil {
 		return err
 	}
-	width, height = min(width, page.pane.Width), min(height, page.pane.Height)
 	page.mu.Lock()
 	defer page.mu.Unlock()
 	if width == page.width && height == page.height {
@@ -173,19 +178,25 @@ func (s *Service) Show(ctx context.Context, id, width, height int) error {
 		if err := page.Call(ctx, "Page.stopScreencast", nil, nil); err != nil {
 			return err
 		}
+		page.settler.stop()
 		page.width, page.height = 0, 0
 	}
 	if width <= 0 || height <= 0 {
 		return nil
 	}
-	if err := page.capture(ctx, width, height); err != nil {
+	page.width, page.height = width, height
+	if err := page.stream(ctx, width, height); err != nil {
+		page.width, page.height = 0, 0
 		return err
 	}
-	page.width, page.height = width, height
+	page.settler.again()
 	return nil
 }
 
-func (p *page) capture(ctx context.Context, width, height int) error {
+// stream starts the browser sending pictures as the page changes. It never sends one larger than
+// the pane, however dense the screen is. That is what still is for.
+func (p *page) stream(ctx context.Context, width, height int) error {
+	width, height = min(width, p.pane.Width), min(height, p.pane.Height)
 	for {
 		err := p.Call(ctx, "Page.startScreencast",
 			map[string]any{"format": "jpeg", "quality": 85, "maxWidth": width, "maxHeight": height}, nil)
@@ -200,6 +211,38 @@ func (p *page) capture(ctx context.Context, width, height int) error {
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
+}
+
+// still draws the pane once at exactly the size it is shown, as sharp as the screen allows. The
+// page can't tell: its own size, density and scroll position stay as they were.
+func (p *page) still(ctx context.Context) ([]byte, error) {
+	p.mu.Lock()
+	width := p.width
+	p.mu.Unlock()
+	if width == 0 {
+		return nil, nil
+	}
+	var metrics struct {
+		View struct {
+			X float64 `json:"pageX"`
+			Y float64 `json:"pageY"`
+		} `json:"cssVisualViewport"`
+	}
+	if err := p.Call(ctx, "Page.getLayoutMetrics", nil, &metrics); err != nil {
+		return nil, err
+	}
+	var picture struct {
+		Data []byte `json:"data"`
+	}
+	err := p.Call(ctx, "Page.captureScreenshot", map[string]any{
+		"format":           "png",
+		"optimizeForSpeed": true, // A little larger, and half the time.
+		"clip": map[string]any{
+			"x": metrics.View.X, "y": metrics.View.Y, "width": p.pane.Width, "height": p.pane.Height,
+			"scale": float64(width) / float64(p.pane.Width),
+		},
+	}, &picture)
+	return picture.Data, err
 }
 
 // Event is something the pointer did in a pane. X and Y are in the pane's CSS pixels.
@@ -224,6 +267,7 @@ func (s *Service) Point(id int, events []Event) error {
 	if err != nil {
 		return err
 	}
+	page.settler.touch()
 	for _, event := range events {
 		kind := kinds[event.Kind]
 		if kind == "" {
