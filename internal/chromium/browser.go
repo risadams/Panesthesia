@@ -1,0 +1,173 @@
+package chromium
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"sync"
+	"time"
+)
+
+// flags start every browser. With no window there is nobody to see a first-run page or a
+// question about the default browser, and nothing here is a browser anyone signs in to, so what
+// it would do on its own account in the background is turned off.
+var flags = []string{
+	"--headless=new",
+	"--no-first-run",
+	"--no-default-browser-check",
+	"--disable-default-apps",
+	"--disable-sync",
+	"--disable-background-networking",
+	"--disable-component-update",
+	// Panes are all watched at once. Chromium would slow down the ones it takes to be hidden.
+	"--disable-renderer-backgrounding",
+	"--disable-background-timer-throttling",
+	"--disable-backgrounding-occluded-windows",
+}
+
+// Browser is a running browser with no window.
+type Browser struct {
+	// Product is the name and version the browser gives itself, such as "Chrome/159.0.8154.113".
+	Product string
+
+	conn    *conn
+	process *os.Process
+	exited  chan struct{}
+	closing sync.Once
+}
+
+// Start runs the browser with the profile in the folder named, which is made if it isn't there,
+// and waits until it answers. The browser stops when Close is called. It also stops when this
+// process ends in any other way, because its end of the pipe closes.
+//
+// Only one browser can use a profile at a time.
+func Start(ctx context.Context, installed Installed, profile string) (*Browser, error) {
+	if err := os.MkdirAll(profile, 0o700); err != nil {
+		return nil, fmt.Errorf("making the browser's profile: %w", err)
+	}
+	theirIn, ourOut, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	ourIn, theirOut, err := os.Pipe()
+	if err != nil {
+		return nil, errors.Join(err, theirIn.Close(), ourOut.Close())
+	}
+
+	cmd := exec.Command(installed.Path, append([]string{"--user-data-dir=" + profile}, flags...)...)
+	err = givePipe(cmd, theirIn, theirOut)
+	if err == nil {
+		err = cmd.Start()
+	}
+	// The browser has its own copies now. Holding on to these would keep the pipe open after it
+	// has gone.
+	_ = theirIn.Close()
+	_ = theirOut.Close()
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("starting %s: %w", installed.Name, err), ourIn.Close(), ourOut.Close())
+	}
+
+	b := &Browser{conn: newConn(ourIn, ourOut), process: cmd.Process, exited: make(chan struct{})}
+	go func() {
+		_ = cmd.Wait()
+		_ = ourIn.Close()
+		close(b.exited)
+	}()
+
+	var version struct {
+		Product string `json:"product"`
+	}
+	if err := b.Call(ctx, "Browser.getVersion", nil, &version); err != nil {
+		b.Close()
+		if errors.Is(err, ErrClosed) {
+			return nil, fmt.Errorf("%s stopped as soon as it started: its profile may be in use by another copy (%s)", installed.Name, profile)
+		}
+		return nil, fmt.Errorf("waiting for %s to answer: %w", installed.Name, err)
+	}
+	b.Product = version.Product
+	return b, nil
+}
+
+// Done is closed when the browser has gone, whoever ended it.
+func (b *Browser) Done() <-chan struct{} { return b.exited }
+
+// Close stops the browser and waits for it to go. It asks first, so that the profile is left
+// tidy, and ends the process if that takes too long.
+func (b *Browser) Close() {
+	b.closing.Do(func() {
+		_, _, _ = b.conn.send("", "Browser.close", nil)
+		select {
+		case <-b.exited:
+		case <-time.After(3 * time.Second):
+			_ = b.process.Kill()
+			<-b.exited
+		}
+		_ = b.conn.out.Close()
+	})
+	<-b.exited
+}
+
+// Call sends a command to the browser as a whole, waits for its answer, and reads that into
+// result unless result is nil.
+func (b *Browser) Call(ctx context.Context, method string, params, result any) error {
+	return b.conn.call(ctx, "", method, params, result)
+}
+
+// Page is one page in the browser. Each pane has one.
+type Page struct {
+	browser *Browser
+	target  string
+	session string
+}
+
+// NewPage opens an empty page.
+func (b *Browser) NewPage(ctx context.Context) (*Page, error) {
+	var made struct {
+		Target string `json:"targetId"`
+	}
+	// A window of its own, because Chromium only draws the front tab of each window.
+	if err := b.Call(ctx, "Target.createTarget", map[string]any{"url": "about:blank", "newWindow": true}, &made); err != nil {
+		return nil, err
+	}
+	var attached struct {
+		Session string `json:"sessionId"`
+	}
+	if err := b.Call(ctx, "Target.attachToTarget", map[string]any{"targetId": made.Target, "flatten": true}, &attached); err != nil {
+		return nil, err
+	}
+	return &Page{browser: b, target: made.Target, session: attached.Session}, nil
+}
+
+// Call sends a command to the page, waits for its answer, and reads that into result unless
+// result is nil.
+func (p *Page) Call(ctx context.Context, method string, params, result any) error {
+	return p.browser.conn.call(ctx, p.session, method, params, result)
+}
+
+// Send sends a command to the page and doesn't wait for its answer.
+func (p *Page) Send(method string, params any) error {
+	id, _, err := p.browser.conn.send(p.session, method, params)
+	if err == nil {
+		p.browser.conn.forget(id)
+	}
+	return err
+}
+
+// On calls handle for each event of the kind named, in the order they happen. There is one
+// handler for each kind, and nil removes it.
+//
+// Nothing else is heard from the browser until handle returns. So it must be quick, and it must
+// not use Call, whose answer could never arrive. It may use Send.
+func (p *Page) On(event string, handle func(params json.RawMessage)) {
+	p.browser.conn.on(p.session, event, handle)
+}
+
+// Close closes the page.
+func (p *Page) Close(ctx context.Context) error {
+	err := p.browser.Call(ctx, "Target.closeTarget", map[string]any{"targetId": p.target}, nil)
+	p.browser.conn.drop(p.session)
+	return err
+}
