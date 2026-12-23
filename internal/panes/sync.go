@@ -26,6 +26,8 @@ type action struct {
 	event  Event
 	target json.RawMessage // What it was done to, as page.js describes it. Null if that can't be known.
 	same   bool            // Whether that is what the last typing was done to.
+
+	scroller int // For a scroll, page.js's number for what was scrolled.
 }
 
 // following is what keeps the panes together (ADR 0004). What is done in one pane, the leader,
@@ -55,6 +57,27 @@ func (f *following) leads(id int) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.leader == id
+}
+
+// follows says whether the others do what happens in this pane.
+func (f *following) follows(id int) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.leader == id && !f.apart[id]
+}
+
+func scroller(place json.RawMessage) int {
+	var of struct {
+		Number int `json:"number"`
+	}
+	_ = json.Unmarshal(place, &of)
+	return of.Number
+}
+
+// replaces says whether there is no need for an earlier action once this one is known. Only
+// where the pointer is now matters, and only how far something is scrolled now.
+func (a action) replaces(earlier action) bool {
+	return a.event.Kind == earlier.event.Kind && a.leader == earlier.leader && a.scroller == earlier.scroller
 }
 
 // Together says which panes do what is done in any one of them. The others are on their own.
@@ -140,12 +163,14 @@ func (s *Service) follow(next action) {
 	f := &s.sync
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	last := len(f.waiting) - 1
-	if last >= 0 && next.event.Kind == "move" && f.waiting[last].event.Kind == "move" && f.waiting[last].leader == next.leader {
-		f.waiting[last] = next // Only where the pointer is now matters.
-	} else {
-		f.waiting = append(f.waiting, next)
+	passing := func(a action) bool { return a.event.Kind == "move" || a.event.Kind == "scroll" }
+	for i := len(f.waiting) - 1; i >= 0 && passing(next) && passing(f.waiting[i]); i-- {
+		if next.replaces(f.waiting[i]) {
+			f.waiting = slices.Delete(f.waiting, i, i+1)
+			break
+		}
 	}
+	f.waiting = append(f.waiting, next)
 	if !f.busy {
 		f.busy = true
 		go s.repeatAll()
@@ -235,6 +260,12 @@ func (s *Service) repeat(ctx context.Context, page *page, next action, apart boo
 			return
 		}
 		delete(page.keysDown, event.Code)
+	case "scroll":
+		if !apart {
+			page.settler.touch()
+			s.note(page.pane.ID, page.look(ctx, false, next.target, "scrollToPlace", next.target).Problem)
+		}
+		return
 	default:
 		return
 	}
@@ -258,7 +289,8 @@ type answer struct {
 
 // find returns the point where the same can be done in this pane, or why it can't.
 func (p *page) find(ctx context.Context, next action) (x, y float64, problem string) {
-	reach := next.event.Kind == "press"
+	// It may have been scrolled out of sight since the press, and a click needs both.
+	reach := next.event.Kind == "press" || next.event.Kind == "release"
 	got := p.look(ctx, reach, next.target, "find", next.target, reach)
 	return got.X, got.Y, got.Problem
 }

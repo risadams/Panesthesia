@@ -61,8 +61,16 @@ func act(ctx context.Context, t *testing.T, s *Service, id int, events ...Event)
 	repeated(ctx, t, s)
 }
 
-// The pass mark of the syncing proof (docs/PLAN.md): a press reaches the same element in every
-// pane that shows it, on every fixture page, and nothing in one that doesn't.
+// pointedAt names the fixture page's element the pointer is on, and says whether another is in
+// sight where the pointer could be on it.
+const pointedAt = `(name => {
+	const on = [...document.querySelectorAll('[data-fixture]:hover')].at(-1)?.dataset.fixture ?? ''
+	const spots = [...document.querySelector('[data-fixture="' + name + '"]').getClientRects()].filter(box => box.width > 0)
+	return { on, sight: spots.some(box => box.top < innerHeight - 1 && box.bottom > 1 && box.left < innerWidth - 1 && box.right > 1) }
+})`
+
+// The pass mark of the syncing proof (docs/PLAN.md): the pointer and a press reach the same
+// element in every pane that shows it, on every fixture page, and nothing in one that doesn't.
 func TestAPressReachesTheSameElementInEveryPane(t *testing.T) {
 	ctx, s, site := running(t)
 	said := collect(s)
@@ -78,7 +86,7 @@ func TestAPressReachesTheSameElementInEveryPane(t *testing.T) {
 			evaluate(ctx, t, s, pane.ID, `Object.fromEntries([...document.querySelectorAll('[data-fixture]')].map(e => [e.dataset.fixture, e.getClientRects().length > 0]))`, &all)
 			shows[pane.ID] = all
 		}
-		reached, refused := 0, 0
+		reached, refused, hovered, unseen := 0, 0, 0, 0
 		for _, from := range []int{1, 5} {
 			names := []string{}
 			for name, shown := range shows[from] {
@@ -102,6 +110,25 @@ func TestAPressReachesTheSameElementInEveryPane(t *testing.T) {
 				for _, pane := range reference {
 					ask(ctx, t, s, pane.ID, "did.length = 0")
 				}
+				act(ctx, t, s, from, Event{Kind: "move", X: at.X, Y: at.Y})
+				for _, pane := range reference {
+					if !shows[pane.ID][at.Name] {
+						continue
+					}
+					var pointed struct {
+						On    string
+						Sight bool
+					}
+					eventually(ctx, t, fmt.Sprintf("%s: pane %d has the pointer on %s, if that is in sight", fixture.Path, pane.ID, at.Name), func() bool {
+						evaluate(ctx, t, s, pane.ID, fmt.Sprintf("%s(%q)", pointedAt, at.Name), &pointed)
+						return pointed.On == at.Name || !pointed.Sight && pointed.On == ""
+					})
+					if pointed.On == at.Name {
+						hovered++
+					} else {
+						unseen++
+					}
+				}
 				act(ctx, t, s, from, click(at.X, at.Y)...)
 				for _, pane := range reference {
 					got := ask(ctx, t, s, pane.ID, "String(did)")
@@ -121,7 +148,7 @@ func TestAPressReachesTheSameElementInEveryPane(t *testing.T) {
 				}
 			}
 		}
-		t.Logf("%s: %d reached, %d rightly refused", fixture.Path, reached, refused)
+		t.Logf("%s: %d pressed, %d rightly refused, %d pointed at, %d out of sight", fixture.Path, reached, refused, hovered, unseen)
 	}
 }
 

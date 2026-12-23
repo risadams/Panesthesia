@@ -17,5 +17,6 @@ Panes move together, but the same page is laid out differently at each width. A 
 ## Consequences
 
 - A menu that only exists on the phone layout doesn't cause a stray press elsewhere.
-- Describing an element so that another pane finds the same one is the hard part. The syncing proof tests it on fixture pages with repeated, moved and missing elements.
+- Describing an element so that another pane finds the same one is the hard part. [The syncing proof](../research/syncing-proof.md) tested it on fixture pages with repeated, moved and missing elements, and it held. The note also says what isn't followed.
+- Whatever a press does is done once in each pane. A form is sent as many times as there are panes.
 - Real input goes to the pane that was touched. The others get the same action through the protocol, so a page sees ordinary events in every pane.

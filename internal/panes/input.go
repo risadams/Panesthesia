@@ -61,7 +61,8 @@ func (s *Service) Input(ctx context.Context, id int, events []Event) error {
 		if err := s.do(ctx, page, event); err != nil {
 			return err
 		}
-		if followed {
+		// Turning the wheel is followed by what it scrolls.
+		if followed && event.Kind != "wheel" {
 			s.follow(next)
 		}
 	}
