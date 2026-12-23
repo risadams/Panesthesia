@@ -283,7 +283,6 @@ func sharpOf(ctx context.Context, t *testing.T, s *Service, id int, after uint32
 }
 
 func TestASettledPaneIsDrawnForTheScreensOwnPixels(t *testing.T) {
-	t.Parallel()
 	ctx, s, site := running(t)
 	if _, err := s.Open(ctx, site+"/layout"); err != nil {
 		t.Fatal(err)
