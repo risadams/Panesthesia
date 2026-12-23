@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824">
+  <!-- The icon above 64 pixels, edge to edge: one disc, seen through a phone, a tablet and a desktop pane. docs/BRAND.md has the measurements. -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#f4ecdd"/><rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="#d8c9ad" stroke-width="3"/>
+  <defs><clipPath id="p"><rect x="218" y="367" width="120" height="290" rx="30"/><rect x="366" y="282" width="180" height="460" rx="30"/><rect x="574" y="326" width="232" height="372" rx="30"/></clipPath></defs>
+  <g fill="#1a5b6e"><rect x="218" y="367" width="120" height="290" rx="30"/><rect x="366" y="282" width="180" height="460" rx="30"/><rect x="574" y="326" width="232" height="372" rx="30"/></g>
+  <circle cx="456" cy="512" r="190" fill="#f4ecdd"/>
+  <circle cx="456" cy="512" r="168" fill="#cb0162" clip-path="url(#p)"/>
+</svg>

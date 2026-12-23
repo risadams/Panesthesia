@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- The icon on macOS's grid: 824 of 1024, with room for the Dock's shadow. -->
+  <defs><filter id="s" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#1a1614" flood-opacity="0.28"/></filter></defs>
+  <g filter="url(#s)"><rect x="100" y="100" width="824" height="824" rx="185" fill="#f4ecdd"/></g>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="#d8c9ad" stroke-width="3"/>
+  <defs><clipPath id="p"><rect x="218" y="367" width="120" height="290" rx="30"/><rect x="366" y="282" width="180" height="460" rx="30"/><rect x="574" y="326" width="232" height="372" rx="30"/></clipPath></defs>
+  <g fill="#1a5b6e"><rect x="218" y="367" width="120" height="290" rx="30"/><rect x="366" y="282" width="180" height="460" rx="30"/><rect x="574" y="326" width="232" height="372" rx="30"/></g>
+  <circle cx="456" cy="512" r="190" fill="#f4ecdd"/>
+  <circle cx="456" cy="512" r="168" fill="#cb0162" clip-path="url(#p)"/>
+</svg>

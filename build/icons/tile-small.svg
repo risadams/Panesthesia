@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="172 172 680 680">
+  <!-- The icon at 64 pixels and under: a thicker ring, wider gaps and less empty tile. -->
+  <rect x="172" y="172" width="680" height="680" rx="150" fill="#f4ecdd"/>
+  <defs><clipPath id="p"><rect x="209" y="352" width="124" height="320" rx="34"/><rect x="373" y="262" width="176" height="500" rx="34"/><rect x="589" y="308" width="226" height="408" rx="34"/></clipPath></defs>
+  <g fill="#1a5b6e"><rect x="209" y="352" width="124" height="320" rx="34"/><rect x="373" y="262" width="176" height="500" rx="34"/><rect x="589" y="308" width="226" height="408" rx="34"/></g>
+  <circle cx="461" cy="512" r="200" fill="#f4ecdd"/>
+  <circle cx="461" cy="512" r="172" fill="#cb0162" clip-path="url(#p)"/>
+</svg>
