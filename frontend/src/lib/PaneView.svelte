@@ -39,6 +39,9 @@
     crowded: 'Too close to something else here',
     frame: "Can't follow into this frame",
     busy: 'The other page was too busy',
+    asking: 'Waiting for an answer',
+    download: "Panes don't keep downloads",
+    window: "Panes can't show the window this opens",
   }
 
   let canvas: HTMLCanvasElement

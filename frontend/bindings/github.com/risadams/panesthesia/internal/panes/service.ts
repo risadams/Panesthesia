@@ -16,6 +16,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * Answer answers a question in every pane that asked it. Those that follow and are about to ask it
+ * get the same answer.
+ */
+export function Answer(id: number, answer: $models.Answer): $CancellablePromise<void> {
+    return $Call.ByID(4163744401, id, answer);
+}
+
+/**
  * Change sets what a pane emulates. A page learns some of it only as it loads, so if that
  * changed it is loaded again.
  */

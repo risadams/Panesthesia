@@ -35,6 +35,16 @@ A pane is a picture of a page, and the pointer and keys are sent to it. Anything
 | Sign-in prompts (HTTP) | The page stays empty. The browser can report these, which wasn't tried. #24 |
 | Asking for the location | Refused at once |
 
+**Since then (#24)** the window asks once for every pane that asks the same, and the answer goes to them all:
+
+- **Scripts' own questions,** and leaving a page with something unsaved. A page that waits does nothing else, not even give its picture.
+- **Files** come from the system's own dialog, and every pane gets the same ones.
+- **Signing in.** The browser only lets the app answer if every request is held up for it, so that is only done once a page has been refused, and until it has let someone in. One pane asks at a time, and one answer does for all.
+- **New windows** are shut before anything loads in them, and their page opens in the pane instead. A script that opens an empty window to fill itself gets nothing, and the pane says so.
+- **Downloads** are refused, because six panes would fetch six copies. The pane says so.
+
+File choosers in a frame from another site aren't covered.
+
 ## Never in the picture
 
 | Thing | What happened |

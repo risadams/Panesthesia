@@ -785,6 +785,12 @@
     addEventListener('focusout', stopSuggesting, { capture: true, passive: true })
   }
 
+  // A page behind a name and a password is an error page without them. The browser asks for them
+  // only if the app has it load the page again and says that it will answer.
+  if (window === top && location.protocol === 'chrome-error:' && performance.getEntriesByType('navigation')[0]?.responseStatus === 401) {
+    report(JSON.stringify({ refused: true }))
+  }
+
   // Tooltips.
   let tip = ''
   addEventListener(

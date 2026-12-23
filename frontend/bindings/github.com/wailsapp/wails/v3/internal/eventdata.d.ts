@@ -14,6 +14,7 @@ declare module "@wailsio/runtime" {
         interface CustomEvents {
             "asked": panes$0.Ask;
             "followed": panes$0.Note;
+            "questioned": panes$0.Question;
             "tipped": panes$0.Tip;
         }
     }

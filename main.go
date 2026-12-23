@@ -35,6 +35,7 @@ func init() {
 	application.RegisterEvent[panes.Note]("followed")
 	application.RegisterEvent[panes.Ask]("asked")
 	application.RegisterEvent[panes.Tip]("tipped")
+	application.RegisterEvent[panes.Question]("questioned")
 }
 
 func main() {
@@ -54,10 +55,12 @@ func main() {
 			// The page collects the panes' pictures from /frames.
 			application.NewServiceWithOptions(
 				panes.NewService(chromium.Find, filepath.Join(folder, "browser"), panes.Tell{
-					Copied:   func(text string) { app.Clipboard.SetText(text) },
-					Asked:    func(ask panes.Ask) { app.Event.Emit("asked", ask) },
-					Tipped:   func(tip panes.Tip) { app.Event.Emit("tipped", tip) },
-					Followed: func(note panes.Note) { app.Event.Emit("followed", note) },
+					Copied:      func(text string) { app.Clipboard.SetText(text) },
+					Asked:       func(ask panes.Ask) { app.Event.Emit("asked", ask) },
+					Questioned:  func(question panes.Question) { app.Event.Emit("questioned", question) },
+					ChooseFiles: func(files panes.Files) ([]string, error) { return chooseFiles(app, window, files) },
+					Tipped:      func(tip panes.Tip) { app.Event.Emit("tipped", tip) },
+					Followed:    func(note panes.Note) { app.Event.Emit("followed", note) },
 				}),
 				application.ServiceOptions{Route: "/frames"},
 			),
@@ -97,4 +100,23 @@ func main() {
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// chooseFiles asks for files with the system's own dialog.
+func chooseFiles(app *application.App, window *application.WebviewWindow, files panes.Files) ([]string, error) {
+	dialog := app.Dialog.OpenFile().CanChooseFiles(!files.Folder).CanChooseDirectories(files.Folder)
+	if window != nil {
+		dialog.AttachToWindow(window)
+	}
+	if patterns := files.Patterns(); patterns != "" {
+		dialog.AddFilter("What the page asks for", patterns).AddFilter("All files", "*.*")
+	}
+	if files.Several && !files.Folder {
+		return dialog.PromptForMultipleSelection()
+	}
+	chosen, err := dialog.PromptForSingleSelection()
+	if chosen == "" {
+		return nil, err
+	}
+	return []string{chosen}, err
 }

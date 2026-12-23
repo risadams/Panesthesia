@@ -2,9 +2,10 @@
   import { Events } from '@wailsio/runtime'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Pane, type Tip } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Pane, type Question, type Tip } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { followPictures, type Picture } from './lib/frames'
   import PaneView from './lib/PaneView.svelte'
+  import Questions from './lib/Questions.svelte'
 
   const version = About.Version()
 
@@ -43,6 +44,9 @@
   let tip = $state.raw<Tip>()
   $effect(() => Events.On('asked', ({ data }) => void (ask = data)))
   $effect(() => Events.On('tipped', ({ data }) => void (tip = data)))
+
+  let question = $state.raw<Question>()
+  $effect(() => Events.On('questioned', ({ data }) => void (question = data.kind ? data : undefined)))
 
   function sync(all: Pane[]) {
     return () => {
@@ -119,6 +123,13 @@
     <p role="alert">The backend didn't answer.</p>
   {/await}
 </header>
+
+{#if question}
+  {@const { id } = question}
+  {#key id}
+    <Questions {question} answer={(answer) => void Panes.Answer(id, answer)} />
+  {/key}
+{/if}
 
 {#if problem}
   <p role="alert">{problem}</p>

@@ -57,6 +57,9 @@ func (s *Service) Input(ctx context.Context, id int, events []Event) error {
 	shrunk := page.told.shrunk()
 	for _, event := range events {
 		event.X, event.Y = event.X/shrunk, event.Y/shrunk
+		if event.Kind == "press" || event.Kind == "keydown" {
+			s.unnote(id, true)
+		}
 		// What it is done to has to be described first, because doing it can change the page.
 		next := action{leader: page, event: event}
 		if event.Kind == "choose" {

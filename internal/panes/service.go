@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/risadams/panesthesia/internal/chromium"
@@ -49,6 +50,8 @@ type Service struct {
 	frames  *frames
 	sync    following
 
+	questions questions
+
 	sayMu sync.Mutex
 	toSay []func() // What the window is still to be told, in order.
 
@@ -79,6 +82,9 @@ type page struct {
 
 	gesture []action // What a finger is doing in it. Only Input uses this.
 
+	stopped atomic.Bool // Whether its page waits for an answer, and does nothing until then.
+	signing signing
+
 	worldMu sync.Mutex
 	world   string // The browser's name for where page.js runs in the page that is open.
 }
@@ -90,6 +96,11 @@ type Tell struct {
 	Copied func(text string)
 	// Asked is called when a pane needs something shown that the browser would open outside the page.
 	Asked func(Ask)
+	// Questioned is called with what the window should ask, or with no kind once there is nothing.
+	Questioned func(Question)
+	// ChooseFiles asks for files, and returns none if nothing was chosen. It may take as long as
+	// it takes.
+	ChooseFiles func(Files) ([]string, error)
 	// Tipped is called when what the pointer is on has other words to say for itself, or none.
 	Tipped func(Tip)
 	// Followed is called when what a pane has to say about following another changes.
@@ -140,6 +151,16 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 		browser.Close()
 		return nil, err
 	}
+	// Six panes would fetch a file six times over.
+	err = browser.Call(ctx, "Browser.setDownloadBehavior", map[string]any{"behavior": "deny"}, nil)
+	if err == nil {
+		err = browser.KeepWindowsShut(ctx)
+	}
+	if err != nil {
+		browser.Close()
+		return nil, err
+	}
+	s.questions.clear()
 	s.browser, s.pages, s.clipboard = browser, pages, clipboard
 	return slices.Clone(s.panes), nil
 }
@@ -187,6 +208,9 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	if err := s.prepare(ctx, made); err != nil {
 		return nil, err
 	}
+	if err := s.listen(ctx, made); err != nil {
+		return nil, err
+	}
 	return made, nil
 }
 
@@ -217,7 +241,8 @@ func (s *Service) Open(ctx context.Context, typed string) (string, error) {
 			}
 			err := page.Call(ctx, "Page.navigate", map[string]any{"url": full}, &answer)
 			// A second Open while the first is still going ends the first, and isn't a fault.
-			if err == nil && answer.Problem != "" && answer.Problem != "net::ERR_ABORTED" {
+			// One that wants a name and a password is about to be asked for them.
+			if err == nil && answer.Problem != "" && answer.Problem != "net::ERR_ABORTED" && answer.Problem != "net::ERR_INVALID_AUTH_CREDENTIALS" {
 				err = fmt.Errorf("the page didn't open (%s)", answer.Problem)
 			}
 			failures <- err
