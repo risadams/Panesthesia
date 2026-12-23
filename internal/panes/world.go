@@ -4,6 +4,8 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
+	"fmt"
 )
 
 // world names the place page.js runs in, apart from the page's own scripts.
@@ -11,6 +13,43 @@ const world = "panesthesia"
 
 //go:embed page.js
 var pageScript string
+
+var errNoWorld = errors.New("no page has opened in the pane")
+
+// inWorld calls a function of page.js in the pane's page, and reads what it returns into result.
+func (p *page) inWorld(ctx context.Context, function string, result any, arguments ...any) error {
+	p.worldMu.Lock()
+	place := p.world
+	p.worldMu.Unlock()
+	if place == "" {
+		return errNoWorld
+	}
+	quoted, err := json.Marshal(arguments)
+	if err != nil {
+		return err
+	}
+	var answer struct {
+		Result struct {
+			Value json.RawMessage `json:"value"`
+		} `json:"result"`
+		Fault *struct {
+			Exception struct {
+				Description string `json:"description"`
+			} `json:"exception"`
+		} `json:"exceptionDetails"`
+	}
+	err = p.Call(ctx, "Runtime.evaluate", map[string]any{
+		"expression":      fmt.Sprintf("panesthesia.%s(...%s)", function, quoted),
+		"uniqueContextId": place, "returnByValue": true,
+	}, &answer)
+	if err != nil {
+		return err
+	}
+	if answer.Fault != nil {
+		return fmt.Errorf("page.js: %s: %s", function, answer.Fault.Exception.Description)
+	}
+	return json.Unmarshal(answer.Result.Value, result)
+}
 
 // prepare puts page.js into every page the pane will open, and listens to what it reports.
 func (s *Service) prepare(ctx context.Context, p *page) error {
@@ -24,11 +63,31 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		if json.Unmarshal(params, &call) != nil || json.Unmarshal([]byte(call.Payload), &report) != nil {
 			return
 		}
-		if report.Copied != "" {
-			go s.copied(report.Copied) // Nothing else is heard from the browser until this returns.
+		// Panes that follow copy too, and theirs may differ.
+		if report.Copied != "" && s.sync.leads(p.pane.ID) {
+			go s.tell.Copied(report.Copied) // Nothing else is heard from the browser until this returns.
 		}
 	})
-	// Without this the reports are never sent.
+	// Each page that opens has a new world. Frames have one too, and the page's own reaches into
+	// those that it may.
+	p.On("Runtime.executionContextCreated", func(params json.RawMessage) {
+		var made struct {
+			Context struct {
+				Name string `json:"name"`
+				ID   string `json:"uniqueId"`
+				Of   struct {
+					Frame string `json:"frameId"`
+				} `json:"auxData"`
+			} `json:"context"`
+		}
+		if json.Unmarshal(params, &made) != nil || made.Context.Name != world || made.Context.Of.Frame != p.Frame() {
+			return
+		}
+		p.worldMu.Lock()
+		p.world = made.Context.ID
+		p.worldMu.Unlock()
+	})
+	// Without this none of these events are sent.
 	if err := p.Call(ctx, "Runtime.enable", nil, nil); err != nil {
 		return err
 	}

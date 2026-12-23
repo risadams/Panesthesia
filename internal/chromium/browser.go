@@ -179,6 +179,9 @@ func (p *Page) On(event string, handle func(params json.RawMessage)) {
 	p.browser.conn.on(p.session, event, handle)
 }
 
+// Frame is the browser's name for the page's own frame, as opposed to those inside it.
+func (p *Page) Frame() string { return p.target }
+
 // Close closes the page.
 func (p *Page) Close(ctx context.Context) error {
 	err := p.browser.Call(ctx, "Target.closeTarget", map[string]any{"targetId": p.target}, nil)

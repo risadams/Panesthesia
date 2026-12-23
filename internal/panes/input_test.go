@@ -138,7 +138,7 @@ func TestPastingIsThePagesOwnEvent(t *testing.T) {
 func TestWhatIsCopiedInAPaneIsHandedOver(t *testing.T) {
 	ctx, s, act, value := typing(t)
 	copied := make(chan string, 10)
-	s.copied = func(text string) { copied <- text }
+	s.tell.Copied = func(text string) { copied <- text }
 	next := func(want string) {
 		t.Helper()
 		select {

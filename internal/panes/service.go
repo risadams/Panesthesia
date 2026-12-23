@@ -28,8 +28,9 @@ var reference = []Pane{{1, 390, 844}, {2, 430, 932}, {3, 768, 1024}, {4, 1024, 7
 type Service struct {
 	find    func() (chromium.Installed, error)
 	profile string
-	copied  func(text string)
+	tell    Tell
 	frames  *frames
+	sync    following
 
 	mu        sync.Mutex // Held while the browser starts or stops.
 	browser   *chromium.Browser
@@ -46,13 +47,28 @@ type page struct {
 	mu            sync.Mutex // Held while the capture changes, so that two changes never mix.
 	width, height int        // The size it is shown at, in the screen's pixels. Zero out of sight.
 	density       float64    // How many of the screen's pixels make one of the window's.
+
+	// What it was given while following another pane. Only the one that repeats uses these.
+	pressed  bool
+	keysDown map[string]bool
+
+	worldMu sync.Mutex
+	world   string // The browser's name for where page.js runs in the page that is open.
+}
+
+// Tell is what the panes have to say that nobody asked for.
+type Tell struct {
+	// Copied is called with text that was copied in a pane. The browser's clipboard is its own, so
+	// the system's has to be given it.
+	Copied func(text string)
+	// Followed is called when what a pane has to say about following another changes.
+	Followed func(Note)
 }
 
 // NewService returns the panes. They are drawn by the browser that find returns, with its
-// profile in the folder named. The browser's clipboard is its own, so copied is called with any
-// text that is copied in a pane.
-func NewService(find func() (chromium.Installed, error), profile string, copied func(text string)) *Service {
-	return &Service{find: find, profile: profile, copied: copied, frames: newFrames()}
+// profile in the folder named.
+func NewService(find func() (chromium.Installed, error), profile string, tell Tell) *Service {
+	return &Service{find: find, profile: profile, tell: tell, frames: newFrames()}
 }
 
 // ServeHTTP serves the panes' pictures.
@@ -102,7 +118,7 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	if err != nil {
 		return nil, err
 	}
-	made := &page{Page: opened, pane: pane}
+	made := &page{Page: opened, pane: pane, keysDown: map[string]bool{}}
 	made.settler = &settler{
 		show:  func(picture []byte) { s.frames.put(pane.ID, picture) },
 		still: made.still,

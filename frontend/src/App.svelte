@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { Events } from '@wailsio/runtime'
+  import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Pane } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { followPictures, type Picture } from './lib/frames'
   import PaneView from './lib/PaneView.svelte'
 
@@ -11,6 +13,19 @@
   let zoom = $state(0.5)
   let problem = $state('')
   let opening = $state(false)
+
+  // What is done in one pane is done in all of them, but for those that are on their own.
+  let together = $state(true)
+  const alone = new SvelteSet<number>()
+  let notes = $state<Record<number, string>>({})
+
+  $effect(() => Events.On('followed', ({ data }) => void (notes[data.pane] = data.problem)))
+
+  function sync(all: Pane[]) {
+    return () => {
+      if (all.length > 0) void Panes.Together(all.map(({ id }) => id).filter((id) => together && !alone.has(id)))
+    }
+  }
 
   const shows: Record<number, ((picture: Picture) => void) | undefined> = {}
 
@@ -73,6 +88,7 @@
         {/each}
       </select>
     </label>
+    <label><input type="checkbox" bind:checked={together} /> Sync panes</label>
   </form>
   {#await version then value}
     <small>Version {value}</small>
@@ -88,9 +104,16 @@
 {#await panes}
   <p>Starting the browser…</p>
 {:then all}
-  <main {@attach follow}>
+  <main {@attach follow} {@attach sync(all ?? [])}>
     {#each all ?? [] as pane (pane.id)}
-      <PaneView {pane} {zoom} {pictures} />
+      <PaneView
+        {pane}
+        {zoom}
+        {pictures}
+        {together}
+        note={notes[pane.id]}
+        bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
+      />
     {/each}
   </main>
 {:catch error}

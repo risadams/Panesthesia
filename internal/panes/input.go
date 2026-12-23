@@ -2,8 +2,10 @@ package panes
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"runtime"
+	"time"
 	"unicode/utf16"
 )
 
@@ -41,29 +43,55 @@ const (
 
 var pointerKinds = map[string]string{"move": "mouseMoved", "press": "mousePressed", "release": "mouseReleased", "wheel": "mouseWheel"}
 
-// Input passes on what was done in a pane, in order. The window sends one batch at a time: two
-// calls at once could swap a press and its release.
+// Input passes on what was done in a pane, in order, and has the others do the same. The window
+// sends one batch at a time: two calls at once could swap a press and its release.
 func (s *Service) Input(ctx context.Context, id int, events []Event) error {
 	page, err := s.page(id)
 	if err != nil {
 		return err
 	}
 	page.settler.touch()
+	followed := s.sync.lead(id)
 	for _, event := range events {
-		if event.Kind == "paste" {
-			err = s.paste(ctx, page, event.Text)
-		} else {
-			var method string
-			var params map[string]any
-			if method, params, err = command(event, runtime.GOOS); err == nil {
-				err = page.Send(method, params)
-			}
+		// What it is done to has to be described first, because doing it can change the page.
+		next := action{leader: page, event: event}
+		if followed {
+			next.target, next.same = s.target(ctx, page, event)
 		}
-		if err != nil {
+		if err := s.do(ctx, page, event); err != nil {
 			return err
+		}
+		if followed {
+			s.follow(next)
 		}
 	}
 	return nil
+}
+
+// handling is how long a page is given to deal with an event before the next is sent anyway.
+const handling = 500 * time.Millisecond
+
+// do gives a page one event.
+func (s *Service) do(ctx context.Context, page *page, event Event) error {
+	if event.Kind == "paste" {
+		return s.paste(ctx, page, event.Text)
+	}
+	method, params, err := command(event, runtime.GOOS)
+	if err != nil {
+		return err
+	}
+	switch event.Kind {
+	case "move", "wheel", "keyup":
+		return page.Send(method, params)
+	}
+	// The rest can move focus or change the page, and what comes next depends on that.
+	waiting, cancel := context.WithTimeout(ctx, handling)
+	defer cancel()
+	err = page.Call(waiting, method, params, nil)
+	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		return nil // It has it, and is slow.
+	}
+	return err
 }
 
 // command puts an event into the browser's terms.

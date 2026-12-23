@@ -77,7 +77,7 @@ export const test = base.extend<Fixtures>({
 
   open: async ({ page }, use) => {
     await use(async (answers) => {
-      const backend = await stubBackend(page, { 'about.Version': '0.0.0-test', 'panes.Panes': [], ...answers })
+      const backend = await stubBackend(page, { 'about.Version': '0.0.0-test', 'panes.Panes': [], 'panes.Together': null, ...answers })
       await page.goto('/')
       return backend
     })

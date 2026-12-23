@@ -8,5 +8,6 @@ export {
 
 export type {
     Event,
+    Note,
     Pane
 } from "./models.js";
