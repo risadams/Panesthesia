@@ -89,6 +89,7 @@ func TestThePagesDoWhatTheySay(t *testing.T) {
 		{"/moved", "where the search is", `document.querySelector('form').parentElement.dataset.fixture`, `"header"`, `"header"`, `"aside"`},
 		{"/missing", "menu button", shown + `('menu-button')`, "true", "false", "false"},
 		{"/missing", "links", shown + `('links')`, "false", "true", "true"},
+		{"/flash", "changes when pressed", `(dispatchEvent(new MouseEvent('mousedown')), getComputedStyle(document.body).backgroundColor)`, `"rgb(255, 255, 255)"`, `"rgb(255, 255, 255)"`, `"rgb(255, 255, 255)"`},
 		{"/missing", "offer", `!!document.querySelector('[data-fixture="offer"]')`, "false", "false", "true"},
 	} {
 		for width, want := range map[int]string{390: test.phone, 768: test.tablet, 1280: test.desktop} {

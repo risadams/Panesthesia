@@ -19,7 +19,7 @@
 
   $effect(() => {
     const paint = painter(canvas)
-    return pictures(pane.id, (picture) => void paint(picture.jpeg))
+    return pictures(pane.id, (picture) => void paint(picture.data))
   })
 
   $effect(() => {
@@ -30,14 +30,18 @@
     return () => observer.disconnect()
   })
 
-  // The browser makes pictures at the size they are drawn, and none for a pane out of sight.
+  // The pane is drawn over a whole number of the screen's own pixels. A picture stretched by even
+  // half of one is blurred.
+  const density = $derived(devicePixelRatio.current ?? 1)
+  const pixels = $derived({ width: Math.round(pane.width * zoom * density), height: Math.round(pane.height * zoom * density) })
+
+  // The browser makes pictures for the size they are drawn, and none for a pane out of sight.
   const show = $derived.by(() => {
     const id = pane.id
-    return newestOnly(({ width, height }: { width: number; height: number }) => Panes.Show(id, width, height))
+    return newestOnly(({ width, height, density }: { width: number; height: number; density: number }) => Panes.Show(id, width, height, density))
   })
   $effect(() => {
-    const scale = inSight ? zoom * (devicePixelRatio.current ?? 1) : 0
-    show({ width: Math.round(pane.width * scale), height: Math.round(pane.height * scale) })
+    show(inSight ? { ...pixels, density } : { width: 0, height: 0, density })
   })
 
   const point = $derived.by(() => {
@@ -73,13 +77,13 @@
   }
 </script>
 
-<figure style:width="{pane.width * zoom}px">
+<figure style:width="{pixels.width / density}px">
   <figcaption>{pane.width} × {pane.height}</figcaption>
   <canvas
     bind:this={canvas}
     width="1"
     height="1"
-    style:height="{pane.height * zoom}px"
+    style:height="{pixels.height / density}px"
     aria-label="The page at {pane.width} by {pane.height}"
     onpointermove={(event) => pass('move', event)}
     onpointerdown={press}

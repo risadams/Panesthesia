@@ -39,9 +39,9 @@ export function Point(id: number, events: $models.Event[] | null): $CancellableP
 }
 
 /**
- * Show says how large a pane is on the screen, in the screen's own pixels. Zero stops its
- * pictures, for a pane that is out of sight.
+ * Show says how large a pane is on the screen, in the screen's own pixels, and how many of those
+ * make one of the window's. Zero stops its pictures, for a pane that is out of sight.
  */
-export function Show(id: number, width: number, height: number): $CancellablePromise<void> {
-    return $Call.ByID(2975213130, id, width, height);
+export function Show(id: number, width: number, height: number, density: number): $CancellablePromise<void> {
+    return $Call.ByID(2975213130, id, width, height, density);
 }
