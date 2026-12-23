@@ -11,9 +11,22 @@
     zoom: number
     /** Asks for this pane's pictures. What it returns stops them. */
     pictures: (pane: number, show: (picture: Picture) => void) => () => void
+    /** Whether the panes are synced at all. */
+    together: boolean
+    /** Whether this one is, when they are. */
+    synced: boolean
+    /** Why the pane didn't do what was done in another, if it didn't. */
+    note?: string
   }
 
-  const { pane, zoom, pictures }: Props = $props()
+  let { pane, zoom, pictures, together, synced = $bindable(), note }: Props = $props()
+
+  const NOTES: Record<string, string> = {
+    missing: 'Not found at this size',
+    hidden: 'Hidden at this size',
+    covered: 'Covered at this size',
+    frame: "Can't follow into this frame",
+  }
 
   let canvas: HTMLCanvasElement
   let field: HTMLTextAreaElement
@@ -88,7 +101,11 @@
 </script>
 
 <figure style:width="{pixels.width / density}px">
-  <figcaption>{pane.width} × {pane.height}</figcaption>
+  <figcaption>
+    {pane.width} × {pane.height}
+    <label><input type="checkbox" bind:checked={synced} disabled={!together} aria-label="Sync the {pane.width} by {pane.height} pane" /> Sync</label>
+    <span role="status">{note ? (NOTES[note] ?? 'Not followed here') : ''}</span>
+  </figcaption>
   <div>
     <canvas
       bind:this={canvas}
@@ -122,11 +139,25 @@
   }
 
   figcaption {
+    display: flex;
+    gap: 0.75rem;
+    white-space: nowrap;
     padding-block: 0.25rem;
     font-size: 0.8125rem;
     /* A whole number of pixels, so that the canvas below starts on one. Text drawn across two
        half pixels is blurred. */
     line-height: 1.25rem;
+  }
+
+  /* A narrow pane has little room, and a row that wrapped would push its picture down. */
+  figcaption span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  figcaption input {
+    margin: 0;
+    vertical-align: middle;
   }
 
   div {

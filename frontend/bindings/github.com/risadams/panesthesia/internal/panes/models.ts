@@ -57,6 +57,20 @@ export interface Event {
 }
 
 /**
+ * Note is what a pane has to say about following another.
+ */
+export interface Note {
+    "pane": number;
+
+    /**
+     * Why it didn't do what was done in the other pane: "missing" if the element isn't there,
+     * "hidden" or "covered" if it is and can't be used, and "frame" if it is in a frame of another
+     * site, which can't be looked into. Empty once the pane follows again.
+     */
+    "problem": string;
+}
+
+/**
  * Pane is one page, at one size.
  */
 export interface Pane {

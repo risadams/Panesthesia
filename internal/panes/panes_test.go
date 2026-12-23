@@ -93,7 +93,7 @@ func TestARequestEndsWithItsPage(t *testing.T) {
 }
 
 func TestNoBrowserIsReported(t *testing.T) {
-	s := NewService(func() (chromium.Installed, error) { return chromium.Installed{}, chromium.ErrNoBrowser }, t.TempDir(), nil)
+	s := NewService(func() (chromium.Installed, error) { return chromium.Installed{}, chromium.ErrNoBrowser }, t.TempDir(), Tell{})
 	if _, err := s.Panes(t.Context()); !errors.Is(err, chromium.ErrNoBrowser) {
 		t.Errorf("got %v", err)
 	}
@@ -110,7 +110,7 @@ func running(t *testing.T) (context.Context, *Service, string) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	t.Cleanup(cancel)
-	s := NewService(chromium.Find, filepath.Join(t.TempDir(), "profile"), func(string) {})
+	s := NewService(chromium.Find, filepath.Join(t.TempDir(), "profile"), Tell{func(string) {}, func(Note) {}})
 	t.Cleanup(func() { _ = s.ServiceShutdown() })
 	if _, err := s.Panes(ctx); err != nil {
 		t.Fatal(err)
@@ -346,6 +346,7 @@ func TestASettledPaneIsDrawnForTheScreensOwnPixels(t *testing.T) {
 // it. Six panes together, pressed at every moment around that, is what brings it out.
 func TestEveryPressShowsInEveryPane(t *testing.T) {
 	ctx, s, site := running(t)
+	s.Together(nil) // Each is pressed here, and once is enough.
 	if _, err := s.Open(ctx, site+"/flash"); err != nil {
 		t.Fatal(err)
 	}

@@ -30,6 +30,11 @@ var assets embed.FS
 //go:embed build/appicon.png
 var icon []byte
 
+func init() {
+	// Registering an event gives the page its type (frontend/bindings).
+	application.RegisterEvent[panes.Note]("followed")
+}
+
 func main() {
 	folder, err := datafolder.Path()
 	if err != nil {
@@ -46,7 +51,10 @@ func main() {
 			application.NewService(&about.Service{}),
 			// The page collects the panes' pictures from /frames.
 			application.NewServiceWithOptions(
-				panes.NewService(chromium.Find, filepath.Join(folder, "browser"), func(text string) { app.Clipboard.SetText(text) }),
+				panes.NewService(chromium.Find, filepath.Join(folder, "browser"), panes.Tell{
+					Copied:   func(text string) { app.Clipboard.SetText(text) },
+					Followed: func(note panes.Note) { app.Event.Emit("followed", note) },
+				}),
 				application.ServiceOptions{Route: "/frames"},
 			),
 		},
