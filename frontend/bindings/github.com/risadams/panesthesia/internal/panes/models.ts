@@ -64,8 +64,9 @@ export interface Note {
 
     /**
      * Why it didn't do what was done in the other pane: "missing" if the element isn't there,
-     * "hidden" or "covered" if it is and can't be used, and "frame" if it is in a frame of another
-     * site, which can't be looked into. Empty once the pane follows again.
+     * "hidden" or "covered" if it is and can't be used, "frame" if it is in a frame of another
+     * site, which can't be looked into, and "busy" if the other pane's page was too busy to say
+     * what it was. Empty once the pane follows again.
      */
     "problem": string;
 }

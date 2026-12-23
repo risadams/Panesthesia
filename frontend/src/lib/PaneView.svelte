@@ -26,6 +26,7 @@
     hidden: 'Hidden at this size',
     covered: 'Covered at this size',
     frame: "Can't follow into this frame",
+    busy: 'The other page was too busy',
   }
 
   let canvas: HTMLCanvasElement

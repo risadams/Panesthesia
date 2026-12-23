@@ -58,7 +58,8 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 			Payload string `json:"payload"`
 		}
 		var report struct {
-			Copied string `json:"copied"`
+			Copied   string          `json:"copied"`
+			Scrolled json.RawMessage `json:"scrolled"`
 		}
 		if json.Unmarshal(params, &call) != nil || json.Unmarshal([]byte(call.Payload), &report) != nil {
 			return
@@ -66,6 +67,9 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		// Panes that follow copy too, and theirs may differ.
 		if report.Copied != "" && s.sync.leads(p.pane.ID) {
 			go s.tell.Copied(report.Copied) // Nothing else is heard from the browser until this returns.
+		}
+		if len(report.Scrolled) > 0 && s.sync.follows(p.pane.ID) {
+			s.follow(action{leader: p, event: Event{Kind: "scroll"}, target: report.Scrolled, scroller: scroller(report.Scrolled)})
 		}
 	})
 	// Each page that opens has a new world. Frames have one too, and the page's own reaches into

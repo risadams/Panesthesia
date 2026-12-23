@@ -305,6 +305,201 @@
     return has() === following ? {} : { problem: 'missing' }
   }
 
+  // Scrolling. The pane that is scrolled says what is at its near edge, and the others put the same
+  // thing there. How far each one scrolls is its own affair.
+
+  const AXES = [
+    { from: 'top', size: 'height', length: 'clientHeight', whole: 'scrollHeight', at: 'scrollTop', border: 'clientTop' },
+    { from: 'left', size: 'width', length: 'clientWidth', whole: 'scrollWidth', at: 'scrollLeft', border: 'clientLeft' },
+  ]
+
+  /** Where what a scroller shows begins, and how much there is of it. */
+  function view(scroller, axis) {
+    const start = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect()[axis.from] + scroller[axis.border]
+    return { start, length: scroller[axis.length], most: scroller[axis.whole] - scroller[axis.length] }
+  }
+
+  /** Whether an element stays where it is while the scroller scrolls, as a sticky header does. */
+  function stays(element, scroller, known) {
+    const passed = []
+    let answer = false
+    for (let around = element; around && around !== scroller; around = around.parentElement) {
+      if (known.has(around)) {
+        answer = known.get(around)
+        break
+      }
+      passed.push(around)
+      if (['fixed', 'sticky'].includes(getComputedStyle(around).position)) {
+        answer = true
+        break
+      }
+    }
+    for (const one of passed) known.set(one, answer)
+    return answer
+  }
+
+  /** Whether two elements are in the same row of like things, such as cards. */
+  function inRow(one, other, axis) {
+    if (!one || !other || one === other) return false
+    let around = one
+    while (around.parentElement && !around.parentElement.contains(other)) around = around.parentElement
+    const [a, b] = [around, [...(around.parentElement?.children ?? [])].find((child) => child.contains(other))]
+    if (!b || a === b || a.localName !== b.localName) return false
+    const [first, second] = [a.getBoundingClientRect(), b.getBoundingClientRect()]
+    const [cross] = AXES.filter((each) => each !== axis)
+    return Math.abs(first[axis.from] - second[axis.from]) < 2 && Math.abs(first[cross.size] - second[cross.size]) < 2
+  }
+
+  /** Looks at what a scroller shows, so far in from its near edge. Null is what stays put. */
+  function looker(scroller, axis) {
+    const { start } = view(scroller, axis)
+    const cross = view(scroller, AXES[axis === AXES[0] ? 1 : 0])
+    const known = new Map()
+    return (inward) =>
+      [0.5, 0.2, 0.8].map((share) => {
+        const along = start + inward
+        const across = cross.start + cross.length * share
+        const element = axis.from === 'top' ? document.elementFromPoint(across, along) : document.elementFromPoint(along, across)
+        return element && scroller.contains(element) && !stays(element, scroller, known) ? element : null
+      })
+  }
+
+  /** How much of a scroller's near edge is covered by what stays put, such as a sticky header. */
+  function cover(look, length) {
+    const open = (inward) => look(inward).some(Boolean)
+    if (open(1)) return 0
+    let inward = 1
+    while (inward < length / 2 && !open(inward)) inward += 8
+    if (inward >= length / 2) return 0
+    while (open(inward - 1)) inward--
+    return inward
+  }
+
+  /**
+   * The elements nearest a scroller's near edge, or a header that covers it, and how far beyond
+   * it each was met. What only surrounds others comes last, because its place says little.
+   */
+  function atEdge(scroller, axis) {
+    const { length } = view(scroller, axis)
+    const look = looker(scroller, axis)
+    const covered = cover(look, length)
+    const exact = []
+    const around = []
+    for (let beyond = 1; covered + beyond < length * 0.75 && exact.length < 3; beyond += beyond < 100 ? 8 : 24) {
+      const [middle, first, last] = look(covered + beyond)
+      // What is in the middle is the likeliest to be what the page is about. But a row that is
+      // one below another at another width starts with its first.
+      for (const element of inRow(middle, first, axis) ? [first, middle, last] : [middle, first, last]) {
+        if (!element || element === scroller || [...exact, ...around].some((one) => one.element === element)) continue
+        const large = element.childElementCount > 0 && element.getBoundingClientRect()[axis.size] > length / 2
+        ;(large ? around : exact).push({ element, beyond })
+      }
+    }
+    return { covered, met: [...exact, ...around].slice(0, 4) }
+  }
+
+  // Describing takes a while on a large page, and a scroll asks about the same few elements for
+  // every picture.
+  let described = new Map()
+  let describedAt = 0
+  function describeOnce(element) {
+    if (performance.now() - describedAt > 2000) {
+      described = new Map()
+      describedAt = performance.now()
+    }
+    let description = described.get(element)
+    if (!description) described.set(element, (description = describeIn(document, element)))
+    return description
+  }
+
+  const numbers = new WeakMap()
+  let count = 0
+  function number(scroller) {
+    if (scroller === document.scrollingElement) return 0
+    if (!numbers.has(scroller)) numbers.set(scroller, ++count)
+    return numbers.get(scroller)
+  }
+
+  /** Describes how far a scroller is scrolled, in terms of what it shows. */
+  function place(scroller) {
+    const axes = AXES.map((axis) => {
+      const { start, most } = view(scroller, axis)
+      const at = Math.abs(scroller[axis.at])
+      if (most < 1) return null
+      const result = { share: at / most, end: at < 1 ? 'near' : at > most - 1 ? 'far' : '', anchors: [] }
+      if (result.end) return result
+      const { covered, met } = atEdge(scroller, axis)
+      result.anchors = met.map(({ element, beyond }) => {
+        const box = element.getBoundingClientRect()
+        return { step: describeOnce(element), beyond, through: (start + covered + beyond - box[axis.from]) / box[axis.size] }
+      })
+      return result
+    })
+    return { scroller: scroller === document.scrollingElement ? null : { steps: [describeOnce(scroller)] }, number: number(scroller), axes }
+  }
+
+  // Where this pane was put, by scroller, so that following isn't taken for scrolling.
+  const placed = new WeakMap()
+
+  /** Scrolls to the place another pane described. */
+  function scrollToPlace(wanted) {
+    let scroller = document.scrollingElement
+    if (wanted.scroller) {
+      const { element, problem } = locate(wanted.scroller, false)
+      if (problem) return { problem }
+      scroller = element
+    }
+    aim(scroller, wanted)
+    // A header may only have stuck, or come out, once the page had scrolled.
+    aim(scroller, wanted)
+    placed.set(scroller, [scroller.scrollTop, scroller.scrollLeft])
+    return {}
+  }
+
+  function aim(scroller, wanted) {
+    const to = {}
+    for (const [i, axis] of AXES.entries()) {
+      const goal = wanted.axes[i]
+      const { start, most } = view(scroller, axis)
+      if (!goal || most < 1) continue
+      const direction = scroller[axis.at] < 0 || (axis.from === 'left' && getComputedStyle(scroller).direction === 'rtl') ? -1 : 1
+      to[axis.from] = direction * goal.share * most
+      if (goal.end) continue
+      // A sticky header may be taller here, or not be here at all.
+      const edge = start + cover(looker(scroller, axis), view(scroller, axis).length)
+      for (const anchor of goal.anchors) {
+        const element = findIn(document, anchor.step)
+        if (!element || !shown(element) || !scroller.contains(element)) continue
+        const box = element.getBoundingClientRect()
+        to[axis.from] = scroller[axis.at] + box[axis.from] + box[axis.size] * anchor.through - edge - anchor.beyond
+        break
+      }
+    }
+    scroller.scrollTo({ ...to, behavior: 'instant' })
+  }
+
+  if (window === top) {
+    const scrolled = new Set()
+    const tell = afresh(() => {
+      for (const scroller of scrolled) {
+        const [top, left] = placed.get(scroller) ?? []
+        if (scroller.isConnected && (scroller.scrollTop !== top || scroller.scrollLeft !== left)) {
+          placed.delete(scroller)
+          report(JSON.stringify({ scrolled: place(scroller) }))
+        }
+      }
+      scrolled.clear()
+    })
+    addEventListener(
+      'scroll',
+      ({ target }) => {
+        if (scrolled.size === 0) requestAnimationFrame(tell)
+        scrolled.add(target === document ? document.scrollingElement : target)
+      },
+      { capture: true, passive: true },
+    )
+  }
+
   // A page that is still loading may have it in a moment.
   const patiently = (work) => (...given) => {
     const answer = work(...given)
@@ -317,5 +512,6 @@
     find: afresh(patiently(find)),
     describeFocus: afresh(describeFocus),
     focus: afresh(patiently(focus)),
+    scrollToPlace: afresh(patiently(scrollToPlace)),
   }
 })()
