@@ -331,6 +331,10 @@ func (s *Service) repeat(ctx context.Context, page *page, next action, apart boo
 		if touch && !finger(event) || touch && event.Kind == "move" && !page.drags {
 			return // Dragging a finger would scroll, unless what it is on is there to be dragged.
 		}
+		if event.Kind == "release" && page.held != nil {
+			s.tap(ctx, page, next, apart)
+			return
+		}
 		got := page.find(ctx, next)
 		x, y, problem := got.X, got.Y, got.Problem
 		if event.Kind == "press" {
@@ -339,8 +343,12 @@ func (s *Service) repeat(ctx context.Context, page *page, next action, apart boo
 				return
 			}
 			page.pressed, page.drags = true, got.Drags
+			if touch && !got.Drags {
+				page.held = &next
+				return
+			}
 		}
-		if event.Kind == "release" && touch && (problem != "" || !page.drags && !got.Same) {
+		if event.Kind == "release" && touch && problem != "" {
 			event.Kind, page.pressed = "cancel", false
 		}
 		if problem != "" {
@@ -391,6 +399,31 @@ func (s *Service) repeat(ctx context.Context, page *page, next action, apart boo
 	}
 	// There is nobody to tell. A pane whose page is gone shows that itself.
 	_ = s.do(ctx, page, event)
+}
+
+// tap has a finger do a press and its release in one go. A finger taps where it was put down,
+// and can't be moved from there without scrolling. If the page moved in between, it would tap
+// whatever is there by then.
+func (s *Service) tap(ctx context.Context, page *page, release action, apart bool) {
+	press := *page.held
+	page.held, page.pressed = nil, false
+	if apart || !page.told.touch.Load() {
+		return
+	}
+	same := page.find(ctx, release).Same
+	at := page.find(ctx, press)
+	s.note(page.id, at.Problem)
+	if at.Problem != "" {
+		return
+	}
+	page.settler.touch()
+	press.event.X, press.event.Y = at.X, at.Y
+	release.event.X, release.event.Y = at.X, at.Y
+	if !same {
+		release.event.Kind = "cancel" // It was let go of somewhere else, which presses nothing.
+	}
+	_ = s.do(ctx, page, press.event)
+	_ = s.do(ctx, page, release.event)
 }
 
 type answer struct {

@@ -70,7 +70,8 @@ type page struct {
 
 	// What it was given while following another pane. Only the one that repeats uses these.
 	pressed  bool
-	drags    bool // Whether that was on something that is there to be dragged.
+	drags    bool    // Whether that was on something that is there to be dragged.
+	held     *action // A press that a finger will make once it is let go of.
 	keysDown map[string]bool
 
 	gesture []action // What a finger is doing in it. Only Input uses this.

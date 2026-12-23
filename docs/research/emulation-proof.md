@@ -22,7 +22,8 @@ The question was whether size, touch, colour scheme, reduced motion and user age
 - **A finger that scrolls begins with a press.** Repeated at once, it would have pressed something in every other pane. The others now wait until it is lifted.
 - **A phone takes a finger to mean the nearest thing that can be pressed.** In the pane that is used that is right, and the others press what was meant. A pane that follows must not press something else, so it looks for a spot with nothing near, and otherwise says that there is none.
 - **A page with something too wide in it is larger than a phone's screen,** which moves about over it. Presses and scrolling missed until points were counted from what is in sight.
-- **A computer without a mouse** has its panes say so as well, unless the browser is told otherwise. A pane without a touch screen now always has a mouse.
+- **A computer without a mouse** has its panes say so as well, unless the browser is told otherwise. A pane without a touch screen now always has a mouse. It lost it again whenever it was told once more that it had no touch screen, so that is only said when it changes.
+- **A finger taps where it was put down.** If the page scrolled before it was lifted, it tapped whatever was there by then. A pane that follows now waits for the release and does both at once.
 - **Dragging with a mouse did nothing** in any pane, before this as well. The browser has to be told which button is held with every move.
 
 ## What isn't told, or isn't right
@@ -31,8 +32,9 @@ The question was whether size, touch, colour scheme, reduced motion and user age
 - **Density.** Every page is told that a CSS pixel is one of the screen's, so a phone's sharper pictures aren't asked for.
 - **A finger can't pinch,** press for long, or do anything with two.
 
-Three more are likely or possible, and weren't tested:
+More that is likely or possible, and wasn't tested:
 
 - **Service workers** are shared by every pane of a site, so they are probably told what the browser really is.
 - **A page that varies by browser and doesn't say so** (with `Vary`) may come from the cache as another pane got it.
 - **A computer that has a touch screen itself** may have the other panes say that they have one too.
+- **A finger that scrolls inside a frame** may be taken for one that drags, and be repeated in the other panes.

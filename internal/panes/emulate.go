@@ -35,6 +35,17 @@ type setting struct {
 	params map[string]any
 }
 
+// touching gives a page a touch screen, or takes it away. It is only for a page that isn't so
+// already: one that is told again that it has none is told what is plugged in here instead, and on
+// a computer without a mouse that is nothing.
+func touching(on bool) setting {
+	params := map[string]any{"enabled": on}
+	if on {
+		params["maxTouchPoints"] = 5
+	}
+	return setting{"Emulation.setTouchEmulationEnabled", params}
+}
+
 // shrunk returns how large a CSS pixel of the page is drawn, for one of the pane's. It is 1 but
 // for a page that wasn't made for phones, in a pane with touch: that is laid out wider, and
 // shrunk to fit, as a phone does.
@@ -112,7 +123,8 @@ func (p Pane) check() error {
 	return nil
 }
 
-// settings puts what a pane emulates into the browser's terms. Frames are told the same.
+// settings puts what a pane emulates into the browser's terms, but for its size and touch. Frames
+// are told the same.
 func (p Pane) settings(own *chromium.Browser) ([]setting, error) {
 	who, err := identityOf(p.Agent, own, runtime.GOOS)
 	if err != nil {
@@ -125,12 +137,7 @@ func (p Pane) settings(own *chromium.Browser) ([]setting, error) {
 	if who.hints != nil {
 		agent["userAgentMetadata"] = who.hints
 	}
-	touch := map[string]any{"enabled": p.Touch}
-	if p.Touch {
-		touch["maxTouchPoints"] = 5
-	}
 	return []setting{
-		{"Emulation.setTouchEmulationEnabled", touch},
 		// Empty is whatever the system says.
 		{"Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{
 			{"name": "prefers-color-scheme", "value": p.Scheme},
@@ -156,12 +163,14 @@ func (p *page) emulate(ctx context.Context, pane Pane, own *chromium.Browser) er
 	}
 	p.told.mu.Lock()
 	p.told.settings = settings
+	if p.told.touch.Swap(pane.Touch) != pane.Touch {
+		settings = append([]setting{touching(pane.Touch)}, settings...)
+	}
 	frames := make([]*chromium.Page, 0, len(p.told.frames))
 	for _, frame := range p.told.frames {
 		frames = append(frames, frame)
 	}
 	p.told.mu.Unlock()
-	p.told.touch.Store(pane.Touch)
 	for _, setting := range settings {
 		if err := p.Call(ctx, setting.method, setting.params, nil); err != nil {
 			return err
@@ -190,6 +199,9 @@ func (p *page) tellFrames(ctx context.Context) error {
 			p.told.mu.Lock()
 			p.told.frames[made.Session] = frame
 			settings := p.told.settings
+			if p.told.touch.Load() {
+				settings = append([]setting{touching(true)}, settings...)
+			}
 			p.told.mu.Unlock()
 			watch(frame)
 			_ = frame.Send(attach.method, attach.params)

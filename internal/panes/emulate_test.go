@@ -210,6 +210,28 @@ func TestAFingerInAPane(t *testing.T) {
 	}
 }
 
+// A pane without a touch screen has a mouse, whatever else is changed and whatever this computer has.
+func TestAPaneKeepsItsMouse(t *testing.T) {
+	ctx, s, site := running(t)
+	if _, err := s.Open(ctx, site+fixtures.Told); err != nil {
+		t.Fatal(err)
+	}
+	pane := reference[4]
+	for _, step := range []struct {
+		width int
+		touch bool
+	}{{900, false}, {910, true}, {920, true}, {930, false}, {940, false}} {
+		pane.Width, pane.Touch = step.width, step.touch
+		if err := s.Change(ctx, pane); err != nil {
+			t.Fatal(err)
+		}
+		eventually(ctx, t, fmt.Sprintf("with touch %v, a pane %d wide and its frame say so", step.touch, step.width), func() bool {
+			got := hears(ctx, t, s, pane.ID)
+			return got.Width == step.width && got.Touch == step.touch && got.Mouse != step.touch && got.Framed.Touch == step.touch && got.Framed.Mouse != step.touch
+		})
+	}
+}
+
 // A page that wasn't made for phones is shrunk to fit one. What the window calls a point is
 // somewhere else in the page.
 func TestAPageThatIsShrunkToFit(t *testing.T) {
@@ -247,7 +269,14 @@ func TestAPageThatIsShrunkToFit(t *testing.T) {
 	var at struct{ X, Y float64 }
 	evaluate(ctx, t, s, 6, "(({ left, top }) => ({ x: left + 80, y: top + 30 }))(document.querySelector('button').getBoundingClientRect())", &at)
 	act(ctx, t, s, 6, click(at.X, at.Y)...)
+	asked := time.Now()
 	for _, pane := range reference {
-		eventually(ctx, t, fmt.Sprintf("pane %d is pressed", pane.ID), func() bool { return strings.Contains(ask(ctx, t, s, pane.ID, "String(did)"), "click far") })
+		eventually(ctx, t, fmt.Sprintf("pane %d is pressed", pane.ID), func() bool {
+			got := ask(ctx, t, s, pane.ID, "String(did) + ' at ' + scrollY")
+			if ctx.Err() == nil && time.Since(asked) > 5*time.Second {
+				t.Fatalf("pane %d heard %s", pane.ID, got)
+			}
+			return strings.Contains(got, "click far")
+		})
 	}
 }

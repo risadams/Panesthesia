@@ -296,8 +296,11 @@
     return false
   }
 
-  // The browser takes a touch away from the page once it is scrolling.
-  let taken = false
+  // Every touch ends in one of two ways. The page hears that it was lifted, or that the browser
+  // took it away, which it does once it is scrolling. This promises whether it scrolled.
+  let taken = Promise.resolve(false)
+  let end = () => {}
+  const LATE = 100
   // What a finger was taken to mean, if that isn't what was under it. It is described before the
   // page hears of it and can change.
   let meant = null
@@ -310,12 +313,26 @@
   addEventListener(
     'pointerdown',
     (event) => {
-      taken = false
+      taken = new Promise((done) => (end = done))
       meant = event.isTrusted && event.pointerType === 'touch' && window === top ? mean(event) : null
     },
     { capture: true, passive: true },
   )
-  addEventListener('pointercancel', () => (taken = true), { capture: true, passive: true })
+  addEventListener(
+    'pointerup',
+    () => {
+      // A finger that was quicker than the page is lifted first, and scrolls a frame later.
+      const ended = end
+      const scrolls = () => ended(true)
+      addEventListener('scroll', scrolls, { capture: true, passive: true })
+      setTimeout(() => {
+        removeEventListener('scroll', scrolls, { capture: true })
+        ended(false)
+      }, LATE)
+    },
+    { capture: true, passive: true },
+  )
+  addEventListener('pointercancel', () => end(true), { capture: true, passive: true })
 
   /** The element that has focus, however deep, and what it is found through. */
   function focused() {
@@ -595,8 +612,7 @@
   globalThis.panesthesia = {
     describe: afresh(describe),
     find: afresh(patiently(find)),
-    // The page hears of it a frame or so after a quick finger has gone.
-    scrolledByTouch: () => taken || new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(taken)))),
+    scrolledByTouch: () => taken,
     meantByTouch: () => meant,
     describeFocus: afresh(describeFocus),
     focus: afresh(patiently(focus)),
