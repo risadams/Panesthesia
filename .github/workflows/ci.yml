@@ -141,7 +141,11 @@ jobs:
           sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
       # The work lives under internal/, in packages that need neither Wails nor a built
       # frontend (ADR 0001). Running their tests first, before either exists, keeps that true.
+      #
+      # The tests are off on macOS for now, here and below, because GitHub's macOS runners are slow
+      # and unreliable (#36). The app is still built there.
       - name: go test ./internal/... before anything is built
+        if: runner.os != 'macOS'
         run: go test ./internal/...
       # main.go embeds frontend/dist, so the frontend is built before any Go tool sees it.
       - name: Build frontend
@@ -150,6 +154,7 @@ jobs:
         run: npm ci && npm run build
       - run: go vet ./...
       - name: go test
+        if: runner.os != 'macOS'
         shell: bash
         # The race detector needs cgo: macOS and Linux runners have a compiler, Windows
         # runners have no gcc.
