@@ -18,7 +18,7 @@ interface Fixtures {
   stopped: string[]
   /** Errors nothing in the page caught. */
   errors: string[]
-  /** Opens the page, with a backend that gives these answers. */
+  /** Opens the page, with a backend that gives these answers, and no panes unless they say so. */
   open: (answers?: Answers) => Promise<Backend>
 }
 
@@ -76,8 +76,8 @@ export const test = base.extend<Fixtures>({
   ],
 
   open: async ({ page }, use) => {
-    await use(async (answers = { 'about.Version': '0.0.0-test' }) => {
-      const backend = await stubBackend(page, answers)
+    await use(async (answers) => {
+      const backend = await stubBackend(page, { 'about.Version': '0.0.0-test', 'panes.Panes': [], ...answers })
       await page.goto('/')
       return backend
     })

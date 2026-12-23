@@ -8,10 +8,14 @@ package main
 import (
 	"embed"
 	"log"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/risadams/panesthesia/internal/about"
+	"github.com/risadams/panesthesia/internal/chromium"
+	"github.com/risadams/panesthesia/internal/datafolder"
+	"github.com/risadams/panesthesia/internal/panes"
 )
 
 // The built frontend. The folder must exist before this package compiles: `wails3 build`
@@ -21,14 +25,36 @@ import (
 var assets embed.FS
 
 func main() {
+	folder, err := datafolder.Path()
+	if err != nil {
+		log.Fatal(err)
+	}
+	var window *application.WebviewWindow
+
 	app := application.New(application.Options{
 		Name:        about.Name,
 		Description: "A desktop browser that shows a site at every size at once.",
 		Services: []application.Service{
 			application.NewService(&about.Service{}),
+			// The page collects the panes' pictures from /frames.
+			application.NewServiceWithOptions(
+				panes.NewService(chromium.Find, filepath.Join(folder, "browser")),
+				application.ServiceOptions{Route: "/frames"},
+			),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
+		},
+		// Only one browser can use a profile at a time, so there is one Panesthesia at a time. A
+		// second launch brings the first one's window forward.
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: about.Identifier,
+			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
+				if window != nil {
+					window.Restore()
+					window.Focus()
+				}
+			},
 		},
 		Mac: application.MacOptions{
 			// Closing the window quits, as it does on Windows and Linux.
@@ -41,7 +67,7 @@ func main() {
 		},
 	})
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:  about.Name,
 		Width:  1280,
 		Height: 800,

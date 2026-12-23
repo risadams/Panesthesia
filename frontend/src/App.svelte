@@ -1,18 +1,87 @@
 <script lang="ts">
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
+  import { Service as Panes } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { followPictures, type Picture } from './lib/frames'
+  import PaneView from './lib/PaneView.svelte'
 
-  // Asked once, when the page starts. It proves the page and the Go backend are joined up.
   const version = About.Version()
+
+  let panes = $state(Panes.Panes())
+  let address = $state('')
+  let zoom = $state(0.5)
+  let problem = $state('')
+  let opening = $state(false)
+
+  const shows: Record<number, ((picture: Picture) => void) | undefined> = {}
+
+  function pictures(pane: number, show: (picture: Picture) => void) {
+    shows[pane] = show
+    return () => {
+      shows[pane] = undefined
+    }
+  }
+
+  // It starts once the panes are there to draw on, because a picture is only handed over once.
+  function follow() {
+    const stop = new AbortController()
+    void followPictures((picture) => shows[picture.pane]?.(picture), stop.signal)
+    return () => stop.abort()
+  }
+
+  // Go's errors are written to be read. They start in lower case, as Go's do.
+  function reason(error: unknown) {
+    const message = error instanceof Error ? error.message : String(error)
+    return `${message.charAt(0).toUpperCase()}${message.slice(1)}.`
+  }
+
+  async function open(event: SubmitEvent) {
+    event.preventDefault()
+    problem = ''
+    opening = true
+    try {
+      address = await Panes.Open(address)
+    } catch (error) {
+      problem = reason(error)
+    } finally {
+      opening = false
+    }
+  }
 </script>
 
-<main>
+<header>
   <h1>Panesthesia</h1>
-  <p>There are no panes yet. This window is the app's skeleton: the shell, the page and the Go backend, joined up.</p>
-  {#await version}
-    <p>Asking the backend for its version…</p>
-  {:then value}
-    <p>Version {value}</p>
+  <form onsubmit={open}>
+    <label>Address <input bind:value={address} placeholder="localhost:5173" autocomplete="off" spellcheck="false" required /></label>
+    <button disabled={opening}>Open</button>
+    <label>
+      Zoom
+      <select bind:value={zoom}>
+        {#each [0.25, 0.5, 0.75, 1] as size (size)}
+          <option value={size}>{size * 100}%</option>
+        {/each}
+      </select>
+    </label>
+  </form>
+  {#await version then value}
+    <small>Version {value}</small>
   {:catch}
     <p role="alert">The backend didn't answer.</p>
   {/await}
-</main>
+</header>
+
+{#if problem}
+  <p role="alert">{problem}</p>
+{/if}
+
+{#await panes}
+  <p>Starting the browser…</p>
+{:then all}
+  <main {@attach follow}>
+    {#each all ?? [] as pane (pane.id)}
+      <PaneView {pane} {zoom} {pictures} />
+    {/each}
+  </main>
+{:catch error}
+  <p role="alert">{reason(error)}</p>
+  <button onclick={() => (panes = Panes.Panes())}>Try again</button>
+{/await}
