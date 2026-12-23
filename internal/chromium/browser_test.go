@@ -147,8 +147,9 @@ func TestTheBrowserStopsWhenPanesthesiaDies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	profile := filepath.Join(t.TempDir(), "profile")
 	cmd := exec.Command(self)
-	cmd.Env = append(os.Environ(), "PANESTHESIA_TEST_DIE_WITH_PROFILE="+filepath.Join(t.TempDir(), "profile"))
+	cmd.Env = append(os.Environ(), "PANESTHESIA_TEST_DIE_WITH_PROFILE="+profile)
 	cmd.Stderr = os.Stderr
 	out, err := cmd.StdoutPipe()
 	if err != nil {
@@ -180,6 +181,17 @@ func TestTheBrowserStopsWhenPanesthesiaDies(t *testing.T) {
 				_ = p.Kill()
 			}
 			t.Fatal("the browser outlived Panesthesia")
+		}
+	}
+	// The browser's helpers go a moment after it. Until they have, Windows won't let go of the
+	// files they have open.
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		err := os.RemoveAll(profile)
+		if err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("something still uses the browser's profile: ", err)
 		}
 	}
 }
