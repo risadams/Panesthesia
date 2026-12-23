@@ -17,6 +17,9 @@ import (
 // it would do on its own account in the background is turned off.
 var flags = []string{
 	"--headless=new",
+	// There is always a mouse, whatever this computer has. Without this, a page is told what is
+	// plugged in here, and a pane without a touch screen may say that it has nothing at all.
+	"--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
 	"--no-first-run",
 	"--no-default-browser-check",
 	"--disable-default-apps",

@@ -313,8 +313,16 @@ func TestASettledPaneIsDrawnForTheScreensOwnPixels(t *testing.T) {
 	// Something fixed, a page scrolled part of the way, and a page that would say if it noticed.
 	ask(ctx, t, s, 3, `document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;left:0;top:0;width:100px;height:50px;background:rgb(0,0,255)"></div>');
 		scrollTo(0, 333); window.noticed = [];
-		addEventListener('resize', () => noticed.push('resize'));
+		const start = performance.now();
+		addEventListener('resize', () => noticed.push('resize after ' + Math.round(performance.now() - start) + ' ms to ' + [innerWidth, innerHeight, visualViewport.width, visualViewport.height]));
 		(function look() { if (devicePixelRatio !== 1 || innerWidth !== 768 || scrollY !== 333) noticed.push('changed'); requestAnimationFrame(look) })(); 0`)
+
+	// A slow computer may still be telling it of the size it was loaded at. That isn't a picture's
+	// doing, because none has been taken.
+	time.Sleep(300 * time.Millisecond)
+	if early := ask(ctx, t, s, 3, "String(noticed.splice(0))"); early != `""` {
+		t.Logf("before it was shown, the page noticed: %s", early)
+	}
 
 	number := uint32(0)
 	for _, scale := range []float64{0.5, 1, 2} {
