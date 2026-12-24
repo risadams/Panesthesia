@@ -27,6 +27,7 @@ type kept struct {
 	address string      // The last that was open, in this launch or the one before.
 	folder  string      // The one that the last launch watched, until Resume.
 	resumed bool
+	missing string // The set that this launch was to begin with, if it is gone.
 }
 
 type keptPanes struct {
@@ -68,12 +69,12 @@ func openable(address string) string {
 	return parsed.String()
 }
 
-// Resume opens the page that was open in the last launch, and watches the folder that was watched. It
+// Resume opens the page that was open in the last launch, or that of the set that the app starts with, and watches the folder that was watched. It
 // returns the address, which is empty if there was none. It does so once: a window that loads again
 // finds everything as it is.
 func (s *Service) Resume(ctx context.Context) (string, error) {
 	s.kept.mu.Lock()
-	first, address, folder := !s.kept.resumed, s.kept.address, s.kept.folder
+	first, address, folder, missing := !s.kept.resumed, s.kept.address, s.kept.folder, s.kept.missing
 	s.kept.resumed = true
 	s.kept.mu.Unlock()
 	if !first {
@@ -91,11 +92,14 @@ func (s *Service) Resume(ctx context.Context) (string, error) {
 	if address != "" {
 		_, err = s.Open(ctx, address)
 	}
-	missing := <-watched
-	if err != nil && missing != nil {
-		return address, fmt.Errorf("%w. Also, %w", err, missing)
+	gone := <-watched
+	if missing != "" {
+		gone = fmt.Errorf("the app was to start with the set %s, which isn't there any more", missing)
 	}
-	return address, cmp.Or(err, missing)
+	if err != nil && gone != nil {
+		return address, fmt.Errorf("%w. Also, %w", err, gone)
+	}
+	return address, cmp.Or(err, gone)
 }
 
 // writeWhole puts something in a file whole, or leaves the file as it was.
@@ -125,6 +129,7 @@ func (s *Service) keep() {
 // keepNow writes the panes down if that is still to be done.
 func (s *Service) keepNow() {
 	address, folder := openable(s.common()), s.Watched().Folder
+	bare := s.Options().Start == "panes" // It isn't wanted, so it isn't written down either.
 	s.kept.mu.Lock()
 	defer s.kept.mu.Unlock()
 	if s.kept.timer == nil {
@@ -140,6 +145,9 @@ func (s *Service) keepNow() {
 	}
 	if address != "" {
 		s.kept.address = address
+	}
+	if bare {
+		s.kept.address = ""
 	}
 	if s.kept.resumed || folder != "" {
 		s.kept.folder = folder

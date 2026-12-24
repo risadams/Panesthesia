@@ -3,7 +3,7 @@
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
   import { reason } from './lib/reason'
@@ -15,6 +15,8 @@
   import { DEVICES, nameOf, ownSize, type Wanted } from './lib/devices'
   import type { Tool } from './lib/find'
   import FindTool from './lib/FindTool.svelte'
+  import OptionsDialog from './lib/Options.svelte'
+  import { mine } from './lib/mine.svelte'
   import Icon from './lib/Icon.svelte'
   import { newestOnly } from './lib/input'
   import Inspector from './lib/Inspector.svelte'
@@ -103,7 +105,13 @@
   /** Puts it as it was left, the first time, and returns what the tray showed. */
   function resume() {
     if (resumed) return
-    const left = recallLeft(panes.length)
+    // The panes of a set aren't those that it was left with.
+    const set = options?.start === 'set' ? sets.find(({ name }) => name === options?.set) : undefined
+    const left = recallLeft(set ? 0 : panes.length)
+    if (set) {
+      Object.assign(left, { row: set.row, zoom: undefined })
+      lastSet = set.name
+    }
     row = left.row
     chosen = left.zoom
     focus = used = left.focus === undefined ? undefined : panes[left.focus].id
@@ -136,7 +144,7 @@
       void Panes.Mark(drawn)
       void recall()
       void Panes.Watched().then((now) => (watched = now))
-      Panes.Sets().then((all) => (sets = all ?? []), () => undefined) // Whoever saves or uses one is told why not.
+      await Promise.all([choices(), Panes.Sets().then((all) => (sets = all ?? []), () => undefined)]) // Whoever saves or uses a set is told why not.
       await Panes.Focus(0, 0, 0) // Until it is known below which pane had it, if any.
       const tray = resume()
       browser = 'ready'
@@ -580,8 +588,10 @@
     const does = shortcut(event, mac, event.target instanceof Element && event.target.closest('[data-page]') !== null)
     if (!does || does === 'system') return
     event.preventDefault()
+    if (optioning) return
     if (does === 'find') return void (finding = true)
     if (finding) return // What is behind it waits.
+    if (does === 'options') return void (optioning = options !== undefined)
     if (does === 'address') return field?.select()
     if (does === 'inspect') return browser === 'ready' ? (inspects ? aim(!aiming) : inspect(true)) : undefined
     if (does !== 'parts') return event.repeat ? undefined : void go(does)
@@ -593,6 +603,15 @@
   /** What the settings of every pane become at once. */
   function everyPane(part: Partial<Pane>) {
     for (const { id } of panes) void change(id, part)
+  }
+
+  // What was chosen for the app itself.
+  let options = $state.raw<Options>()
+  let optioning = $state(false)
+  $effect(() => void (mine.devices = options?.devices ?? []))
+  /** Finds out what was chosen. The name of a set that the app starts with goes along with it. */
+  async function choices() {
+    options = await Panes.Options()
   }
 
   // Everything that can be done to the window, by name.
@@ -655,6 +674,7 @@
       all.push({ name: bench === 'agent' ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => flip('agent') })
       if (agent.on) all.push({ name: 'Stop the agent', words: 'claude mcp', go: () => attempt(AgentService.Stop()) })
     }
+    if (options) all.push({ name: 'Options', at: `${command},`, words: 'settings preferences start browser chrome edge devices sizes', go: () => (optioning = true) })
     all.push({ name: isDark() ? 'Light window' : 'Dark window', words: 'theme night', go: flipTheme })
     return all
   })
@@ -753,8 +773,10 @@
         <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
       </svg>
     </button>
+    <button class="icon" aria-label="Options" title="Options" aria-haspopup="dialog" disabled={!options} onclick={() => (optioning = true)}><Icon name="settings" size={20} /></button>
   </header>
 
+  {#if optioning && options}<OptionsDialog {options} {sets} changed={(now) => (options = now)} close={() => (optioning = false)} />{/if}
   {#if finding}<FindTool {tools} close={() => (finding = false)} />{/if}
 
   <div class="notices">
@@ -851,7 +873,10 @@
       {#if choosing && !focus}
         <Sets
           {sets}
-          changed={(all) => (sets = all)}
+          changed={(all) => {
+            sets = all
+            void choices() // One of them may be what the app starts with.
+          }}
           last={lastSet}
           {row}
           at={place?.address ?? ''}

@@ -1,4 +1,5 @@
-import type { Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+import type { Device, Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+import { mine } from './mine.svelte'
 
 /** A pane that can be added, before it has a number. */
 export type Wanted = Omit<Pane, 'id'>
@@ -38,10 +39,14 @@ export function ownSize(width: number, height: number): Wanted {
   return { width, height, ...plain, touch: width < 1000 }
 }
 
+/** A pane of a size that someone has named. */
+export const ofDevice = ({ width, height, touch }: Device): Wanted => ({ width, height, ...plain, touch })
+
 /** What to call a pane: the device it is the size of, whichever way that is held. */
 export function nameOf(pane: Pick<Pane, 'width' | 'height' | 'scheme'>): string {
   const { width, height } = pane
-  const devices = DEVICES.flatMap(({ all }) => all)
+  // Someone's own name for a size comes before the usual one.
+  const devices = [...mine.devices.map((device) => ({ name: device.name, pane: ofDevice(device) })), ...DEVICES.flatMap(({ all }) => all)]
   const found =
     devices.find((device) => device.pane.width === width && device.pane.height === height)?.name ??
     devices.find((device) => device.pane.touch && device.pane.width === height && device.pane.height === width)?.name.concat(', on its side')

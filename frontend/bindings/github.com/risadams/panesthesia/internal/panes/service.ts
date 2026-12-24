@@ -40,6 +40,13 @@ export function Behind(id: number): $CancellablePromise<$models.Found> {
 }
 
 /**
+ * Browsers returns the names of the browsers that the panes could be.
+ */
+export function Browsers(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(164220106);
+}
+
+/**
  * Change sets what a pane emulates. A page learns some of it only as it loads, so if that
  * changed it is loaded again.
  */
@@ -59,6 +66,14 @@ export function Changes(): $CancellablePromise<$models.Changed[] | null> {
  */
 export function Check(): $CancellablePromise<$models.Checked[] | null> {
     return $Call.ByID(209102393);
+}
+
+/**
+ * Choose has the options be others, and returns them as they are then. How the app starts and which
+ * browser it uses count from the next launch.
+ */
+export function Choose(wanted: $models.Options): $CancellablePromise<$models.Options> {
+    return $Call.ByID(1496361090, wanted);
 }
 
 /**
@@ -178,6 +193,13 @@ export function Open(typed: string): $CancellablePromise<string> {
 }
 
 /**
+ * Options returns what was chosen.
+ */
+export function Options(): $CancellablePromise<$models.Options> {
+    return $Call.ByID(2513371907);
+}
+
+/**
  * Panes returns the panes, and starts the browser if it isn't running.
  */
 export function Panes(): $CancellablePromise<$models.Pane[] | null> {
@@ -236,7 +258,7 @@ export function Requests(): $CancellablePromise<$models.Request[] | null> {
 }
 
 /**
- * Resume opens the page that was open in the last launch, and watches the folder that was watched. It
+ * Resume opens the page that was open in the last launch, or that of the set that the app starts with, and watches the folder that was watched. It
  * returns the address, which is empty if there was none. It does so once: a window that loads again
  * finds everything as it is.
  */
