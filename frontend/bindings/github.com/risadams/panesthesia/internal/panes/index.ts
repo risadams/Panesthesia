@@ -16,6 +16,8 @@ export type {
     Element,
     Event,
     Fits,
+    Layer,
+    Layers,
     Line,
     Note,
     Option,

@@ -207,6 +207,48 @@ export interface Fits {
 }
 
 /**
+ * Layer is one element of it.
+ */
+export interface Layer {
+    "id": number;
+    "depth": number;
+    "tag": string;
+
+    /**
+     * Its id or its classes, as a selector has them.
+     */
+    "name": string;
+
+    /**
+     * The words right in it.
+     */
+    "text": string;
+
+    /**
+     * Whether there is anything to open.
+     */
+    "kids": boolean;
+    "open": boolean;
+    "picked": boolean;
+    "hidden": boolean;
+}
+
+/**
+ * Layers is the tree of a page's elements, as far as it is open.
+ */
+export interface Layers {
+    /**
+     * From top to bottom.
+     */
+    "rows": Layer[] | null;
+
+    /**
+     * How many there was no room for.
+     */
+    "left": number;
+}
+
+/**
  * Line is something that the pages said in the console, or that went wrong in them. All of it is
  * the pages' words. It is only kept until they load again, and is never written anywhere.
  */

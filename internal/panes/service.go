@@ -137,6 +137,8 @@ type Tell struct {
 	Fitted func(Fits)
 	// Shaped is called when what is picked has moved or changed in a pane.
 	Shaped func(Shape)
+	// Grown is called when a pane's page has other elements than Layers last said, or is new.
+	Grown func(pane int)
 	// Changed is called when a rule was changed or put back, or a page has it or not. Changes says
 	// what they are.
 	Changed func(rules int)

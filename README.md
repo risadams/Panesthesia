@@ -11,7 +11,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 - **As many panes as you need,** down to none. Add phones, tablets, desktops or any size of your own, wrapped or in a row, at a zoom that shows them all. They're there again at the next launch. Scroll, press, hover or type in one and the others follow, by what is on the page and not by where it is. Any pane can go on its own.
 - **The widths that matter.** Each pane has a ruler, at the pane's own scale, which marks where the site's own CSS changes. Press a mark to add a pane there, or drag the ruler's end to resize the pane.
 - **What's wrong, in words.** A pane whose page scrolls sideways says so.
-- **One inspector.** Press Build, then anything in a pane, and the same element is outlined in all of them. You see its box, its size in every pane and which of its styles differ. Ctrl Shift C does the same.
+- **One inspector.** Press Build, then anything in a pane, and the same element is outlined in all of them. You see its box, its size in every pane and which of its styles differ. Ctrl Shift C does the same. The page's elements are a tree beside the canvas, so you can also pick what you can't reach.
 - **CSS you can try.** The inspector lists the site's own rules for what you picked, with their file and line. Turn a line off, rewrite it or add one, and every pane shows it. Copy the changes as CSS, or undo them. Your files stay as they are.
 - **One console.** Press Debug for what the pages log and what goes wrong in them, in one list. The same message from several panes is one line that says which panes it came from. A line of script runs in every pane, and shows where the answers differ.
 - **One pane at a time.** Focus on a pane and it fills the canvas. The others sleep: their pages stop, and catch up when you show them again. They keep their memory.
@@ -22,7 +22,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 
 ## What doesn't yet
 
-- The page's elements as a tree, what the pages fetch and store, and social previews. Those are [next](docs/PLAN.md#steps), in that order.
+- What the pages fetch and store, and social previews. Those are [next](docs/PLAN.md#steps), in that order.
 - Saving sets of panes, and reloading when a file changes.
 - A script that opens an empty window and fills it, which some sign-in buttons do. Downloads are refused.
 - An agent can't press or type, and has to be connected again each time it's turned on.
