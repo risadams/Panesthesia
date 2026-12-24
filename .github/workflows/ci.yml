@@ -144,6 +144,11 @@ jobs:
       - name: Give Edge its sandbox back
         if: runner.os == 'Linux'
         run: sudo chmod 4755 /opt/microsoft/msedge/msedge-sandbox
+      # The runner's disk is slow the first time. Edge took up to half a minute to start from it, which
+      # is as long as a test waits. Once its files were read, it takes two seconds at most.
+      - name: Read Edge from the disk
+        if: runner.os == 'Linux'
+        run: find /opt/microsoft/msedge -type f -exec cat {} + > /dev/null
       # The work lives under internal/, in packages that need neither Wails nor a built
       # frontend (ADR 0001). Running their tests first, before either exists, keeps that true.
       #

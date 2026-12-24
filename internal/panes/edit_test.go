@@ -3,6 +3,8 @@ package panes
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -180,6 +182,136 @@ func TestARuleIsFoundInAFile(t *testing.T) {
 	for _, at := range []int{0, 3, 5, len("caf\u00e9 \U0001F35E"), len(text) - 1, len(text)} {
 		if line, column := lineAndColumn(text, at); place(text, line, column) != at {
 			t.Errorf("%d is %d:%d, which is %d", at, line, column, place(text, line, column))
+		}
+	}
+}
+
+func TestChangesStayAfterARestart(t *testing.T) {
+	ctx, s, elsewhere := running(t)
+	var told atomic.Int64
+	s.tell.Changed = func(rules int) { told.Store(int64(rules)) }
+	var file atomic.Value
+	file.Store(".shelf { color: red }\n.till { color: red }\n.door { color: red }")
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		if r.URL.Path == "/shop.css" {
+			w.Header().Set("Content-Type", "text/css; charset=utf-8")
+			_, _ = w.Write([]byte(file.Load().(string)))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/shop.css"><div class="shelf">Bread</div><div class="till">Till</div><div class="door">Door</div>`))
+	}))
+	defer site.Close()
+	open := func(s *Service) {
+		t.Helper()
+		if _, err := s.Open(ctx, site.URL); err != nil {
+			t.Fatal(err)
+		}
+		s.Settle(ctx)
+	}
+	open(s)
+	for i, name := range []string{"shelf", "till", "door"} {
+		if _, err := s.Point(ctx, 4, 100, float64(15+i*18), true); err != nil {
+			t.Fatal(err)
+		}
+		rules, err := s.Rules(ctx, 4)
+		if err != nil || len(rules) != 1 || rules[0].Selector != "."+name {
+			t.Fatalf("%s has %+v, %v", name, rules, err)
+		}
+		if err := s.Edit(ctx, 4, rules[0].Where, Change{Line: 0, Text: "color: blue"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.ServiceShutdown(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Meanwhile one of them was put in the file, and another rule was rewritten there.
+	file.Store("/* new */ .shelf { color: red }\n.till { color: blue; }\n.door { color: green }")
+	next := NewService(s.find, filepath.Dir(s.kept.path), s.tell)
+	t.Cleanup(func() { _ = next.ServiceShutdown() })
+	if _, err := next.Panes(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := next.Changes(); len(got) != 0 {
+		t.Errorf("on no site there are %+v", got)
+	}
+	// The window hears of them all, also when another site was open first.
+	if _, err := next.Open(ctx, elsewhere); err != nil {
+		t.Fatal(err)
+	}
+	next.Settle(ctx)
+	open(next)
+	eventually(ctx, t, "the window hears of them", func() bool { return told.Load() == 2 })
+	for _, pane := range reference {
+		eventually(ctx, t, "it is changed again", func() bool {
+			return ask(ctx, t, next, pane.ID, "[...document.querySelectorAll('div')].map(one => getComputedStyle(one).color).join()") == `"rgb(0, 0, 255),rgb(0, 0, 255),rgb(0, 128, 0)"`
+		})
+	}
+	eventually(ctx, t, "what the file has is no change", func() bool {
+		got := next.Changes()
+		return len(got) == 2 && got[0].Selector == ".shelf" && len(got[0].Missing) == 0 && got[1].Selector == ".door" && len(got[1].Missing) == len(reference)
+	})
+	// So it does when the only one left is one that no page has.
+	if err := next.Revert(ctx, next.Changes()[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := next.Open(ctx, elsewhere); err != nil {
+		t.Fatal(err)
+	}
+	eventually(ctx, t, "another site has none", func() bool { return told.Load() == 0 })
+	open(next)
+	eventually(ctx, t, "it is told again", func() bool { return told.Load() == 1 })
+	if err := next.Revert(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if written, err := os.ReadFile(next.edits.path); err != nil || string(written) != "[]" {
+		t.Errorf("%s is kept, %v", written, err)
+	}
+}
+
+func TestAStylesheetThatIsToldOfTwiceIsNoChangeOfTheSite(t *testing.T) {
+	ctx, s, site := running(t)
+	if _, err := s.Open(ctx, site+"/text"); err != nil {
+		t.Fatal(err)
+	}
+	s.Settle(ctx)
+	p, err := s.page(4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.withSheets(ctx, func(sheets []sheet) error {
+		for _, one := range sheets {
+			text, err := p.sheetText(ctx, one.ID)
+			head, rest, found := strings.Cut(text, "{")
+			body, _, closed := strings.Cut(rest, "}")
+			if err != nil || !found || !closed || strings.Contains(body, "{") {
+				continue
+			}
+			where := Where{Site: Site(p.where.address()), Sheet: bare(one.Address), Head: head + "{"}
+			twice := []sheet{one, one}
+			if there, other := p.swapIn(ctx, twice, where, body+" ", []string{body}); !there || !other {
+				t.Errorf("as it was: %v, %v", there, other)
+			}
+			if there, other := p.swapIn(ctx, twice, where, body+" ", []string{body}); !there || other {
+				t.Errorf("with the change: %v, %v", there, other)
+			}
+			return nil
+		}
+		t.Error("the page has no rule to try")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// What an earlier launch changed stays if a page had the rule as it was, whatever is seen later.
+	where := Where{Site: "http://localhost", Head: ".shelf {"}
+	for _, asItWas := range []bool{true, false} {
+		e := edits{all: []edit{{rule: Ruled{Where: where}, carried: true}}}
+		first, second := e.arrive(where, asItWas), e.arrive(where, false)
+		if first == asItWas || second || (len(e.all) == 1) != asItWas {
+			t.Errorf("%v: %v, %v, and %d are left", asItWas, first, second, len(e.all))
 		}
 	}
 }

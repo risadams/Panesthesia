@@ -194,6 +194,8 @@ func NewService(find func() (chromium.Installed, error), folder string, tell Tel
 	s.sets.path = filepath.Join(folder, "sets.json")
 	s.served.path = filepath.Join(folder, "folders.json")
 	s.samples.folder = filepath.Join(folder, "samples")
+	s.edits.path = filepath.Join(folder, "changes.json")
+	s.edits.read()
 	s.options.path = filepath.Join(folder, "options.json")
 	s.begin()
 	return s

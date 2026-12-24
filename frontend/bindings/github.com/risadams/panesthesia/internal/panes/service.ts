@@ -55,7 +55,7 @@ export function Change(pane: $models.Pane): $CancellablePromise<void> {
 }
 
 /**
- * Changes returns what was changed, oldest first.
+ * Changes returns what was changed of the sites that the panes are on, oldest first.
  */
 export function Changes(): $CancellablePromise<$models.Changed[] | null> {
     return $Call.ByID(4238855136);
@@ -298,7 +298,7 @@ export function Resume(): $CancellablePromise<string> {
 }
 
 /**
- * Revert puts a rule back as it was in the site's own CSS. 0 does it to all of them.
+ * Revert puts a rule back as it was in the site's own CSS. 0 does it to all that Changes returns.
  */
 export function Revert(id: number): $CancellablePromise<void> {
     return $Call.ByID(1373863217, id);

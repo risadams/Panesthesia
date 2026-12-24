@@ -22,6 +22,7 @@ func TestPicturesComeNoFasterThanThePace(t *testing.T) {
 			}
 		}
 		time.Sleep(time.Second)
+		synctest.Wait()
 		if want := fmt.Sprint([]time.Duration{0, paceIdle, 2 * paceIdle}); fmt.Sprint(at) != want {
 			t.Errorf("they came at %v, not %s", at, want)
 		}
@@ -34,11 +35,13 @@ func TestPicturesComeNoFasterThanThePace(t *testing.T) {
 		p.after(paceIdle, got)
 		p.after(paceIdle, got)
 		time.Sleep(10 * time.Millisecond)
+		synctest.Wait()
 		p.rouse()
 		if p.after(paceIdle, got) {
 			t.Error("the first one after that waited")
 		}
 		time.Sleep(time.Second)
+		synctest.Wait()
 		if want := fmt.Sprint([]time.Duration{10 * time.Millisecond, 10 * time.Millisecond, 10 * time.Millisecond}); fmt.Sprint(at) != want {
 			t.Errorf("they came at %v, not %s", at, want)
 		}

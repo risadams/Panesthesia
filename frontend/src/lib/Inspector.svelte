@@ -81,7 +81,7 @@
   {#if changes.length > 0}
     <section aria-label="Changes">
       <h3>{changes.length === 1 ? '1 rule changed' : `${changes.length} rules changed`}</h3>
-      <p>In the panes only. No file is changed.</p>
+      <p>In the panes only, until you undo it. No file is changed.</p>
       {#each changes as { id, file, line, selector, missing } (id)}
         <div class="change">
           <code title="{file}{line ? `:${line}` : ''}">{selector}</code>
