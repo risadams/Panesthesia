@@ -121,6 +121,15 @@ export function Edit(id: number, where: $models.Where, change: $models.Change): 
 }
 
 /**
+ * Fill puts test data in the form that has focus in a pane, or in the largest one, and in the same form
+ * of the panes that follow. What it puts there is "right", "awkward", which is right but long and odd, or
+ * "wrong", and "empty" takes it all out. It presses nothing that sends the form.
+ */
+export function Fill(id: number, kind: string): $CancellablePromise<$models.Filled> {
+    return $Call.ByID(2427526702, id, kind);
+}
+
+/**
  * Fitting returns which panes' pages scroll sideways, for a window that wasn't there yet.
  */
 export function Fitting(): $CancellablePromise<$models.Fits[] | null> {

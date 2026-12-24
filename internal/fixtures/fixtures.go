@@ -87,6 +87,8 @@ func Handler() http.Handler {
 	fmt.Fprintf(&list, "<li><a href=%q>What a browser opens outside the page</a>\n", Pickers)
 	mux.HandleFunc("GET "+Questions, questions)
 	fmt.Fprintf(&list, "<li><a href=%q>What a page asks for</a>\n", Questions)
+	mux.HandleFunc("GET "+Forms, func(w http.ResponseWriter, _ *http.Request) { send(w, "text/html; charset=utf-8", forms()) })
+	fmt.Fprintf(&list, "<li><a href=%q>Forms to fill in</a>\n", Forms)
 	mux.HandleFunc("GET "+Locked, locked)
 	fmt.Fprintf(&list, "<li><a href=%q>A page behind a name and a password</a>\n", Locked)
 	mux.HandleFunc("GET "+Unfit, func(w http.ResponseWriter, _ *http.Request) { send(w, "text/html; charset=utf-8", unfit()) })

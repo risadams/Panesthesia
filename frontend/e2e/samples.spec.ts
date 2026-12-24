@@ -75,6 +75,35 @@ test('a sample is dropped where the next press is', async ({ page, open }) => {
   await expect(page.getByText('Nothing is picked')).toHaveCount(0)
 })
 
+test('a form is filled in to try it', async ({ page, open }) => {
+  const backend = await open({
+    'panes.Panes': [pane],
+    'panes.Show': null,
+    'panes.Fill': (_: number, kind: string) => {
+      if (kind === 'empty') throw new Error('there is no form on this page to fill in')
+      return kind === 'wrong' ? { fields: 1, files: 0, panes: 1, refused: [] } : { fields: 9, files: 1, panes: 6, refused: ['Code', 'Tax number', 'Dose', 'Gate'] }
+    },
+  })
+  const choose = async (words: string) => {
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type(words)
+    await page.keyboard.press('Enter')
+  }
+  const strip = page.getByRole('contentinfo')
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('fill the form')
+  await expect(page.getByRole('dialog').getByRole('option')).toHaveCount(0) // There is no page yet.
+  await page.keyboard.press('Escape')
+  await say(page, 'went', { pane: 1, address: 'http://localhost:5173/', title: '', loading: false, back: false, forward: false })
+  await choose('fill form test data')
+  await expect(strip).toContainText('Filled in 9 fields in 6 panes. Not accepted: Code, Tax number, Dose and 1 more. Press the file field to give it a sample.')
+  await choose('fill form mistakes')
+  await expect(strip).toContainText('Filled in 1 field in 1 pane, with mistakes.')
+  await choose('empty the form')
+  await expect(page.getByRole('alert')).toContainText(/there is no form on this page to fill in/i)
+  expect(backend.calls.filter(([name]) => name === 'panes.Fill').map(([, ...given]) => given)).toEqual([[1, 'right'], [1, 'wrong'], [1, 'empty']])
+})
+
 test('a pane says what it did not download', async ({ page, open }) => {
   await open({ 'panes.Panes': [pane], 'panes.Show': null })
   await say(page, 'followed', { pane: 1, problem: 'download', name: 'report.txt' })
