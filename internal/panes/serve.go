@@ -209,6 +209,10 @@ func (f folderSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if name == "favicon.ico" { // The browser asks by itself, so its absence is no fault of the page's.
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	no(http.StatusNotFound, missing)
 }
 

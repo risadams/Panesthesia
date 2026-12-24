@@ -168,6 +168,7 @@ func TestWhatAFolderAnswers(t *testing.T) {
 		{"GET", "/.well-known/x.txt", nil, 200, "text/plain; charset=utf-8", "known"},
 		{"GET", "/bare/", nil, 404, "", ""},
 		{"GET", "/none.png", nil, 404, "", ""},
+		{"GET", "/favicon.ico", nil, 204, "", ""},
 		{"GET", "/.env", nil, 404, "", ""},
 		{"GET", "/.git/config", nil, 404, "", ""},
 		{"GET", "/%2egit/config", nil, 404, "", ""},
