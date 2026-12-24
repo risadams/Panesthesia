@@ -103,3 +103,13 @@ test('says why a page did not open, and which pane crashed', async ({ page, open
   await say(page, 'went', { ...place, crashed: true })
   await expect(page.getByRole('figure').first().getByRole('status')).toHaveText('This page crashed. Reload to try again')
 })
+
+test('the page is opened in the everyday browser', async ({ page, open }) => {
+  const backend = await open({ 'panes.Panes': [{ id: 4, width: 390, height: 844, touch: false, scheme: '', motion: '', agent: '' }], 'panes.Show': null, 'panes.OpenOutside': null })
+  const button = page.getByRole('button', { name: 'Open in your everyday browser' })
+  await expect(button).toBeDisabled()
+  await say(page, 'went', { pane: 4, address: 'http://localhost:5173/menu', loading: false, back: false, forward: false, crashed: false, turn: 1 })
+  await button.click()
+  await expect(page.locator('footer').getByRole('status')).toHaveText('Opened in your everyday browser.')
+  expect(backend.calls.filter(([name]) => name === 'panes.OpenOutside')).toEqual([['panes.OpenOutside', 4]])
+})

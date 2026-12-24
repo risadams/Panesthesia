@@ -193,6 +193,14 @@ export function Open(typed: string): $CancellablePromise<string> {
 }
 
 /**
+ * OpenOutside opens a pane's page in the browser that someone uses every day, where they are signed in
+ * and have their own extensions.
+ */
+export function OpenOutside(id: number): $CancellablePromise<void> {
+    return $Call.ByID(3261202358, id);
+}
+
+/**
  * Options returns what was chosen.
  */
 export function Options(): $CancellablePromise<$models.Options> {

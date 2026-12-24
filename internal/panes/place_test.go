@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -233,4 +234,24 @@ func TestWhereAPaneIsIsWaitedFor(t *testing.T) {
 	if _, places := s.Each(); places[1].Address != "http://now.test/" {
 		t.Errorf("the pane is said to be at %s", places[1].Address)
 	}
+}
+
+func TestAPageIsOpenedInTheEverydayBrowser(t *testing.T) {
+	ctx, s, url := running(t)
+	var opened atomic.Value
+	s.tell.Linked = func(address string) { opened.Store(address) }
+	if err := s.OpenOutside(1); err == nil {
+		t.Error("a pane without a page was opened")
+	}
+	if err := s.OpenOutside(99); err == nil {
+		t.Error("a pane that isn't there was opened")
+	}
+	if _, err := s.Open(ctx, url+"/?loaf=rye#crust"); err != nil {
+		t.Fatal(err)
+	}
+	s.Settle(ctx)
+	if err := s.OpenOutside(1); err != nil {
+		t.Fatal(err)
+	}
+	eventually(ctx, t, "it is opened", func() bool { return opened.Load() == url+"/?loaf=rye#crust" })
 }
