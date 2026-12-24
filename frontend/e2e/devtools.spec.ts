@@ -69,3 +69,19 @@ test('DevTools that fail to open say so', async ({ page, open }) => {
   await show(page)
   await expect(page.getByRole('region', { name: 'DevTools' })).toContainText("The browser didn't open them")
 })
+
+test('DevTools that are pinned to the right are the same ones, at another size', async ({ page, open }) => {
+  const backend = await open(answers)
+  const called = (name: string) => backend.calls.filter(([one]) => one === name).map(([, ...given]) => given)
+  await show(page)
+  const tools = page.getByLabel('DevTools for the 390 by 844 pane')
+  await expect(tools).toBeVisible()
+  await expect.poll(() => called('panes.ShowTools').length).toBeGreaterThan(0)
+  const before = (await tools.boundingBox())!
+  await page.getByRole('button', { name: 'Pin to the right' }).click()
+  await expect.poll(async () => (await tools.boundingBox())!.height).toBeGreaterThan(before.height + 100)
+  const after = (await tools.boundingBox())!
+  await expect.poll(() => called('panes.ShowTools').at(-1)).toEqual([after.width, after.height, 1])
+  expect(called('panes.Tools')).toHaveLength(1)
+  expect(called('panes.CloseTools')).toHaveLength(0)
+})

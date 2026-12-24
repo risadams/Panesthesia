@@ -136,3 +136,45 @@ test('the bench is as tall as it was dragged, and leaves room for the panes', as
   expect((await page.locator('main').boundingBox())!.height).toBeGreaterThan(100)
   await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 1 })
 })
+
+test('the tray is pinned to the right, is as wide as it was dragged, and stays there', async ({ page, open }) => {
+  await open(answers)
+  await page.getByRole('button', { name: /^Debug/ }).click()
+  const bench = page.getByRole('region', { name: 'Console' })
+  const box = async () => (await bench.boundingBox())!
+  const canvas = async () => (await page.locator('main').boundingBox())!
+  const tall = (await box()).height
+  await page.getByLabel('Script').fill('document.title')
+  await bench.getByRole('button', { name: 'Pin to the right' }).click()
+  // It is the same one, so what is being written in it is still there.
+  await expect(page.getByLabel('Script')).toHaveValue('document.title')
+  const window = page.viewportSize()!
+  await expect.poll(async () => (await box()).x + (await box()).width).toBe(window.width)
+  expect((await canvas()).x + (await canvas()).width).toBeLessThanOrEqual((await box()).x)
+  expect((await canvas()).y + (await canvas()).height).toBeCloseTo((await box()).y + (await box()).height, 0)
+
+  const edge = page.getByRole('separator', { name: 'Width' })
+  const [before, at] = [(await box()).width, (await edge.boundingBox())!]
+  await page.mouse.move(at.x + 4, 400)
+  await page.mouse.down()
+  await page.mouse.move(at.x + 64, 400, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(async () => (await box()).width).toBe(before - 60)
+  await edge.press('ArrowLeft')
+  await expect.poll(async () => (await box()).width).toBe(before - 40)
+
+  // So are the others, and all of them after a reload.
+  await page.reload()
+  await page.getByRole('button', { name: 'Agent', exact: true }).click()
+  expect((await page.getByRole('region', { name: 'Agent' }).boundingBox())!.width).toBe(before - 40)
+  for (let i = 0; i < 60; i++) await edge.press('ArrowLeft')
+  expect((await canvas()).width).toBeGreaterThan(300)
+  await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 1 })
+
+  // At the bottom it is as tall as before.
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('pin the tray')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('separator', { name: 'Height' })).toBeVisible()
+  expect((await page.getByRole('region', { name: 'Agent' }).boundingBox())!.height).toBe(tall)
+})

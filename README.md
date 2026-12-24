@@ -22,7 +22,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 - **Broken links.** Check follows a page's links when you ask it to, each place once and without your cookies, and lists those that lead nowhere.
 - **See a page as others do.** Without red, green, blue or any colour, blurred, or in bright sun, in every pane at once.
 - **Pictures of whole pages.** Save one pane's page from top to bottom, or every pane's at once, as PNG files. The pages stay where they are.
-- **The browser's own DevTools,** in the window, for the pane you choose. Breakpoints, performance recordings, memory and Lighthouse are all there. The links in them open in your everyday browser.
+- **The browser's own DevTools,** in the window, for the pane you choose. Pin them below the panes or beside them. Breakpoints, performance recordings, memory and Lighthouse are all there. The links in them open in your everyday browser.
 - **One pane at a time.** Focus on a pane and it fills the canvas. The others sleep: their pages stop, and catch up when you show them again. They keep their memory.
 - **Each pane is its own device.** Its size, touch screen, colour scheme, motion and browser name are set separately.
 - **What a page opens outside itself,** such as drop-downs, date pickers, questions, files and signing in. Back, forward and reload work as in any browser.

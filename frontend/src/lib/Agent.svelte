@@ -158,4 +158,16 @@
   details pre {
     margin-block: 6px;
   }
+
+  @container bench (max-width: 760px) {
+    .columns {
+      display: block;
+      overflow: auto;
+    }
+
+    .columns > div + div {
+      border-block-start: 1px solid var(--line);
+      border-inline-start: 0;
+    }
+  }
 </style>

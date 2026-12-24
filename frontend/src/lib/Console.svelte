@@ -212,4 +212,26 @@
   form button {
     min-height: 36px;
   }
+
+  @container bench (max-width: 760px) {
+    .line {
+      flex-wrap: wrap;
+      gap: 0 12px;
+    }
+
+    .text {
+      flex-basis: calc(100% - 76px);
+    }
+
+    .where {
+      flex: 1;
+      max-width: none;
+      margin-inline-start: 76px;
+    }
+
+    .by {
+      max-width: 100%;
+      margin-inline-start: auto;
+    }
+  }
 </style>
