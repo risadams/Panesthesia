@@ -29,7 +29,7 @@
       {#if agent.on}
         <p>
           {#if agent.agent}
-            {agent.agent} is connected. It can read every page that is open here, and try CSS. It has to ask before it opens another site.
+            {agent.agent} is connected. It can read every page that is open here, and try CSS. It has to ask before it goes to another site, and before it presses or types on any.
           {:else}
             Nothing has connected yet. To connect Claude Code, run this in your project's folder:
           {/if}
@@ -39,11 +39,22 @@
           <button onclick={() => attempt(copy(agent.command))}>{copied === agent.command ? 'Copied' : 'Copy the command'}</button>
           <p>If it says there is one already, run <code>claude mcp remove panesthesia</code> first. For another agent, use {agent.address} with the token as a bearer token.</p>
         {/if}
+        {#if agent.sites?.length}
+          <h3>What you allowed</h3>
+          <ul>
+            {#each agent.sites as { site, acts } (site)}
+              <li>
+                <span>{site}<small>{acts ? 'Look, press and type' : 'Look'}</small></span>
+                <button aria-label="Take back {site}" onclick={() => attempt(Agent.TakeBack(site))}>Take back</button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
         <button onclick={() => attempt(Agent.Stop())}>Stop the agent</button>
       {:else}
         <p>
-          A coding agent that you already use, such as Claude Code, can work in the panes. It can read every page that is open here, take pictures, and try CSS. It can't press or type,
-          and nothing it does here changes a file.
+          A coding agent that you already use, such as Claude Code, can work in the panes. It can read every page that is open here, take pictures, check them, and try CSS. It asks you
+          first before it presses or types on a site. Nothing it does here changes a file.
         </p>
         <p>A page may hold words that are meant to mislead it, so only turn this on for sites that you trust.</p>
         <button class="main" onclick={() => attempt(Agent.TurnOn())}>Let an agent connect</button>
@@ -102,6 +113,11 @@
     border-inline-start: 1px solid var(--line);
   }
 
+  /* The column scrolls, and nothing in it is squeezed to fit. */
+  .columns > div > * {
+    flex: none;
+  }
+
   .columns > div > button {
     align-self: start;
   }
@@ -121,6 +137,26 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     user-select: text;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  ul li {
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+    align-items: center;
+    padding-block: 8px;
+  }
+
+  small {
+    display: block;
+    color: var(--quiet);
+    font-size: 14px;
   }
 
   ol {

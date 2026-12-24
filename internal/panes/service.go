@@ -112,7 +112,8 @@ type page struct {
 	held     *action // A press that a finger will make once it is let go of.
 	keysDown map[string]bool
 
-	gesture []action // What a finger is doing in it. Only Input uses this.
+	using   sync.Mutex // Held while something is done in it, because the user and an agent may both.
+	gesture []action   // What a finger is doing in it. Only Input uses this.
 
 	where   whereabouts
 	stopped atomic.Bool // Whether its page waits for an answer, and does nothing until then.
@@ -146,6 +147,8 @@ type Tell struct {
 	Fitted func(Fits)
 	// Marked is called when what is marked has moved or changed in a pane.
 	Marked func(Marks)
+	// Arranged is called with every pane when an agent added or removed one.
+	Arranged func([]Pane)
 	// Watched is called when something in the folder that is watched has changed.
 	Watched func(Watched)
 	// Shaped is called when what is picked has moved or changed in a pane.

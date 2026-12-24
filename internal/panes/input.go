@@ -55,6 +55,8 @@ func (s *Service) Input(ctx context.Context, id int, events []Event) error {
 	if page.where.crashed.Load() {
 		return nil
 	}
+	page.using.Lock()
+	defer page.using.Unlock()
 	page.settler.touch()
 	followed := s.sync.lead(id)
 	page.pointing.Lock()   // From here on, no other pane moves the pointer in this one.

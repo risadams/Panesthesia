@@ -27,6 +27,15 @@ It's also the most dangerous part. An agent reads pages, and a page can hold tex
 - CSS that would load anything is refused, because an address can carry what was read to someone else.
 - [The proof](../research/agent-proof.md) has what was tried, and what it doesn't cover.
 
+## Since then
+
+- It can press, type and scroll in the panes, add panes and remove those, read the console, list the requests, and run Check.
+- Pressing and typing are asked for once for each site, apart from looking. The site is checked again right before each press, because a page can go elsewhere while the question is open.
+- Once the agent has pressed or typed anything, a site that a pane is on needs leave like any other, unless a pane was on it before. Otherwise a link would get it a site that it wasn't given.
+- The user can take back what was allowed on a site, and the agent then has to ask again.
+- Of an address on a site that isn't allowed it only learns the site. What follows a `?` is left out of the list of requests everywhere.
+- It can't choose files, answer a page's questions, or remove a pane of the user's.
+
 ## Consequences
 
 - This departs from the sibling projects' rule on purpose, and is as far as it goes.

@@ -9,6 +9,7 @@ const off = {
   agent: '',
   wants: null,
   did: [],
+  sites: [],
 }
 const on = {
   ...off,
@@ -118,7 +119,7 @@ test('a site is only allowed by pressing the button for it', async ({ page, open
     },
   })
   const asks = page.getByRole('alert')
-  await expect(asks).toContainText('Claude Code wants to open https://example.com')
+  await expect(asks).toContainText('Claude Code wants to look at https://example.com')
   // Whoever is typing when it appears doesn't answer it by accident.
   await expect(page.getByLabel('Address')).toBeFocused()
   await page.keyboard.press('Enter')
@@ -133,11 +134,37 @@ test('a site is only allowed by pressing the button for it', async ({ page, open
       id: 8,
       site: 'https://example.org',
       address: 'https://example.org/',
+      acts: true,
     },
   })
+  await expect(asks).toContainText('Claude Code wants to press and type on https://example.org. It could then do whatever you can do there')
   await asks.getByRole('button', { name: "Don't allow" }).click()
   await expect.poll(allowed).toEqual([
     ['agent.Allow', 7, true],
     ['agent.Allow', 8, false],
   ])
+})
+
+test('what was allowed is listed, and can be taken back', async ({ page, open }) => {
+  const connected = { ...on, agent: 'Claude Code' }
+  const backend = await open({ ...answers, 'agent.TakeBack': null, 'agent.State': { ...connected, sites: [{ site: 'http://localhost:5173', acts: true }, { site: 'https://example.com', acts: false }] } })
+  await page.getByRole('button', { name: 'Agent', exact: true }).click()
+  const list = page.getByRole('region', { name: 'Agent' }).getByRole('list').first()
+  await expect(list.getByRole('listitem')).toHaveText([/localhost:5173\s*Look, press and type/, /example\.com\s*Look\s*Take back/])
+  await page.getByRole('button', { name: 'Take back http://localhost:5173' }).click()
+  await expect.poll(() => backend.calls.filter(([name]) => name === 'agent.TakeBack')).toEqual([['agent.TakeBack', 'http://localhost:5173']])
+  await say(page, 'agent', { ...connected, sites: [] })
+  await expect(page.getByText('What you allowed')).toBeHidden()
+})
+
+test('a pane that the agent adds or removes is so in the window', async ({ page, open }) => {
+  await page.route('**/frames?*', () => undefined) // Left waiting, as Go leaves it.
+  const pane = { id: 1, width: 390, height: 844, touch: false, scheme: '', motion: '', agent: '' }
+  await open({ ...answers, 'panes.Panes': [pane], 'panes.Show': null })
+  await expect(page.getByRole('figure')).toHaveCount(1)
+  await say(page, 'arranged', [pane, { ...pane, id: 2, width: 700 }])
+  await expect(page.getByLabel('The page at 700 by 844')).toBeVisible()
+  await expect(page.getByRole('contentinfo')).toContainText('The agent added a pane.')
+  await say(page, 'arranged', [pane])
+  await expect(page.getByRole('figure')).toHaveCount(1)
 })

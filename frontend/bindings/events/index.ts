@@ -14,6 +14,11 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 export const Agent = "agent";
 
 /**
+ * Name of the custom event "arranged".
+ */
+export const Arranged = "arranged";
+
+/**
  * Name of the custom event "asked".
  */
 export const Asked = "asked";

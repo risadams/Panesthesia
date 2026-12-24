@@ -249,6 +249,11 @@
     const { element, left, top, problem } = locate(wanted, what === 'press')
     if (what === 'press') pressedOn = element
     if (problem) return { problem }
+    return land(element, left, top, wanted, what)
+  }
+
+  /** The same for an element that is found already. `left` and `top` are where its document's corner is. */
+  function land(element, left, top, wanted, what) {
     const same = element === pressedOn
     const reach = what === 'press' || (what === 'release' && same)
     // The same place in it first, as for a slider. Then others, because a line of text that wraps
@@ -256,7 +261,7 @@
     const points = [[wanted.across, wanted.down], [0.5, 0.5], [0.1, 0.5], [0.5, 0.1], [0.9, 0.9], [0.02, 0.1]]
     const acts = acting(element)
     // A landmark holds much that isn't it, so only its own bare ground will do.
-    const bare = wanted.steps.at(-1).landmark
+    const bare = wanted.steps?.at(-1).landmark
     const aim = () => {
       let sighted = false
       let tight = false
@@ -1166,6 +1171,72 @@
     return {}
   }
 
+  // What an agent presses and types in.
+  const PICKED = /^(date|time|datetime-local|month|week|color|range)$/
+  const WORDLESS = /^(checkbox|radio|button|submit|reset|image|hidden|file)$/
+
+  /**
+   * Finds the first thing that shows and that a selector finds, and gets it ready to be pressed, or typed
+   * in, which is what `how` says. It has to be on the site that the user allowed.
+   */
+  function handle(site, selector, how, text) {
+    if (location.origin !== site) return { problem: 'elsewhere' }
+    let element
+    try {
+      element = [...document.querySelectorAll(selector)].find(shown)
+    } catch {
+      return { problem: 'selector' }
+    }
+    if (!element) return { problem: 'missing' }
+    const { localName, type } = element
+    const secret = localName === 'input' && type === 'password'
+    const named = element.id ? `#${element.id}` : element.classList[0] ? `.${element.classList[0]}` : ''
+    const words = element.getAttribute('aria-label') || element.labels?.[0]?.textContent || (localName === 'input' ? (/^(submit|button|reset)$/.test(type) ? element.value : element.name) : localName === 'select' ? element.name : element.textContent)
+    const about = { name: localName + plain(named, 60), words: plain(words ?? '', 80), kind: secret ? 'secret' : 'text' }
+    if (element.matches(':disabled')) return { ...about, problem: 'disabled' }
+    if (localName === 'input' && type === 'file') return { ...about, problem: 'files' }
+    const picks = localName === 'select' || (localName === 'input' && PICKED.test(type))
+    if (how === 'press') {
+      if (picks && type !== 'range') return { ...about, problem: 'choose' }
+      const box = element.getBoundingClientRect()
+      pressedOn = element
+      return { ...about, ...land(element, 0, 0, { across: 0.5, down: 0.5, right: box.width / 2, below: box.height / 2 }, 'press') }
+    }
+    if (picks) {
+      about.kind = 'chosen'
+      let option = text
+      if (localName === 'select') {
+        const all = [...element.options]
+        const wanted = text.trim().toLowerCase()
+        const found = all.find((one) => one.label.trim() === text.trim()) ?? all.find((one) => one.value === text) ?? all.find((one) => one.label.trim().toLowerCase() === wanted)
+        if (!found || found.disabled) return { ...about, problem: 'option' }
+        option = String(found.index)
+      } else {
+        const trial = element.cloneNode()
+        trial.value = text
+        if (trial.value !== text.toLowerCase() && trial.value !== text) return { ...about, problem: 'value' }
+        option = trial.value
+      }
+      asked = element
+      return { ...about, option }
+    }
+    const typed = element.isContentEditable || localName === 'textarea' || (localName === 'input' && !WORDLESS.test(type))
+    if (!typed || element.readOnly) return { ...about, problem: 'typing' }
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    element.focus()
+    const has = focused()?.at(-1)?.element
+    return has === element || (element.isContentEditable && has?.contains(element)) ? about : { ...about, problem: 'typing' }
+  }
+
+  /** Scrolls the page by what fits, or to one of its ends. */
+  function wind(where) {
+    const { scrollTop, scrollHeight, clientHeight } = document.scrollingElement ?? document.documentElement
+    const some = Math.round(clientHeight * 0.9)
+    const top = { top: 0, up: scrollTop - some, down: scrollTop + some, bottom: scrollHeight }[where]
+    ;(document.scrollingElement ?? document.documentElement).scrollTo({ top, behavior: 'instant' })
+    return {}
+  }
+
   // The CSS that is being tried. It comes after the page's own, and belongs to one site.
   let sheets = []
   function dress(wanted) {
@@ -1592,6 +1663,8 @@
     choose: afresh(patiently(choose)),
     read,
     bring,
+    handle: afresh(handle),
+    wind,
     dress,
     sideways,
     speed,
