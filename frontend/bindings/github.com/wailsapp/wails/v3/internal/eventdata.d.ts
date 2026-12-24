@@ -16,6 +16,7 @@ declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
             "agent": agent$0.State;
+            "arranged": panes$0.Pane[] | null;
             "asked": panes$0.Ask;
             "changed": number;
             "fetched": number;

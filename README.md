@@ -29,12 +29,12 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 - **Each pane is its own device.** Its size, touch screen, colour scheme, motion and browser name are set separately.
 - **What a page opens outside itself,** such as drop-downs, date pickers, questions, files and signing in. Back, forward and reload work as in any browser.
 - **Find a tool.** Ctrl K, then type what you want to do. While you type in a page that key is the page's, and Ctrl Shift P works anywhere. On a Mac it's Command in place of Ctrl.
-- **An agent in the panes.** Press Agent, then Let an agent connect, and run the command it shows in your project's folder. Claude Code can then read every pane, take pictures and try CSS, and you keep or undo each change.
+- **An agent in the panes.** Press Agent, then Let an agent connect, and run the command it shows in your project's folder. Claude Code can then read every pane, take pictures, check the page, see the console and what was fetched, and try CSS that you keep or undo. It asks you before it presses or types on a site, and you can take that back.
 
 ## What doesn't yet
 
 - A script that opens an empty window and fills it, which some sign-in buttons do. Downloads are refused.
-- An agent can't press or type, and has to be connected again each time it's turned on.
+- An agent has to be connected again each time it's turned on.
 
 ## Why build it
 
@@ -50,7 +50,7 @@ Checking a page at every size means resizing a window, over and over, and missin
 
 ## Where it stands
 
-Everything is on its way to 0.1.0, in six steps that [the plan](docs/PLAN.md#steps) lists. The first five are done: the first cut, which joined up [four proofs of the riskiest parts](docs/PLAN.md#the-four-proofs), the shell, building and debugging, sharing, and checking. Workspaces are next. There are no dates. A step is done when it meets its pass marks.
+Everything is on its way to 0.1.0, in six steps that [the plan](docs/PLAN.md#steps) lists. All six are done: the first cut, which joined up [four proofs of the riskiest parts](docs/PLAN.md#the-four-proofs), the shell, building and debugging, sharing, checking, and workspaces. What's left is to use it on real sites, and mend what that finds. There are no dates. A step is done when it meets its pass marks.
 
 ## How it's put together
 

@@ -169,7 +169,7 @@
     problem = ''
     try {
       const pane = await Panes.Add({ id: 0, ...wanted })
-      panes.push(pane)
+      if (!panes.some(({ id }) => id === pane.id)) panes.push(pane)
       used = pane.id
       if (focus) focus = pane.id
       say(`Added ${nameOf(pane)}, ${pane.width} wide.`)
@@ -177,6 +177,16 @@
       problem = reason(error)
     }
   }
+
+  // An agent can add panes, and remove those.
+  $effect(() =>
+    Events.On('arranged', ({ data }) => {
+      const now = data ?? []
+      say(now.length > panes.length ? 'The agent added a pane.' : 'The agent removed a pane.')
+      panes = now
+      if (!now.some(({ id }) => id === used)) used = undefined
+    }),
+  )
 
   async function remove(...ids: number[]) {
     problem = ''
@@ -720,9 +730,13 @@
     {/if}
 
     {#if agent?.wants}
-      {@const { id, site, address } = agent.wants}
+      {@const { id, site, address, acts } = agent.wants}
       <section class="notice" role="alert">
-        <p>{agent.agent} wants to open {site} in the panes. It could then read what you see there.</p>
+        {#if acts}
+          <p>{agent.agent} wants to press and type on {site}. It could then do whatever you can do there, such as send a form or delete something.</p>
+        {:else}
+          <p>{agent.agent} wants to look at {site} in the panes. It could then read what you see there.</p>
+        {/if}
         <code>{address}</code>
         <button onclick={() => attempt(AgentService.Allow(id, true))}>Allow</button>
         <button onclick={() => attempt(AgentService.Allow(id, false))}>Don't allow</button>

@@ -41,7 +41,7 @@ func start(t *testing.T) (context.Context, *Service, string) {
 	t.Cleanup(cancel)
 	shown := panes.NewService(chromium.Find, t.TempDir(), panes.Tell{
 		Linked: func(string) {}, Untooled: func() {}, Save: func(string) (string, error) { return "", nil }, Copied: func(string) {}, Followed: func(panes.Note) {}, Asked: func(panes.Ask) {}, Tipped: func(panes.Tip) {},
-		Questioned: func(panes.Question) {}, Went: func(panes.Place) {}, Stopped: func() {}, Fitted: func(panes.Fits) {}, Logged: func(int) {}, Shaped: func(panes.Shape) {}, Marked: func(panes.Marks) {}, Watched: func(panes.Watched) {}, Changed: func(int) {}, Grown: func(int) {}, Fetched: func(int) {},
+		Questioned: func(panes.Question) {}, Went: func(panes.Place) {}, Stopped: func() {}, Fitted: func(panes.Fits) {}, Logged: func(int) {}, Shaped: func(panes.Shape) {}, Marked: func(panes.Marks) {}, Arranged: func([]panes.Pane) {}, Watched: func(panes.Watched) {}, Changed: func(int) {}, Grown: func(int) {}, Fetched: func(int) {},
 		ChooseFiles: func(panes.Files) ([]string, error) { return nil, nil },
 	})
 	t.Cleanup(func() { _ = shown.ServiceShutdown() })
@@ -415,6 +415,36 @@ func TestAnAgentAtWork(t *testing.T) {
 	})
 	if result, _ := use("panes", nil); !result.IsError {
 		t.Error("it still works")
+	}
+}
+
+// The older protocol says who it is once, and the server keeps nothing between two requests.
+func TestAnAgentThatSpeaksTheOlderProtocol(t *testing.T) {
+	s := turnedOn(t, nil)
+	send := func(body string) {
+		t.Helper()
+		state := s.State()
+		r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, state.Address, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Accept", "application/json, text/event-stream")
+		r.Header.Set("Authorization", "Bearer "+state.Token)
+		answer, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = answer.Body.Close()
+	}
+	send(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	if got := s.State().Agent; got != "An agent" {
+		t.Errorf("one that doesn't say is called %q", got)
+	}
+	send(`{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"older","title":"Older agent","version":"1"}}}`)
+	send(`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
+	if got := s.State().Agent; got != "Older agent" {
+		t.Errorf("it is called %q", got)
 	}
 }
 

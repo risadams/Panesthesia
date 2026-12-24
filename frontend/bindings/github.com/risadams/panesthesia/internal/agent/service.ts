@@ -44,6 +44,13 @@ export function Stop(): $CancellablePromise<void> {
 }
 
 /**
+ * TakeBack has the agent ask again before it does anything on a site, or reads it.
+ */
+export function TakeBack(site: string): $CancellablePromise<void> {
+    return $Call.ByID(555982873, site);
+}
+
+/**
  * TurnOn lets an agent connect.
  */
 export function TurnOn(): $CancellablePromise<void> {

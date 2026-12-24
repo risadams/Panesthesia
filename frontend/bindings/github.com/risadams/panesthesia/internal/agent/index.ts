@@ -8,6 +8,7 @@ export {
 
 export type {
     Did,
+    Site,
     State,
     Want
 } from "./models.js";

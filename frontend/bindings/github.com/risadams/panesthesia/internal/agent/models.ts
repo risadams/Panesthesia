@@ -35,6 +35,18 @@ export interface Did {
 }
 
 /**
+ * Site is a site that the agent may look at.
+ */
+export interface Site {
+    "site": string;
+
+    /**
+     * Whether it may press and type there as well.
+     */
+    "acts": boolean;
+}
+
+/**
  * State is all that the window shows of the agent.
  */
 export interface State {
@@ -66,16 +78,22 @@ export interface State {
     "wants": Want | null;
 
     /**
+     * Where it may do what, by name.
+     */
+    "sites": Site[] | null;
+
+    /**
      * Oldest first.
      */
     "did": Did[] | null;
 }
 
 /**
- * Want is a site that the agent asks leave to open.
+ * Want is a site that the agent asks leave to open, or to press and type in.
  */
 export interface Want {
     "id": number;
     "site": string;
     "address": string;
+    "acts": boolean;
 }
