@@ -164,3 +164,24 @@ test('says why there are no panes, and tries again', async ({ page, open }) => {
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByLabel('The page at 400 by 300')).toBeVisible()
 })
+
+test('the panes take less while another window is used, and send nothing while the window is minimised', async ({ page, open }) => {
+  const backend = await open({ 'panes.Panes': [{ id: 1, width: 390, height: 844, touch: false, scheme: '', motion: '', agent: '' }], 'panes.Show': null, 'panes.InFront': null })
+  const last = (name: string) => backend.calls.findLast(([called]) => called === name)
+  await expect.poll(() => last('panes.InFront')).toEqual(['panes.InFront', true])
+  await expect.poll(() => last('panes.Show')?.[2]).toBeGreaterThan(0)
+  await page.evaluate(() => {
+    document.hasFocus = () => false
+    dispatchEvent(new Event('blur'))
+  })
+  await expect.poll(() => last('panes.InFront')).toEqual(['panes.InFront', false])
+  const hide = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+  await hide(true)
+  await expect.poll(() => last('panes.Show')?.slice(1, 4)).toEqual([1, 0, 0])
+  await hide(false)
+  await expect.poll(() => last('panes.Show')?.[2]).toBeGreaterThan(0)
+})
