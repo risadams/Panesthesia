@@ -289,6 +289,15 @@ export function Requests(): $CancellablePromise<$models.Request[] | null> {
 }
 
 /**
+ * Restore opens a pane again that was removed, with a number of its own, where it was among the others:
+ * `at` is how many come before it. It goes to the address given, or to where the others are if that is
+ * empty.
+ */
+export function Restore(pane: $models.Pane, at: number, where: string): $CancellablePromise<$models.Pane> {
+    return $Call.ByID(299741791, pane, at, where);
+}
+
+/**
  * Resume opens the page that was open in the last launch, or that of the set that the app starts with, and watches the folder that was watched. It
  * returns the address, which is empty if there was none. It does so once: a window that loads again
  * finds everything as it is.

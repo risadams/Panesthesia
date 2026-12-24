@@ -233,8 +233,21 @@
     }),
   )
 
+  // What was removed, the latest last. What went at once comes back at once.
+  interface Gone {
+    pane: Pane
+    /** How many came before it. */
+    at: number
+    alone: boolean
+    address: string
+  }
+  let gone = $state.raw<Gone[][]>([])
+  /** What the strip says while the latest of them can be brought back from there. */
+  let parting = $state('')
+
   async function remove(...ids: number[]) {
     problem = ''
+    const went: Gone[] = []
     for (const id of ids) {
       const pane = panes.find((pane) => pane.id === id)
       if (!pane) continue
@@ -243,16 +256,51 @@
         await Panes.Remove(id)
       } catch (error) {
         problem = reason(error)
-        return
+        break
       }
-      panes.splice(panes.indexOf(pane), 1)
+      const at = panes.indexOf(pane)
+      if (at < 0) continue
+      went.push({ pane: { ...pane }, at, alone: alone.has(id), address: places[id]?.address ?? '' })
+      panes.splice(at, 1)
       delete places[id]
       delete notes[id]
       delete wide[id]
       alone.delete(id)
       if (used === id) used = undefined
-      say(`Removed ${nameOf(pane)}.`)
     }
+    if (went.length === 0) return
+    gone = [...gone, went]
+    parting = went.length === 1 ? `Removed ${nameOf(went[0].pane)}.` : `Removed ${went.length} panes.`
+    say(parting)
+  }
+
+  let returning: Promise<void> = Promise.resolve()
+  /** Brings back what was removed last. Asked for twice, it brings back what went before that as well. */
+  function bringBack() {
+    adding = false
+    returning = returning.then(async () => {
+      const back = gone.at(-1)
+      if (!back) return
+      problem = ''
+      gone = gone.slice(0, -1)
+      const left = [...back]
+      try {
+        // The last to go is the first to come, so that each finds its place.
+        for (let was = left.at(-1); was; left.pop(), was = left.at(-1)) {
+          // One that moves with the others goes where they are now, if there are any.
+          const pane = await Panes.Restore(was.pane, was.at, was.alone || panes.length === 0 ? was.address : '')
+          if (!panes.some(({ id }) => id === pane.id)) panes.splice(was.at, 0, pane)
+          if (was.alone) alone.add(pane.id)
+          used = pane.id
+          if (focus) focus = pane.id
+        }
+        say(back.length === 1 ? `${nameOf(back[0].pane)} is back.` : `${back.length} panes are back.`)
+      } catch (error) {
+        gone = [...gone, left]
+        problem = reason(error)
+      }
+    })
+    return returning
   }
 
   function keepOne() {
@@ -610,6 +658,7 @@
     if (does === 'find') return void (finding = true)
     if (finding) return // What is behind it waits.
     if (does === 'options') return void (optioning = options !== undefined)
+    if (does === 'restore') return browser === 'ready' && !event.repeat ? void bringBack() : undefined
     if (does === 'address') return field?.select()
     if (does === 'inspect') return browser === 'ready' ? (inspects ? aim(!aiming) : inspect(true)) : undefined
     if (does !== 'parts') return event.repeat ? undefined : void go(does)
@@ -668,6 +717,8 @@
         all.push({ name: 'Zoom to full size', at: '100%', go: () => (chosen = 1) })
       }
       if (used && panes.length > 1) all.push({ name: 'Keep only the picked pane', words: 'remove close others', go: keepOne })
+      const last = gone.at(-1)
+      if (last) all.push({ name: last.length === 1 ? `Bring back ${nameOf(last[0].pane)}` : `Bring back ${last.length} panes`, at: mac ? '⇧⌘T' : 'Ctrl Shift T', words: 'undo removed closed pane restore reopen', go: () => void bringBack() })
       for (const pane of panes) all.push({ name: `Remove ${nameOf(pane)}`, at: String(pane.width), words: 'close delete', go: () => void remove(pane.id) })
     }
     all.push({ name: together ? 'Stop moving together' : 'Move together', words: 'sync scroll', go: () => (together = !together) })
@@ -1105,6 +1156,7 @@
       <button class="wrong" onclick={() => pick(sideways[0].id)}>Scrolls sideways in {sideways.length === 1 ? nameOf(sideways[0]) : `${sideways.length} panes`}</button>
     {/if}
     <span role="status">{said}</span>
+    {#if gone.length > 0 && said === parting && browser === 'ready'}<button onclick={() => void bringBack()}>{gone.at(-1)?.length === 1 ? 'Bring it back' : 'Bring them back'}</button>{/if}
     {#if browser === 'ready'}<span class="number">{focus ? `1 awake, ${panes.length - 1} asleep` : `${panes.length} awake`}</span>{/if}
     {#await version then value}
       <span class="number">Version {value}</span>

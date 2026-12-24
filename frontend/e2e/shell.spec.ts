@@ -53,6 +53,65 @@ test('panes are added by size, and removed down to none', async ({ page, open })
   expect(calls('panes.Remove')).toEqual([1, 2, 3, 4, 5])
 })
 
+test('panes that were removed come back where they were', async ({ page, open }) => {
+  let refuses = false
+  const backend = await open({
+    ...answers,
+    'panes.Restore': (pane: object) => {
+      if (refuses) throw new Error("the browser isn't running")
+      return { ...pane, id: ++last }
+    },
+  })
+  const given = () => backend.calls.filter(([name]) => name === 'panes.Restore').map(([, pane, at, where]) => [(pane as { width: number }).width, at, where])
+  const strip = page.getByRole('contentinfo')
+  const order = () => page.locator('main canvas').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')))
+  const [narrow, middle, broad] = ['The page at 390 by 844', 'The page at 1280 by 800', 'The page at 1920 by 1080']
+  await say(page, 'went', { pane: 2, address: 'http://localhost:5173/hours', title: '', loading: false, back: false, forward: false })
+  await page.getByRole('button', { name: 'Panes', exact: true }).click()
+  const list = page.getByRole('complementary', { name: 'Panes' })
+  await page.keyboard.press('Control+Shift+T') // There is nothing to bring back yet.
+
+  await list.getByRole('button', { name: 'Remove Laptop' }).click()
+  await expect(strip).toContainText('Removed Laptop.')
+  await strip.getByRole('button', { name: 'Bring it back' }).click()
+  await expect.poll(order).toEqual([narrow, middle, broad])
+  await expect(strip).toContainText('Laptop is back.')
+  await expect(strip.getByRole('button', { name: 'Bring it back' })).toHaveCount(0)
+  expect(given()).toEqual([[1280, 1, '']]) // It goes where the others are.
+
+  // The picked one is kept, and the others come back together.
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('keep only')
+  await page.keyboard.press('Enter')
+  await expect(strip).toContainText('Removed 2 panes.')
+  await expect.poll(order).toEqual([middle])
+  refuses = true
+  await page.keyboard.press('Control+Shift+T')
+  await expect(page.getByRole('alert')).toContainText(/the browser isn't running/i)
+  refuses = false
+  await page.keyboard.press('Control+Shift+T')
+  await expect.poll(order).toEqual([narrow, middle, broad])
+  await expect(strip).toContainText('2 panes are back.')
+  expect(backend.calls.filter(([name]) => name === 'panes.Add')).toEqual([])
+})
+
+test('a pane on its own comes back on its own, at its own page', async ({ page, open }) => {
+  const backend = await open({ ...answers, 'panes.Restore': (pane: object) => ({ ...pane, id: ++last }) })
+  for (const [pane, path] of [[1, ''], [2, 'hours'], [3, '']] as const) await say(page, 'went', { pane, address: `http://localhost:5173/${path}`, title: '', loading: false, back: false, forward: false })
+  const together = () => backend.calls.filter(([name]) => name === 'panes.Together').at(-1)?.[1]
+  await page.getByLabel('Settings of the 1280 by 800 pane').click()
+  await page.getByLabel('Move the 1280 by 800 pane with the others').uncheck()
+  await expect.poll(together).toEqual([1, 3])
+  await page.getByLabel('Remove the 1280 by 800 pane').click()
+  await expect(canvases(page)).toHaveCount(2)
+  await page.keyboard.press('Control+Shift+T')
+  await expect(canvases(page)).toHaveCount(3)
+  expect(backend.calls.find(([name]) => name === 'panes.Restore')?.slice(2)).toEqual([1, 'http://localhost:5173/hours'])
+  await expect.poll(together).toEqual([1, 3])
+  await page.getByLabel('Settings of the 1280 by 800 pane').click()
+  await expect(page.getByLabel('Move the 1280 by 800 pane with the others')).not.toBeChecked()
+})
+
 test('one pane fills the canvas, and the others are only there when they are shown again', async ({ page, open }) => {
   const backend = await open(answers)
   const last = () => backend.calls.filter(([name]) => name === 'panes.Focus').at(-1)?.slice(1)

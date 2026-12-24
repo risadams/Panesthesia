@@ -25,6 +25,11 @@ describe('shortcut', () => {
     expect([shortcut(key('c', 'c'), false, true), shortcut(key('c', 'm'), true, true)]).toEqual([undefined, undefined])
   })
 
+  it('brings back what was removed with the keys that a browser has for it', () => {
+    expect([shortcut(key('T', 'cs'), false, true), shortcut(key('T', 'ms'), true, true)]).toEqual(['restore', 'restore'])
+    expect([shortcut(key('t', 'c'), false, true), shortcut(key('t', 'm'), true, true)]).toEqual([undefined, undefined])
+  })
+
   it('opens the options with a comma, but for a page that is typed in', () => {
     expect([shortcut(key(',', 'c'), false, false), shortcut(key(',', 'm'), true, false)]).toEqual(['options', 'options'])
     expect([shortcut(key(',', 'c'), false, true), shortcut(key(','), false, false)]).toEqual([undefined, undefined])
