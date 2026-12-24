@@ -1057,6 +1057,34 @@
   // What was changed in the site's CSS is put back once a page has it.
   if (window === top) for (const [at, kind] of [[document, 'DOMContentLoaded'], [window, 'load']]) at.addEventListener(kind, () => report(JSON.stringify({ styled: true })), { once: true })
 
+  // How fast the page was. The browser keeps the first of these, and tells the rest to whoever
+  // asks, a moment later.
+  async function speed() {
+    const [page] = performance.getEntriesByType('navigation')
+    const seen = { 'largest-contentful-paint': [], 'layout-shift': [] }
+    const observers = Object.keys(seen).map((type) => {
+      const observer = new PerformanceObserver((list) => seen[type].push(...list.getEntries()))
+      observer.observe({ type, buffered: true })
+      return observer
+    })
+    await new Promise((done) => setTimeout(done, 50))
+    for (const observer of observers) observer.disconnect()
+    // What moves within a second of the last counts as one, for five at most, and the worst counts.
+    let [jumps, sum, began, last] = [0, 0, 0, -Infinity]
+    for (const { startTime, value, hadRecentInput } of seen['layout-shift']) {
+      if (hadRecentInput) continue
+      if (startTime - last > 1000 || startTime - began > 5000) [sum, began] = [0, startTime]
+      last = startTime
+      sum += value
+      jumps = Math.max(jumps, sum)
+    }
+    return {
+      answer: page?.responseStart ?? 0, loaded: page?.loadEventEnd ?? 0, jumps,
+      first: performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0,
+      largest: seen['largest-contentful-paint'].at(-1)?.startTime ?? 0,
+    }
+  }
+
   // Brings the first element that a selector finds into sight.
   function bring(selector) {
     let element
@@ -1128,6 +1156,7 @@
     bring,
     dress,
     sideways,
+    speed,
     pointAt: afresh(pointAt),
     pointLayer: afresh(pointLayer),
     layers: afresh(layers),

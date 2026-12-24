@@ -194,6 +194,49 @@ export interface Event {
 }
 
 /**
+ * Fetched is what came of it in one pane. It is answered once the first of the answer came, and
+ * stays that if the page's script never reads the rest.
+ */
+export interface Fetched {
+    "pane": number;
+
+    /**
+     * "waiting", "answered", "done" or "failed".
+     */
+    "state": string;
+
+    /**
+     * Why it failed, in the browser's words.
+     */
+    "why": string;
+
+    /**
+     * Zero if there was no answer.
+     */
+    "status": number;
+
+    /**
+     * In bytes, as it came over the network.
+     */
+    "size": number;
+
+    /**
+     * The browser had it already.
+     */
+    "cached": boolean;
+
+    /**
+     * Milliseconds after the page was asked for.
+     */
+    "began": number;
+
+    /**
+     * Milliseconds, so far as is known. Zero while it waits.
+     */
+    "took": number;
+}
+
+/**
  * Fits is whether a pane's page is as wide as the pane.
  */
 export interface Fits {
@@ -415,6 +458,31 @@ export interface Question {
 }
 
 /**
+ * Request is something that the pages asked for. It is only kept until they load again, and is
+ * never written anywhere.
+ */
+export interface Request {
+    "id": number;
+    "method": string;
+    "address": string;
+
+    /**
+     * The end of the address.
+     */
+    "name": string;
+
+    /**
+     * As the browser has it, such as "Script", "Image" or "Fetch".
+     */
+    "kind": string;
+
+    /**
+     * By whom. The same from several panes is one request.
+     */
+    "by": Fetched[] | null;
+}
+
+/**
  * Ruled is a rule of the site's own CSS that has a say in what is picked.
  */
 export interface Ruled {
@@ -485,6 +553,41 @@ export interface Shape {
      * What its CSS comes to.
      */
     "styles": Style[] | null;
+}
+
+/**
+ * Speed is how fast a pane's page was. The panes load at the same time and share what the browser
+ * keeps, so this compares them, and says little of a visitor's own wait. What hasn't happened is
+ * zero, and the times are milliseconds after the page was asked for.
+ */
+export interface Speed {
+    "pane": number;
+
+    /**
+     * As a Shape has it.
+     */
+    "problem": string;
+
+    /**
+     * The first byte came.
+     */
+    "answer": number;
+
+    /**
+     * The first text or picture showed.
+     */
+    "first": number;
+
+    /**
+     * The largest one did.
+     */
+    "largest": number;
+    "loaded": number;
+
+    /**
+     * How much the page moved by itself, as Cumulative Layout Shift.
+     */
+    "jumps": number;
 }
 
 /**

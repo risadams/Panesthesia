@@ -14,7 +14,10 @@
   import Icon from './lib/Icon.svelte'
   import { newestOnly } from './lib/input'
   import Inspector from './lib/Inspector.svelte'
+  import Network from './lib/Network.svelte'
+  import Speed from './lib/Speed.svelte'
   import Tree from './lib/Tree.svelte'
+  import type { Tabs } from './lib/Bench.svelte'
   import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
   import PaneList from './lib/PaneList.svelte'
   import PaneView from './lib/PaneView.svelte'
@@ -265,8 +268,16 @@
 
   let agent = $state.raw<State>()
   /** What the bench at the bottom shows, if it is open. */
-  let bench = $state<'console' | 'agent'>()
+  let bench = $state<'Console' | 'Network' | 'Speed' | 'agent'>()
   const flip = (which: typeof bench) => (bench = bench === which ? undefined : which)
+  // Debug opens the one that was open last.
+  const DEBUG = ['Console', 'Network', 'Speed'] as const
+  let debug = $state<(typeof DEBUG)[number]>('Console')
+  const debugs = $derived(bench !== undefined && bench !== 'agent')
+  const tabs: Tabs = {
+    names: [...DEBUG],
+    turn: (to) => (bench = debug = DEBUG.find((name) => name === to) ?? 'Console'),
+  }
   $effect(() => {
     const stop = Events.On('agent', ({ data }) => void (agent = data))
     void AgentService.State().then((state) => (agent ??= state))
@@ -345,11 +356,11 @@
   $effect(() =>
     Events.On('logged', ({ data }) => {
       errors = data
-      if (bench === 'console') listen(undefined)
+      if (bench === 'Console') listen(undefined)
     }),
   )
   $effect(() => {
-    if (bench === 'console') listen(undefined)
+    if (bench === 'Console') listen(undefined)
   })
 
   function attempt(work: Promise<unknown>) {
@@ -457,7 +468,8 @@
     all.push({ name: together ? 'Stop moving together' : 'Move together', words: 'sync scroll', go: () => (together = !together) })
     all.push({ name: lists ? 'Hide the list of panes' : 'List the panes', words: 'show side', go: () => (lists = !lists) })
     if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect(true)) })
-    all.push({ name: bench === 'console' ? 'Hide the console' : 'Show the console', words: 'debug errors log script javascript', go: () => flip('console') })
+    const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load' }
+    for (const name of DEBUG) all.push({ name: bench === name ? `Hide ${name.toLowerCase()}` : `Show ${name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
     if (agent) {
       all.push({ name: bench === 'agent' ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => flip('agent') })
       if (agent.on) all.push({ name: 'Stop the agent', words: 'claude mcp', go: () => attempt(AgentService.Stop()) })
@@ -517,7 +529,7 @@
     <button aria-pressed={inspects} aria-label={changes.length > 0 ? `Build, ${changes.length === 1 ? '1 rule' : `${changes.length} rules`} changed` : 'Build'} disabled={browser !== 'ready'} onclick={() => inspect(!inspects)}>
       <Icon name="build" size={24} />Build{#if changes.length > 0}<b class="count">{changes.length}</b>{/if}
     </button>
-    <button aria-pressed={bench === 'console'} aria-label={errors > 0 ? `Debug, ${errors === 1 ? '1 error' : `${errors} errors`}` : 'Debug'} onclick={() => flip('console')}>
+    <button aria-pressed={debugs} aria-label={errors > 0 ? `Debug, ${errors === 1 ? '1 error' : `${errors} errors`}` : 'Debug'} onclick={() => (bench = debugs ? undefined : debug)}>
       <Icon name="debug" size={24} />Debug{#if errors > 0}<b class="count">{errors > 99 ? '99+' : errors}</b>{/if}
     </button>
     {#if agent}
@@ -706,8 +718,12 @@
     {/if}
   </div>
 
-  {#if bench === 'console'}
-    <Console {panes} {focus} {lines} {pick} {attempt} close={() => (bench = undefined)} />
+  {#if bench === 'Console'}
+    <Console {panes} {focus} {lines} {tabs} {pick} {attempt} close={() => (bench = undefined)} />
+  {:else if bench === 'Network'}
+    <Network {panes} {tabs} {pick} close={() => (bench = undefined)} />
+  {:else if bench === 'Speed'}
+    <Speed {panes} {tabs} {pick} close={() => (bench = undefined)} />
   {:else if agent && bench === 'agent'}
     <Agent {agent} {attempt} close={() => (bench = undefined)} />
   {/if}

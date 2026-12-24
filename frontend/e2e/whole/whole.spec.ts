@@ -98,6 +98,16 @@ test('a page opens in six panes, moves together, and an agent tries CSS in it', 
     await expect(inspector.getByRole('cell', { name: '200 × 100' })).toHaveCount(6)
     await inspector.getByRole('button', { name: 'Close the inspector' }).click()
 
+    // What the pages fetched is one list too: the page itself, and what each sent when it was pressed.
+    await page.getByRole('button', { name: 'Network', exact: true }).click()
+    const asked = page.getByRole('region', { name: 'Requests' }).getByRole('row')
+    await expect(asked.filter({ hasText: 'Document' })).toHaveText(/200.*Every pane/)
+    await expect(asked.filter({ hasText: 'POST' }).first()).toBeVisible()
+    await page.getByRole('button', { name: 'Speed', exact: true }).click()
+    // The browser stops looking for the largest item once a page is pressed, so this takes a fresh one.
+    await page.getByRole('button', { name: 'Reload' }).click()
+    await expect(page.getByRole('region', { name: 'How fast the page was' }).getByRole('row').filter({ hasText: 'Largest item' }).getByRole('cell')).toHaveText(Array(6).fill(/^[\d.]+ m?s$/))
+
     // An agent connects with what the window shows, as one written in Node does.
     await page.getByRole('button', { name: 'Agent', exact: true }).click()
     await page.getByRole('button', { name: 'Let an agent connect' }).click()

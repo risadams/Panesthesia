@@ -222,6 +222,7 @@ func (p *page) tellFrames(ctx context.Context, hear func(frame *chromium.Page)) 
 			_ = frame.Send(attach.method, attach.params)
 			_ = frame.Send("Runtime.enable", nil)
 			_ = frame.Send("Log.enable", nil)
+			_ = frame.Send(watching.method, watching.params)
 			for _, setting := range settings {
 				_ = frame.Send(setting.method, setting.params)
 			}

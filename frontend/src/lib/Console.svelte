@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Service as Panes, type Line, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
-  import Bench from './Bench.svelte'
+  import Bench, { type Tabs } from './Bench.svelte'
   import { nameOf } from './devices'
 
   interface Props {
@@ -8,12 +8,13 @@
     /** The pane that has the canvas to itself, if one has. A script is only run in that. */
     focus?: number
     lines: Line[]
+    tabs: Tabs
     pick: (id: number) => void
     attempt: (work: Promise<unknown>) => void
     close: () => void
   }
 
-  const { panes, focus, lines, pick, attempt, close }: Props = $props()
+  const { panes, focus, lines, tabs, pick, attempt, close }: Props = $props()
 
   const KINDS: Record<string, string> = { error: 'Error', warning: 'Warning', log: 'Log', run: 'Run', answer: 'Answer' }
 
@@ -70,7 +71,7 @@
   }
 </script>
 
-<Bench title="Console" about="Every pane, since its page was loaded" {close}>
+<Bench title="Console" about="Every pane, since its page was loaded" {tabs} {close}>
   {#snippet controls()}
     <div class="group" role="group" aria-label="Console shows">
       <button aria-pressed={!onlyErrors} onclick={() => (onlyErrors = false)}>Everything</button>
