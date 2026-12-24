@@ -971,6 +971,36 @@ export interface Usage {
 }
 
 /**
+ * Watched is the folder whose changes load the panes again.
+ */
+export interface Watched {
+    /**
+     * Empty if none is watched.
+     */
+    "folder": string;
+
+    /**
+     * What changed last, in the folder's own terms. A few of them at most.
+     */
+    "changed": string[] | null;
+
+    /**
+     * How many others did.
+     */
+    "more": number;
+
+    /**
+     * Whether only stylesheets were loaded again, in every pane.
+     */
+    "styles": boolean;
+
+    /**
+     * Why it is no longer watched, if that wasn't asked for.
+     */
+    "problem": string;
+}
+
+/**
  * Where is how a rule is found, in any pane and after the page has loaded again.
  */
 export interface Where {

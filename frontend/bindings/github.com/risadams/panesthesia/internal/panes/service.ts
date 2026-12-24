@@ -358,6 +358,13 @@ export function Unstore(id: number, item: $models.Item): $CancellablePromise<voi
 }
 
 /**
+ * Unwatch ends it.
+ */
+export function Unwatch(): $CancellablePromise<void> {
+    return $Call.ByID(1461943299);
+}
+
+/**
  * UseSet has the panes be those of a set, and opens its page if it has one. It returns the panes. Those
  * that are there already are changed rather than closed, so that their pages stay as they are.
  */
@@ -370,4 +377,19 @@ export function UseSet(name: string): $CancellablePromise<$models.Pane[] | null>
  */
 export function UseTools(events: $models.Event[] | null): $CancellablePromise<void> {
     return $Call.ByID(1255486353, events);
+}
+
+/**
+ * Watch asks for the folder a site is made in, and loads the panes again whenever something in it
+ * changes. If none is chosen, everything stays as it was.
+ */
+export function Watch(): $CancellablePromise<$models.Watched> {
+    return $Call.ByID(158906254);
+}
+
+/**
+ * Watched returns the folder that is watched.
+ */
+export function Watched(): $CancellablePromise<$models.Watched> {
+    return $Call.ByID(1610538127);
 }

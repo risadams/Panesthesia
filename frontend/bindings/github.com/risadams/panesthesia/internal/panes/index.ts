@@ -50,5 +50,6 @@ export type {
     Tip,
     Turn,
     Usage,
+    Watched,
     Where
 } from "./models.js";

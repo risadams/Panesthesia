@@ -40,6 +40,7 @@ func init() {
 	application.RegisterEvent[panes.Fits]("fitted")
 	application.RegisterEvent[int]("logged")
 	application.RegisterEvent[panes.Shape]("shaped")
+	application.RegisterEvent[panes.Watched]("watched")
 	application.RegisterEvent[panes.Marks]("marked")
 	application.RegisterEvent[int]("changed")
 	application.RegisterEvent[int]("grown")
@@ -67,6 +68,7 @@ func main() {
 		Tipped:      func(tip panes.Tip) { app.Event.Emit("tipped", tip) },
 		Fitted:      func(fits panes.Fits) { app.Event.Emit("fitted", fits) },
 		Marked:      func(marks panes.Marks) { app.Event.Emit("marked", marks) },
+		Watched:     func(watched panes.Watched) { app.Event.Emit("watched", watched) },
 		Shaped:      func(shape panes.Shape) { app.Event.Emit("shaped", shape) },
 		Fetched:     func(wrong int) { app.Event.Emit("fetched", wrong) },
 		Grown:       func(pane int) { app.Event.Emit("grown", pane) },

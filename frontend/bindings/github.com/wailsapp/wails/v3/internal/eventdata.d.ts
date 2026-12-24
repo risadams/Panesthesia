@@ -29,6 +29,7 @@ declare module "@wailsio/runtime" {
             "stopped": boolean;
             "tipped": panes$0.Tip;
             "untooled": boolean;
+            "watched": panes$0.Watched;
             "went": panes$0.Place;
         }
     }

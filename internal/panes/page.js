@@ -1181,6 +1181,43 @@
     return own.map(({ id }, at) => ({ id, rules: rulesOf(made[at], true) }))
   }
 
+  /**
+   * Loads the site's own stylesheets again, and leaves the page as it is. Says no if some of its CSS
+   * comes in a way that this wouldn't reach, and then the whole page has to be loaded.
+   */
+  async function restyle() {
+    const own = [...document.querySelectorAll('link[rel~="stylesheet" i][href]')].filter((link) => !link.disabled && URL.canParse(link.href) && new URL(link.href).hostname === location.hostname)
+    if (own.length === 0) return false
+    const imports = (sheet) => {
+      try {
+        return [...sheet.cssRules].some((rule) => rule instanceof CSSImportRule)
+      } catch {
+        return false // It is another site's.
+      }
+    }
+    if ([...document.styleSheets].some(imports)) return false
+    const apart = (element) => element.shadowRoot?.querySelector('link') || (/^i?frame$/.test(element.localName) && inside(element)) || kidsOf(element).some(apart)
+    if (apart(document.documentElement)) return false
+    // First the browser gets the new ones, and then the old ones go, or the page would be bare for a moment.
+    try {
+      const got = await Promise.all(own.map((link) => fetch(link.href, { cache: 'reload' })))
+      if (got.some(({ ok }) => !ok)) return false
+      await Promise.all(got.map((answer) => answer.arrayBuffer()))
+    } catch {
+      return false
+    }
+    const swapped = own.map((link) => {
+      const next = link.cloneNode()
+      const loaded = new Promise((done) => ['load', 'error'].forEach((kind) => next.addEventListener(kind, () => done(kind === 'load'), { once: true })))
+      link.after(next)
+      return loaded.then((well) => {
+        ;(well ? link : next).remove()
+        return well
+      })
+    })
+    return (await soon(Promise.all(swapped), 3000))?.every(Boolean) ?? false
+  }
+
   function rulesOf(from, applies) {
     const all = []
     for (const rule of from.cssRules) {
@@ -1562,6 +1599,7 @@
     unstore,
     head,
     pose,
+    restyle,
     check: afresh(check),
     links,
     marks: afresh(marks),
