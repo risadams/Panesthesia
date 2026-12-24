@@ -83,6 +83,20 @@ func (w *whereabouts) address() string {
 	return w.last.Address
 }
 
+// located waits until it is known where a pane is, if it has just gone somewhere. The browser says that
+// a page has come before anything can be read from it, so whoever has read something and then waits for
+// this has the address that it came from, or a later one.
+func (w *whereabouts) located() {
+	for end := time.Now().Add(swapping); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		w.mu.Lock()
+		busy := w.busy
+		w.mu.Unlock()
+		if !busy {
+			return
+		}
+	}
+}
+
 // Places returns where the panes are, for a window that wasn't there yet when they said so.
 func (s *Service) Places() []Place {
 	s.mu.Lock()
