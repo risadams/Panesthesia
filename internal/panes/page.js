@@ -974,6 +974,9 @@
     return shown(element) ? sketch(element) : { problem: 'hidden' }
   }
 
+  // What was changed in the site's CSS is put back once a page has it.
+  if (window === top) for (const [at, kind] of [[document, 'DOMContentLoaded'], [window, 'load']]) at.addEventListener(kind, () => report(JSON.stringify({ styled: true })), { once: true })
+
   // Brings the first element that a selector finds into sight.
   function bring(selector) {
     let element
@@ -1046,6 +1049,7 @@
     dress,
     sideways,
     pointAt: afresh(pointAt),
+    thePicked: () => (picked?.isConnected ? picked : null),
     shapeOf: afresh(shapeOf),
     site: () => location.origin,
   }

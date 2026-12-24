@@ -56,6 +56,7 @@ type Service struct {
 	kept      kept
 	console   console
 	picked    picked
+	edits     edits
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
 	sayMu sync.Mutex
@@ -84,6 +85,8 @@ type page struct {
 	fitting  fitting
 	shaping  shaping
 	reading  sync.Mutex // Held while its stylesheets are read.
+	sheetsMu sync.Mutex
+	sheets   []sheet // What the browser said of them since.
 
 	mu            sync.Mutex // Held while the pane or its capture changes, so that two changes never mix.
 	pane          Pane
@@ -134,6 +137,9 @@ type Tell struct {
 	Fitted func(Fits)
 	// Shaped is called when what is picked has moved or changed in a pane.
 	Shaped func(Shape)
+	// Changed is called when a rule was changed or put back, or a page has it or not. Changes says
+	// what they are.
+	Changed func(rules int)
 	// Logged is called with how many errors the console has, when anything in it has changed.
 	Logged func(errors int)
 	// Followed is called when what a pane has to say about following another changes.

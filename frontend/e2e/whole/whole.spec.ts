@@ -80,6 +80,15 @@ test('a page opens in six panes, moves together, and an agent tries CSS in it', 
     const inspector = page.getByRole('complementary', { name: 'Inspector' })
     await expect(inspector.getByRole('heading', { name: 'button' })).toBeVisible()
     await expect(inspector.getByRole('cell', { name: '200 × 100' })).toHaveCount(6)
+    // Its CSS is changed in all of them, and put back.
+    const rule = inspector.getByRole('group', { name: 'button' })
+    await rule.getByRole('button', { name: 'height: 100px;' }).click()
+    await inspector.getByLabel('Line', { exact: true }).fill('height: 120px')
+    await page.keyboard.press('Enter')
+    await expect(inspector.getByRole('cell', { name: '200 × 120' })).toHaveCount(6)
+    await expect(rule.getByText('height: 120px;')).toBeVisible()
+    await inspector.getByRole('button', { name: 'Undo the change to button' }).click()
+    await expect(inspector.getByRole('cell', { name: '200 × 100' })).toHaveCount(6)
     await inspector.getByRole('button', { name: 'Close the inspector' }).click()
 
     // An agent connects with what the window shows, as one written in Node does.

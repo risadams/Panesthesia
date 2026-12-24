@@ -40,6 +40,13 @@ export function Change(pane: $models.Pane): $CancellablePromise<void> {
 }
 
 /**
+ * Changes returns what was changed, oldest first.
+ */
+export function Changes(): $CancellablePromise<$models.Changed[] | null> {
+    return $Call.ByID(4238855136);
+}
+
+/**
  * ClearConsole forgets it.
  */
 export function ClearConsole(): $CancellablePromise<void> {
@@ -51,6 +58,13 @@ export function ClearConsole(): $CancellablePromise<void> {
  */
 export function Console(): $CancellablePromise<$models.Line[] | null> {
     return $Call.ByID(4184064268);
+}
+
+/**
+ * Edit changes a rule for what is picked, in every pane whose page has it.
+ */
+export function Edit(id: number, where: $models.Where, change: $models.Change): $CancellablePromise<void> {
+    return $Call.ByID(2458435899, id, where, change);
 }
 
 /**
@@ -122,6 +136,21 @@ export function Point(id: number, x: number, y: number, pick: boolean): $Cancell
  */
 export function Remove(id: number): $CancellablePromise<void> {
     return $Call.ByID(3958338299, id);
+}
+
+/**
+ * Revert puts a rule back as it was in the site's own CSS. 0 does it to all of them.
+ */
+export function Revert(id: number): $CancellablePromise<void> {
+    return $Call.ByID(1373863217, id);
+}
+
+/**
+ * Rules returns the rules of the site's own CSS that have a say in what is picked, as they are in
+ * one pane. The one that wins is first.
+ */
+export function Rules(id: number): $CancellablePromise<$models.Ruled[] | null> {
+    return $Call.ByID(118698926, id);
 }
 
 /**

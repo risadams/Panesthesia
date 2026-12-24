@@ -62,6 +62,62 @@ export interface Box {
 }
 
 /**
+ * Change is what is done to a rule: a line is turned off or on, rewritten, taken out or added.
+ */
+export interface Change {
+    /**
+     * Which of the declarations, from 0, or -1 for a new one.
+     */
+    "line": number;
+
+    /**
+     * What it says from now on, such as "color: red". Empty takes it out.
+     */
+    "text": string;
+    "off": boolean;
+}
+
+/**
+ * Changed is a rule that was changed in the inspector.
+ */
+export interface Changed {
+    "id": number;
+    "file": string;
+    "line": number;
+    "around": string[] | null;
+    "selector": string;
+
+    /**
+     * The declarations that it has now, and hadn't.
+     */
+    "now": string[] | null;
+
+    /**
+     * Those that it had, and hasn't now.
+     */
+    "gone": string[] | null;
+
+    /**
+     * The panes whose pages don't have the rule, of those that are awake.
+     */
+    "missing": number[] | null;
+}
+
+/**
+ * Declaration is a line of a rule.
+ */
+export interface Declaration {
+    "name": string;
+    "value": string;
+    "off": boolean;
+
+    /**
+     * The browser doesn't understand it.
+     */
+    "wrong": boolean;
+}
+
+/**
  * Element is something in a page, and what it is in every pane that is awake.
  */
 export interface Element {
@@ -317,6 +373,36 @@ export interface Question {
 }
 
 /**
+ * Ruled is a rule of the site's own CSS that has a say in what is picked.
+ */
+export interface Ruled {
+    "where": Where;
+
+    /**
+     * The name of its file, "the page" or "a script".
+     */
+    "file": string;
+    "address": string;
+
+    /**
+     * From 1. Zero if it was made by a script.
+     */
+    "line": number;
+
+    /**
+     * What it only holds in, such as "@media (min-width: 640px)", from the outside.
+     */
+    "around": string[] | null;
+    "selector": string;
+
+    /**
+     * It can't be changed here.
+     */
+    "fixed": boolean;
+    "declarations": Declaration[] | null;
+}
+
+/**
  * Said is how often a pane said a line.
  */
 export interface Said {
@@ -392,4 +478,26 @@ export interface Turn {
      * The names of the files that say so, or "the page" for the page's own.
      */
     "files": string[] | null;
+}
+
+/**
+ * Where is how a rule is found, in any pane and after the page has loaded again.
+ */
+export interface Where {
+    "site": string;
+
+    /**
+     * Its address, without what comes after a question mark.
+     */
+    "sheet": string;
+
+    /**
+     * The rule as it is written, up to its first line.
+     */
+    "head": string;
+
+    /**
+     * How many like it come before.
+     */
+    "nth": number;
 }

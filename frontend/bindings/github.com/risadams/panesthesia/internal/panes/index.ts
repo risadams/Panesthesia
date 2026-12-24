@@ -10,6 +10,9 @@ export type {
     Answer,
     Ask,
     Box,
+    Change,
+    Changed,
+    Declaration,
     Element,
     Event,
     Fits,
@@ -19,9 +22,11 @@ export type {
     Pane,
     Place,
     Question,
+    Ruled,
     Said,
     Shape,
     Style,
     Tip,
-    Turn
+    Turn,
+    Where
 } from "./models.js";

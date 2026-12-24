@@ -19,6 +19,11 @@ export const Agent = "agent";
 export const Asked = "asked";
 
 /**
+ * Name of the custom event "changed".
+ */
+export const Changed = "changed";
+
+/**
  * Name of the custom event "fitted".
  */
 export const Fitted = "fitted";

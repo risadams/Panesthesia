@@ -1,8 +1,10 @@
 <script lang="ts">
-  import type { Element, Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Clipboard } from '@wailsio/runtime'
+  import { Service as Panes, type Changed, type Element, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import { nameOf } from './devices'
   import Icon from './Icon.svelte'
-  import { differences, telling } from './inspect'
+  import { cssOf, differences, telling } from './inspect'
+  import Rules from './Rules.svelte'
 
   interface Props {
     /** Those that are awake. */
@@ -11,6 +13,10 @@
     used?: number
     /** What is picked, if anything is. */
     element?: Element
+    /** The rules that were changed. */
+    changes: Changed[]
+    /** Does something, and says so if it fails. */
+    attempt: (work: Promise<unknown>) => void
     /** Whether the next press in a pane picks. */
     aiming: boolean
     aim: (on: boolean) => void
@@ -18,7 +24,7 @@
     close: () => void
   }
 
-  const { panes, used, element, aiming, aim, pick, close }: Props = $props()
+  const { panes, used, element, changes, attempt, aiming, aim, pick, close }: Props = $props()
 
   const PROBLEMS: Record<string, string> = {
     missing: 'Not in this pane',
@@ -44,6 +50,21 @@
     if (all.length === 2 && all[0] === all[1]) all.pop()
     return all.join(' ')
   }
+  // How it looks says when its rules may be others. Where it is doesn't.
+  const stamp = $derived(`${element?.name} ${element?.path?.join()} ${shape?.styles?.map(({ value }) => value).join()}`)
+
+  const css = $derived(cssOf(changes))
+  let copied = $state('')
+  async function copy() {
+    await Clipboard.SetText(css)
+    copied = css
+  }
+  // They are put back on other panes too, and the rules here are read again.
+  let undone = $state(0)
+  async function revert(id: number) {
+    await Panes.Revert(id)
+    undone++
+  }
   const inner = (whole: number, scale: number, from: number, to: number) => round(whole / scale - from - to)
 </script>
 
@@ -53,6 +74,23 @@
     <button aria-pressed={aiming} onclick={() => aim(!aiming)}><Icon name="pick" size={16} />Pick an element</button>
     <button class="icon" aria-label="Close the inspector" title="Close" onclick={close}><Icon name="close" /></button>
   </header>
+  {#if changes.length > 0}
+    <section aria-label="Changes">
+      <h3>{changes.length === 1 ? '1 rule changed' : `${changes.length} rules changed`}</h3>
+      <p>In the panes only. No file is changed.</p>
+      {#each changes as { id, file, line, selector, missing } (id)}
+        <div class="change">
+          <code title="{file}{line ? `:${line}` : ''}">{selector}</code>
+          {#if missing?.length}<span class="wrong">{missing.length === panes.length ? "This page doesn't have it" : `Not in ${missing.map((pane) => paneOf(pane)?.width).join(', ')}`}</span>{/if}
+          <button aria-label="Undo the change to {selector}" onclick={() => attempt(revert(id))}>Undo</button>
+        </div>
+      {/each}
+      <div class="all">
+        <button onclick={() => attempt(copy())}>{copied === css ? 'Copied' : 'Copy the CSS'}</button>
+        {#if changes.length > 1}<button onclick={() => attempt(revert(0))}>Undo all</button>{/if}
+      </div>
+    </section>
+  {/if}
   {#if !element?.name}
     <p>{aiming ? 'Press anything in a pane, and it is found in the others too.' : 'Nothing is picked.'}</p>
     {#if element && shapes[0]?.problem}<p class="wrong">{PROBLEMS[shapes[0].problem]}, so it can't be picked.</p>{/if}
@@ -78,6 +116,13 @@
             </div>
           </div>
         </div>
+      </section>
+    {/if}
+
+    {#if shape}
+      <section aria-label="Its CSS">
+        <h3>Its CSS <span class="number">{paneOf(shape.pane)?.width}</span></h3>
+        <Rules pane={shape.pane} stamp="{stamp} {undone}" {attempt} />
       </section>
     {/if}
 
@@ -184,6 +229,27 @@
     margin: 0;
     font: 500 15px/22px var(--code);
     overflow-wrap: anywhere;
+  }
+
+  .change,
+  .all {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-block-start: 6px;
+  }
+
+  .change code {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .change .wrong {
+    font-size: 14px;
   }
 
   .path {
