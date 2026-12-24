@@ -91,7 +91,9 @@ func (s *Service) Resume(ctx context.Context) (string, error) {
 	}()
 	var err error
 	if address != "" {
-		_, err = s.Open(ctx, address)
+		var full string
+		full, err = s.Open(ctx, address)
+		address = cmp.Or(full, address)
 	}
 	gone := <-watched
 	if missing != "" {

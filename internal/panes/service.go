@@ -66,6 +66,7 @@ type Service struct {
 	sets         sets
 	folder       folderWatch
 	samples      samples
+	served       served
 	certificates certificates
 	sight        atomic.Pointer[setting] // How the pages are seen, if that isn't as they are.
 
@@ -188,6 +189,7 @@ func NewService(find func() (chromium.Installed, error), folder string, tell Tel
 	s.network.clear()
 	s.kept.path = filepath.Join(folder, "panes.json")
 	s.sets.path = filepath.Join(folder, "sets.json")
+	s.served.path = filepath.Join(folder, "folders.json")
 	s.samples.folder = filepath.Join(folder, "samples")
 	s.options.path = filepath.Join(folder, "options.json")
 	s.begin()
@@ -372,10 +374,21 @@ func (s *Service) page(id int) (*page, error) {
 // Open goes to an address in every pane that is awake, and returns the address in full. It doesn't wait for
 // the pages to load.
 func (s *Service) Open(ctx context.Context, typed string) (string, error) {
+	if folder, page, is := onDisk(typed); is {
+		return s.openPath(ctx, folder, page)
+	}
 	full, err := address(typed)
 	if err != nil {
 		return "", err
 	}
+	if full, err = s.served.again(full); err != nil {
+		return "", err
+	}
+	return s.goTo(ctx, full)
+}
+
+// goTo opens an address in every pane.
+func (s *Service) goTo(ctx context.Context, full string) (string, error) {
 	pages := s.awake()
 	s.loadAgain()
 	s.certificates.askAgain()
@@ -514,5 +527,6 @@ func (s *Service) ServiceShutdown() error {
 		browser.Close()
 	}
 	s.samples.clear()
+	s.served.close()
 	return nil
 }
