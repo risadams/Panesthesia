@@ -1,12 +1,13 @@
 <script lang="ts">
   import { devicePixelRatio } from 'svelte/reactivity/window'
-  import { Service as Panes, type Ask, type Pane, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Pane, type Shape, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import { painter, type Picture } from './frames'
   import { across, ROOMY } from './layout'
   import { inputQueue, newestOnly, pointerEvent, type PaneEvent } from './input'
   import { nameOf } from './devices'
   import Icon from './Icon.svelte'
   import PaneSettings from './PaneSettings.svelte'
+  import Outline from './Outline.svelte'
   import Picker from './Picker.svelte'
   import Ruler from './Ruler.svelte'
   import Suggestions from './Suggestions.svelte'
@@ -54,13 +55,22 @@
     tip: string
     /** Asks for the pane to be something else. It is once `pane` says so. */
     change: (part: Partial<Pane>) => Promise<void>
+    /** Whether a press picks what is under it, and moving shows what that would be. */
+    aiming: boolean
+    /** Says where the pointer is while it does, in the pane's pixels, or that it has left. */
+    point: (at: { x: number; y: number; pick: boolean } | undefined) => void
+    /** What the pointer is on, and what that is called if it is in this pane. */
+    pointed?: Shape
+    pointedName?: string
+    /** What is picked, as it is here. */
+    shape?: Shape
     /** Whether it has the canvas to itself. */
     alone: boolean
     focus: () => void
     remove: () => void
   }
 
-  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, alone, focus, remove }: Props = $props()
+  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -166,6 +176,7 @@
 
   function pass(kind: string, event: MouseEvent) {
     const passed = pointerEvent(kind, event, canvas, pane.width, pane.height)
+    if (aiming && kind === 'move') return point({ x: passed.x ?? 0, y: passed.y ?? 0, pick: false })
     if (kind === 'press' || kind === 'release') passed.clicks = clicks
     send(passed)
   }
@@ -173,11 +184,18 @@
   let typing = $state({ x: 0, y: 0 })
   let pressed = { at: 0, x: 0, y: 0, button: -1 }
 
+  // The page hears nothing of a press that picks, nor of its end.
+  let picking = false
   function press(event: PointerEvent) {
     event.preventDefault()
     if (event.button > 2) return // The window's own, for back and forward.
     if (ask) answered()
     use()
+    if (aiming) {
+      const { x = 0, y = 0 } = pointerEvent('move', event, canvas, pane.width, pane.height)
+      picking = true
+      return point({ x, y, pick: true })
+    }
     held = true
     // The pointer stays with the pane while a button is down, so a drag can leave it and return.
     canvas.setPointerCapture(event.pointerId)
@@ -197,6 +215,7 @@
   function release(event: PointerEvent) {
     if (event.button > 2) return
     held = event.buttons !== 0
+    if (picking) return void (picking = held)
     pass('release', event)
   }
 
@@ -255,7 +274,9 @@
         onpointerdown={press}
         onpointerup={release}
         onpointercancel={() => (held = false)}
-        title={tip || undefined}
+        onpointerleave={() => aiming && point(undefined)}
+        class:aiming
+        title={(!aiming && tip) || undefined}
         onwheel={wheel}
         oncontextmenu={(event) => event.preventDefault()}
       ></canvas>
@@ -275,6 +296,12 @@
         {#key ask}
           <Picker {ask} {zoom} {held} {choose} done={close} />
         {/key}
+      {/if}
+      {#if shape || pointed}
+        <div class="over">
+          {#if shape && !shape.problem}<Outline {shape} scale={pixels.width / density / pane.width} />{/if}
+          {#if pointed && !pointed.problem}<Outline shape={pointed} scale={pixels.width / density / pane.width} name={pointedName} parts />{/if}
+        </div>
       {/if}
       <span class="status" role="status">{status}</span>
     </div>
@@ -418,6 +445,17 @@
     resize: none;
     overflow: hidden;
     pointer-events: none;
+  }
+
+  .over {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .aiming {
+    cursor: crosshair;
   }
 
   canvas {

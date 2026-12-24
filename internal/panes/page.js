@@ -915,6 +915,65 @@
     return { room: root.clientWidth, wide: stays || wide <= root.clientWidth + 1 ? 0 : wide }
   }
 
+  // Inspecting. One element is picked in every pane, and the window draws where it is and lists what
+  // it looks like.
+
+  const INSPECTED = [
+    'display', 'position', 'top', 'right', 'bottom', 'left', 'z-index', 'box-sizing', 'width', 'height', 'min-width', 'max-width', 'min-height', 'max-height',
+    'margin', 'padding', 'overflow', 'float', 'flex-direction', 'flex-wrap', 'flex', 'order', 'grid-template-columns', 'grid-template-rows', 'grid-column', 'grid-row',
+    'gap', 'columns', 'justify-content', 'justify-items', 'justify-self', 'align-content', 'align-items', 'align-self',
+    'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align', 'text-transform', 'text-decoration-line', 'white-space',
+    'color', 'background-color', 'background-image', 'border', 'border-radius', 'box-shadow', 'opacity', 'visibility', 'filter', 'transform', 'object-fit', 'aspect-ratio',
+  ]
+  const SIDES = ['top', 'right', 'bottom', 'left']
+
+  /** An element's tag, with its id or its first classes. */
+  function naming(element) {
+    if (element.id) return `${element.localName}#${plain(element.id, 60)}`
+    return element.localName + [...element.classList].slice(0, 3).map((name) => `.${plain(name, 60)}`).join('')
+  }
+
+  function sketch(element) {
+    const style = getComputedStyle(element)
+    const sides = (name) => SIDES.map((side) => parseFloat(style.getPropertyValue(name.replace('*', side))) || 0)
+    const styles = INSPECTED.map((name) => ({ name, value: plain(style.getPropertyValue(name), 300) })).filter(({ value }) => value)
+    return { box: boxOf(element), margin: sides('margin-*'), border: sides('border-*-width'), padding: sides('padding-*'), styles, scale: sight.scale }
+  }
+
+  // The one that is picked, for as long as the page has it.
+  let picked = null
+
+  /** What is at a point, and how another pane finds the same. Picking it has it be remembered. */
+  function pointAt(x, y, pick) {
+    const hit = through(x + sight.offsetLeft, y + sight.offsetTop)
+    if (!hit) return { problem: 'frame' }
+    const { element } = hit.roots.at(-1)
+    if (pick) picked = element
+    const path = hit.roots.flatMap(({ element }) => {
+      const above = []
+      for (let at = element.parentElement; at; at = at.parentElement) above.unshift(naming(at))
+      return [...above, naming(element)]
+    })
+    return { name: naming(element), path: path.slice(0, -1).slice(-4), wanted: describeHit(hit), shape: sketch(element) }
+  }
+
+  /** The element that another pane described. If it is picked, it is only looked for if it has gone. */
+  function shapeOf(wanted, pick, anew) {
+    let element = pick && !anew && picked?.isConnected ? picked : null
+    if (!element) {
+      const found = locate(wanted, false)
+      if (pick) picked = found.element ?? null
+      if (found.problem) return { problem: found.problem }
+      element = found.element
+      if (pick && anew) {
+        const box = boxOf(element)
+        const away = box.y + box.height <= 0 || box.x + box.width <= 0 || box.y >= sight.height * sight.scale || box.x >= sight.width * sight.scale
+        if (away) element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+      }
+    }
+    return shown(element) ? sketch(element) : { problem: 'hidden' }
+  }
+
   // Brings the first element that a selector finds into sight.
   function bring(selector) {
     let element
@@ -986,6 +1045,8 @@
     bring,
     dress,
     sideways,
+    pointAt: afresh(pointAt),
+    shapeOf: afresh(shapeOf),
     site: () => location.origin,
   }
 })()

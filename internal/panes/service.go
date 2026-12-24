@@ -55,6 +55,7 @@ type Service struct {
 	styles    styles
 	kept      kept
 	console   console
+	picked    picked
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
 	sayMu sync.Mutex
@@ -81,6 +82,7 @@ type page struct {
 	// pointing is held while the pointer is put where another pane has it.
 	pointing sync.Mutex
 	fitting  fitting
+	shaping  shaping
 	reading  sync.Mutex // Held while its stylesheets are read.
 
 	mu            sync.Mutex // Held while the pane or its capture changes, so that two changes never mix.
@@ -130,6 +132,8 @@ type Tell struct {
 	Tipped func(Tip)
 	// Fitted is called when a pane's page begins or stops scrolling sideways.
 	Fitted func(Fits)
+	// Shaped is called when what is picked has moved or changed in a pane.
+	Shaped func(Shape)
 	// Logged is called with how many errors the console has, when anything in it has changed.
 	Logged func(errors int)
 	// Followed is called when what a pane has to say about following another changes.
@@ -198,6 +202,7 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 		return nil, err
 	}
 	s.questions.clear()
+	s.Unpick()
 	s.ClearConsole() // Of what a browser that has gone had said.
 	s.browser, s.pages, s.clipboard, s.focus = browser, pages, clipboard, focus{}
 	go func() {
@@ -223,6 +228,7 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 		show: func(picture []byte) {
 			if !made.gone.Load() {
 				s.frames.put(pane.ID, picture)
+				s.reshape(made)
 			}
 		},
 		still: made.still,

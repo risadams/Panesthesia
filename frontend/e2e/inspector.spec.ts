@@ -1,0 +1,113 @@
+import type { Page } from '@playwright/test'
+import { say } from './backend'
+import { expect, test } from './support'
+
+const plain = { touch: false, scheme: '', motion: '', agent: '' }
+const panes = [
+  { ...plain, id: 1, width: 390, height: 844 },
+  { ...plain, id: 2, width: 1280, height: 800 },
+  { ...plain, id: 3, width: 1920, height: 1080 },
+]
+const shape = (pane: number, width: number, size: string) => ({
+  pane,
+  problem: '',
+  box: { x: 20, y: 40, width, height: 72 },
+  margin: [10, 20, 10, 20],
+  border: [1, 1, 1, 1],
+  padding: [5, 5, 5, 5],
+  scale: 1,
+  styles: [{ name: 'display', value: 'block' }, { name: 'font-size', value: size }, { name: 'position', value: 'static' }],
+})
+const absent = { pane: 3, problem: 'hidden', box: { x: 0, y: 0, width: 0, height: 0 }, margin: [0, 0, 0, 0], border: [0, 0, 0, 0], padding: [0, 0, 0, 0], scale: 0, styles: null }
+const shelf = { name: 'div.shelf', path: ['html', 'body', 'main#shop'], shapes: [shape(1, 350, '16px'), shape(2, 512, '20px'), absent] }
+const answers = { 'panes.Panes': panes, 'panes.Show': null, 'panes.Input': null, 'panes.Point': shelf }
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/frames?*', () => undefined) // Left waiting, as Go leaves it.
+})
+
+const inspector = (page: Page) => page.getByRole('complementary', { name: 'Inspector' })
+const outlines = (page: Page) => page.locator('main .outline')
+
+test('what is pressed is picked in every pane, and the page hears nothing of it', async ({ page, open }) => {
+  const backend = await open(answers)
+  const called = (name: string) => backend.calls.filter(([one]) => one === name)
+  await page.getByRole('button', { name: 'Build' }).click()
+  await expect(page.getByRole('button', { name: 'Pick an element' })).toHaveAttribute('aria-pressed', 'true')
+  const canvas = page.locator('main canvas').first()
+  const drawn = (await canvas.boundingBox())!
+  await page.mouse.move(drawn.x + drawn.width / 2, drawn.y + drawn.height / 2)
+  await expect(outlines(page)).toHaveCount(2) // It is hidden in the third.
+  await expect(outlines(page).first()).toHaveText('div.shelf 350 × 72')
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(inspector(page).getByRole('heading', { name: 'div.shelf' })).toBeVisible()
+  const [, pane, x, y, pick] = called('panes.Point').at(-1)! as [string, number, number, number, boolean]
+  expect([pane, pick]).toEqual([1, true])
+  expect(Math.abs(x - 195) + Math.abs(y - 422)).toBeLessThan(6)
+  expect(called('panes.Input')).toEqual([])
+
+  // It lies where the page has it, at the canvas's zoom.
+  const box = (await outlines(page).first().boundingBox())!
+  const scale = drawn.width / 390
+  expect(Math.abs(box.x - drawn.x - 20 * scale)).toBeLessThan(1.5)
+  expect(Math.abs(box.width - 350 * scale)).toBeLessThan(1.5)
+
+  // The pages have the pointer again.
+  await expect(page.getByRole('button', { name: 'Pick an element' })).toHaveAttribute('aria-pressed', 'false')
+  await canvas.click()
+  await expect.poll(() => called('panes.Input').length).toBeGreaterThan(0)
+})
+
+test('the inspector says what differs, and follows the pages', async ({ page, open }) => {
+  const backend = await open(answers)
+  await page.getByRole('button', { name: 'Build' }).click()
+  await page.locator('main canvas').first().click()
+  const about = inspector(page)
+  await expect(about.getByText('html › body › main#shop')).toBeVisible()
+  await expect(about.getByRole('row')).toHaveText([/390\s*350 × 72/, /1280\s*512 × 72/, /1920\s*Hidden/])
+  const differs = about.locator('dl', { hasText: 'font-size' }).first()
+  await expect(differs.locator('dd')).toHaveText([/16px\s*390/, /20px\s*1280/])
+  await expect(about.getByText('338 × 60')).toBeVisible()
+  await about.getByRole('button', { name: 'Pick Laptop' }).click()
+  await expect(about.getByText('500 × 60')).toBeVisible()
+
+  await say(page, 'shaped', shape(3, 512, '20px'))
+  await expect(about.getByRole('row').nth(2)).toHaveText(/1920\s*512 × 72/)
+  await expect(outlines(page)).toHaveCount(3)
+  await say(page, 'shaped', { ...absent, pane: 1, problem: 'missing' })
+  await expect(about.getByRole('row').first()).toHaveText(/390\s*Not in this pane/)
+
+  await about.getByRole('button', { name: 'Close the inspector' }).click()
+  await expect(outlines(page)).toHaveCount(0)
+  // Once when the window opened, and now.
+  await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Unpick').length).toBe(2)
+  await say(page, 'shaped', shape(1, 350, '16px'))
+  await expect(outlines(page)).toHaveCount(0)
+})
+
+test('it is opened, and stopped, with the keys', async ({ page, open }) => {
+  const backend = await open(answers)
+  await expect(page.getByRole('button', { name: 'Build' })).toBeEnabled()
+  await page.locator('main textarea').first().focus() // A page has the keys.
+  await page.keyboard.press('ControlOrMeta+Shift+C')
+  const pick = page.getByRole('button', { name: 'Pick an element' })
+  await expect(pick).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+  await expect(pick).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.press('ControlOrMeta+Shift+C')
+  await expect(pick).toHaveAttribute('aria-pressed', 'true')
+  const typed = () => backend.calls.filter(([name]) => name === 'panes.Input').flatMap(([, , events]) => (events as { kind: string; key: string }[]).filter(({ kind }) => kind === 'keydown').map(({ key }) => key))
+  expect(typed()).not.toContain('Escape')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect.poll(typed).toContain('Escape') // Once nothing is being picked, it is the page's.
+})
+
+test('what can not be picked is said, and another can be tried', async ({ page, open }) => {
+  await open({ ...answers, 'panes.Point': { name: '', path: null, shapes: [{ ...absent, pane: 1, problem: 'frame' }] } })
+  await page.getByRole('button', { name: 'Build' }).click()
+  await page.locator('main canvas').first().click()
+  await expect(inspector(page).getByText("In a frame from another site, so it can't be picked.")).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pick an element' })).toHaveAttribute('aria-pressed', 'true')
+})

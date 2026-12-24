@@ -20,6 +20,11 @@ describe('shortcut', () => {
     expect([is('ArrowLeft', 'a'), is('r', 'c'), is('c', 'm')]).toEqual([undefined, undefined, undefined])
   })
 
+  it('picks an element with the keys that a browser has for it', () => {
+    expect([shortcut(key('C', 'cs'), false, true), shortcut(key('C', 'ms'), true, true)]).toEqual(['inspect', 'inspect'])
+    expect([shortcut(key('c', 'c'), false, true), shortcut(key('c', 'm'), true, true)]).toEqual([undefined, undefined])
+  })
+
   it('leaves Control and K to a page that is typed in, and has another key that always finds a tool', () => {
     for (const [mac, held] of [[false, 'c'], [true, 'm']] as const) {
       expect([shortcut(key('k', held), mac, false), shortcut(key('k', held), mac, true)]).toEqual(['find', undefined])
