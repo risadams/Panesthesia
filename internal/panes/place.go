@@ -10,6 +10,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/risadams/panesthesia/internal/chromium"
 )
 
 // Place is where a pane is.
@@ -44,10 +46,26 @@ type history struct {
 }
 
 func (p *page) history(ctx context.Context) (history, error) {
-	var got history
-	err := p.Call(ctx, "Page.getNavigationHistory", nil, &got)
-	return got, err
+	ctx, cancel := context.WithTimeout(ctx, swapping)
+	defer cancel()
+	for {
+		var got history
+		err := p.Call(ctx, "Page.getNavigationHistory", nil, &got)
+		var refusal *chromium.Error
+		if !errors.As(err, &refusal) || !strings.Contains(refusal.Message, "active page") {
+			return got, err
+		}
+		select {
+		case <-ctx.Done():
+			return got, err
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
 }
+
+// swapping is how long a pane may be without a page. Another site has another process, and while the
+// browser goes from one to the other, it says that there is no active page.
+const swapping = 2 * time.Second
 
 // at returns the address of an entry, or nothing if there is none. The empty page that every pane
 // begins with is none.

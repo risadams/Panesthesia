@@ -199,3 +199,21 @@ func TestABrowserThatStops(t *testing.T) {
 		t.Error("it said that the browser stopped when it was closed")
 	}
 }
+
+// Another site has another process, and for a moment on the way there the browser has no page to ask.
+func TestGoingBackWhileAnotherSiteOpens(t *testing.T) {
+	ctx, s, site := running(t)
+	other := strings.Replace(site, "127.0.0.1", "localhost", 1)
+	if _, err := s.Open(ctx, site+"/text"); err != nil {
+		t.Fatal(err)
+	}
+	for round := range 12 {
+		if _, err := s.Open(ctx, other+"/text"); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Duration(round*8) * time.Millisecond)
+		if err := s.Go(ctx, "back"); err != nil {
+			t.Errorf("round %d: %v", round, err)
+		}
+	}
+}
