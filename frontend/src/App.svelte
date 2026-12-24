@@ -3,7 +3,7 @@
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Pane, type Place, type Question, type Set as Saved, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
   import { reason } from './lib/reason'
@@ -111,6 +111,7 @@
       void Panes.See(sight)
       void Panes.Mark(drawn)
       void recall()
+      void Panes.Watched().then((now) => (watched = now))
       Panes.Sets().then((all) => (sets = all ?? []), () => undefined) // Whoever saves or uses one is told why not.
       await Panes.Focus(0, 0, 0) // A window that is loaded again has forgotten which pane had it.
       browser = 'ready'
@@ -278,6 +279,26 @@
       panes = (await Panes.Panes().catch(() => undefined)) ?? panes // Some may be another by now.
     }
     if (!panes.some(({ id }) => id === used)) used = undefined
+  }
+
+  // A folder whose changes load the pages again.
+  let watched = $state.raw<Watched>()
+  const folder = $derived(watched?.folder.split(/[\\/]/).findLast(Boolean) ?? '')
+  $effect(() =>
+    Events.On('watched', ({ data }) => {
+      watched = data
+      if (data.problem) problem = reason(data.problem)
+      else say(`${(data.changed ?? []).join(', ')}${data.more > 0 ? ` and ${data.more} more` : ''} changed, so the ${data.styles ? 'styles' : 'pages'} loaded again.`)
+    }),
+  )
+  async function watch() {
+    if (watched?.folder) {
+      await Panes.Unwatch()
+      watched = undefined
+      return
+    }
+    watched = await Panes.Watch()
+    if (watched.folder) say(`The pages load again when something in ${folder} changes.`)
   }
 
   let adding = $state(false)
@@ -547,6 +568,7 @@
       for (const { group, all: devices } of DEVICES)
         for (const { name, pane } of devices) all.push({ name: `Add ${name}`, at: `${pane.width} × ${pane.height}`, words: `${group} new pane device`, go: () => void add(pane) })
       for (const { name, panes: those } of sets) all.push({ name: `Use the set ${name}`, at: (those ?? []).map(({ width }) => width).join(', '), words: 'saved workspace panes', go: () => void useSet(name) })
+      all.push({ name: folder ? `Stop watching ${folder}` : 'Watch a folder', at: folder ? '' : 'reload when files change', words: 'live hot reload refresh files save', go: () => attempt(watch()) })
       if (!focus) all.push({ name: 'Save or change sets of panes', words: 'workspace name rename remove keep', go: () => (choosing = true) })
       if (panes.length > 0) {
         all.push({ name: 'Every pane dark', words: 'night theme colour color scheme', go: () => everyPane({ scheme: 'dark' }) })
@@ -764,7 +786,8 @@
             <button aria-pressed={!chosen} title="As large as shows them all" onclick={() => (chosen = undefined)}>Fit</button>
           </div>
         {/if}
-        <label class="end"><input type="checkbox" bind:checked={together} /> Move together</label>
+        <button class="end" aria-pressed={folder !== ''} title={folder ? `${watched?.folder}. Press to stop` : 'Loads the pages again when a file of the site changes'} onclick={() => attempt(watch())}>{folder ? `Watching ${folder}` : 'Watch a folder'}</button>
+        <label><input type="checkbox" bind:checked={together} /> Move together</label>
       </div>
       {#if adding && !focus}
         <AddMenu
@@ -1127,11 +1150,14 @@
     text-align: center;
   }
 
-  .end {
+  .toolbar label {
     display: flex;
     flex: none;
     gap: 8px;
     align-items: center;
+  }
+
+  .end {
     margin-inline-start: auto;
   }
 

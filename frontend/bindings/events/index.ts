@@ -79,6 +79,11 @@ export const Tipped = "tipped";
 export const Untooled = "untooled";
 
 /**
+ * Name of the custom event "watched".
+ */
+export const Watched = "watched";
+
+/**
  * Name of the custom event "went".
  */
 export const Went = "went";

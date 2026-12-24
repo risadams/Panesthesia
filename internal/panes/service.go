@@ -62,6 +62,7 @@ type Service struct {
 	card      card
 	marked    marked
 	sets      sets
+	folder    folderWatch
 	sight     atomic.Pointer[setting] // How the pages are seen, if that isn't as they are.
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
@@ -145,6 +146,8 @@ type Tell struct {
 	Fitted func(Fits)
 	// Marked is called when what is marked has moved or changed in a pane.
 	Marked func(Marks)
+	// Watched is called when something in the folder that is watched has changed.
+	Watched func(Watched)
 	// Shaped is called when what is picked has moved or changed in a pane.
 	Shaped func(Shape)
 	// Grown is called when a pane's page has other elements than Layers last said, or is new.
@@ -487,6 +490,7 @@ func (p *page) still(ctx context.Context) ([]byte, error) {
 // ServiceShutdown stops the browser when the app quits.
 func (s *Service) ServiceShutdown() error {
 	s.keepNow()
+	s.Unwatch()
 	s.mu.Lock()
 	browser := s.browser
 	s.browser = nil
