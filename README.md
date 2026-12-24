@@ -38,7 +38,7 @@ Checking a page at every size means resizing a window, over and over, and missin
 
 ## Where it stands
 
-0.1.0, the first cut, joins up four proofs of the riskiest parts, and [all four have passed](docs/PLAN.md#the-four-proofs). There are no dates. A step is done when it meets its pass marks, and [the plan](docs/PLAN.md#steps) lists them.
+Everything is on its way to 0.1.0, in six steps that [the plan](docs/PLAN.md#steps) lists. The first two are done: the first cut, which joined up [four proofs of the riskiest parts](docs/PLAN.md#the-four-proofs), and the shell. Building and debugging is next. There are no dates. A step is done when it meets its pass marks.
 
 ## How it's put together
 
