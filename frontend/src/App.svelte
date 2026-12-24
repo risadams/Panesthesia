@@ -379,6 +379,26 @@
     work.catch((error: unknown) => (problem = reason(error)))
   }
 
+  /** Saves a picture of a pane's whole page, or of every pane's if none is given. */
+  let picturing = $state(false)
+  async function picture(id = 0) {
+    if (picturing) return
+    picturing = true
+    said = 'Taking the picture'
+    try {
+      const { files, cut, left } = await Panes.SavePages(id)
+      const parts = [files === 1 ? 'Saved the picture' : `Saved ${files} pictures`]
+      if (cut) parts.push('A page was too large to have all of it')
+      if (left > 0) parts.push(`${left === 1 ? '1 pane has' : `${left} panes have`} no page to picture`)
+      said = files > 0 ? parts.join('. ') : ''
+    } catch (error) {
+      said = ''
+      throw error
+    } finally {
+      picturing = false
+    }
+  }
+
   $effect(() => {
     if (panes.length > 0) void Panes.Together(panes.map(({ id }) => id).filter((id) => together && !alone.has(id)))
   })
@@ -482,6 +502,11 @@
     const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load', Stored: 'debug cookies local session storage indexeddb clear' }
     for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
     all.push({ name: `${bench === 'share' ? 'Hide' : 'Show'} how a link looks`, words: 'share social preview card og open graph twitter title description tags seo robots', go: () => flip('share') })
+    if (place?.address && usual) {
+      const { id } = usual
+      all.push({ name: 'Save a picture of the whole page', at: String(usual.width), words: 'screenshot capture full png export', go: () => attempt(picture(id)) })
+      if (shown.length > 1) all.push({ name: 'Save a picture of every whole page', words: 'screenshot capture full png export all panes', go: () => attempt(picture()) })
+    }
     if (browser === 'ready') all.push({ name: `${bench === 'devtools' ? 'Hide' : 'Show'} DevTools`, words: 'debug chrome edge browser elements sources breakpoint performance memory lighthouse', go: devtools })
     if (agent) {
       all.push({ name: bench === 'agent' ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => flip('agent') })
@@ -742,7 +767,7 @@
   {:else if bench === 'Stored'}
     <Stored pane={usual} {tabs} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'share'}
-    <Share pane={usual} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {attempt} close={() => (bench = undefined)} />
+    <Share pane={usual} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'devtools' && browser === 'ready'}
     <Tools
       panes={shown}

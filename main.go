@@ -75,6 +75,7 @@ func main() {
 				log.Print("opening a link in the system's browser failed") // Its address isn't for the log.
 			}
 		},
+		Save:     func(name string) (string, error) { return chooseWhere(app, window, name) },
 		Untooled: func() { app.Event.Emit("untooled", true) },
 		Followed: func(note panes.Note) { app.Event.Emit("followed", note) },
 	})
@@ -126,6 +127,22 @@ func main() {
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// chooseWhere asks where a file with the name given goes, or which folder several go in if it is empty.
+func chooseWhere(app *application.App, window *application.WebviewWindow, name string) (string, error) {
+	if name == "" {
+		dialog := app.Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true).CanCreateDirectories(true)
+		if window != nil {
+			dialog.AttachToWindow(window)
+		}
+		return dialog.PromptForSingleSelection()
+	}
+	dialog := app.Dialog.SaveFile().SetFilename(name).AddFilter("PNG picture", "*.png")
+	if window != nil {
+		dialog.AttachToWindow(window)
+	}
+	return dialog.PromptForSingleSelection()
 }
 
 // chooseFiles asks for files with the system's own dialog.

@@ -8,10 +8,18 @@
   let dialog: HTMLDialogElement
   const found = $derived(find(tools, query))
 
+  // The dialog says that it has closed a moment later than it does, when it may be wanted again.
+  let over = false
+  function done() {
+    if (!over) close()
+    over = true
+  }
+
   function take(tool: Tool | undefined) {
     if (!tool) return
     // Closing gives the keys back to where they were, and the tool may want them somewhere else.
     dialog.close()
+    done()
     tool.go()
   }
 
@@ -29,7 +37,7 @@
 </script>
 
 <!-- A press beside it is on the dialog itself, because the form fills it. -->
-<dialog aria-label="Find a tool" bind:this={dialog} onclose={close} onpointerdown={(event) => event.target === dialog && dialog.close()} {@attach open}>
+<dialog aria-label="Find a tool" bind:this={dialog} onclose={done} onpointerdown={(event) => event.target === dialog && dialog.close()} {@attach open}>
   <form
     onsubmit={(event) => {
       event.preventDefault()

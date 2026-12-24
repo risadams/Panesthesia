@@ -17,6 +17,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 - **What the pages fetch, and how fast they are.** Network, beside the console, lists each request once, with its answer, size and time, and names the panes that differ. Speed puts the usual measures of every pane side by side.
 - **What the site has stored.** Cookies, local storage and session storage in one list, with how much is in databases and caches. Remove one thing, or all of it.
 - **How a link looks.** Press Share for the title, description and picture that a link to the page shows, drawn as eight places would. Rewrite the words and watch them change, see which tags are missing or wrong, and copy the ones to add.
+- **Pictures of whole pages.** Save one pane's page from top to bottom, or every pane's at once, as PNG files. The pages stay where they are.
 - **The browser's own DevTools,** in the window, for the pane you choose. Breakpoints, performance recordings, memory and Lighthouse are all there. The links in them open in your everyday browser.
 - **One pane at a time.** Focus on a pane and it fills the canvas. The others sleep: their pages stop, and catch up when you show them again. They keep their memory.
 - **Each pane is its own device.** Its size, touch screen, colour scheme, motion and browser name are set separately.
@@ -26,7 +27,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 
 ## What doesn't yet
 
-- Pictures of a whole page. Those are [next](docs/PLAN.md#steps).
+- Checks for contrast, tap sizes, headings and the like. Those are [next](docs/PLAN.md#steps).
 - Saving sets of panes, and reloading when a file changes.
 - A script that opens an empty window and fills it, which some sign-in buttons do. Downloads are refused.
 - An agent can't press or type, and has to be connected again each time it's turned on.
@@ -45,7 +46,7 @@ Checking a page at every size means resizing a window, over and over, and missin
 
 ## Where it stands
 
-Everything is on its way to 0.1.0, in six steps that [the plan](docs/PLAN.md#steps) lists. The first three are done: the first cut, which joined up [four proofs of the riskiest parts](docs/PLAN.md#the-four-proofs), the shell, and building and debugging. Sharing is next. There are no dates. A step is done when it meets its pass marks.
+Everything is on its way to 0.1.0, in six steps that [the plan](docs/PLAN.md#steps) lists. The first four are done: the first cut, which joined up [four proofs of the riskiest parts](docs/PLAN.md#the-four-proofs), the shell, building and debugging, and sharing. Checking is next. There are no dates. A step is done when it meets its pass marks.
 
 ## How it's put together
 

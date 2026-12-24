@@ -627,6 +627,23 @@ export interface Said {
 }
 
 /**
+ * Saved is what came of saving pictures of whole pages.
+ */
+export interface Saved {
+    "files": number;
+
+    /**
+     * Whether a page went on after the end of its picture.
+     */
+    "cut": boolean;
+
+    /**
+     * How many panes had no page that could be pictured.
+     */
+    "left": number;
+}
+
+/**
  * Shape is what an element is in one pane.
  */
 export interface Shape {

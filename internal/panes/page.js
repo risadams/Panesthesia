@@ -583,6 +583,37 @@
     return to
   }
 
+  // For a picture of all of it a page goes to its top, and the browser gives it another size for a
+  // moment. Its scripts aren't to know.
+  let posing
+  for (const kind of ['scroll', 'scrollend', 'resize']) {
+    addEventListener(kind, (event) => posing && event.stopImmediatePropagation(), true)
+  }
+  const soon = (work, most) => Promise.race([work, new Promise((done) => setTimeout(done, most))])
+  const drawn = () => soon(new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))), 300)
+
+  /** Has the page be ready for a picture of all of it, or be as it was before. */
+  async function pose(on) {
+    if (!on) {
+      if (!posing) return false // Another page has come.
+      const { x, y, late } = posing
+      for (const image of late) image.loading = 'lazy'
+      scrollTo({ left: x, top: y, behavior: 'instant' })
+      await drawn()
+      posing = undefined
+      return true
+    }
+    // These are only fetched once they come near, and nothing will.
+    const late = [...document.querySelectorAll('img[loading="lazy" i]')].filter((image) => !image.complete)
+    posing = { x: scrollX, y: scrollY, late }
+    const loaded = late.map((image) => new Promise((done) => ['load', 'error'].forEach((kind) => image.addEventListener(kind, done, { once: true }))))
+    for (const image of late) image.loading = 'eager'
+    await soon(Promise.all(loaded), 5000)
+    scrollTo({ left: 0, top: 0, behavior: 'instant' })
+    await drawn()
+    return true
+  }
+
   if (window === top) {
     const scrolled = new Set()
     const tell = afresh(() => {
@@ -595,6 +626,7 @@
       scrolled.clear()
     })
     const note = ({ target }) => {
+      if (posing) return
       if (scrolled.size === 0) requestAnimationFrame(tell)
       scrolled.add(target === document || target === sight ? document.scrollingElement : target)
     }
@@ -1220,6 +1252,7 @@
     stored,
     unstore,
     head,
+    pose,
     pointAt: afresh(pointAt),
     pointLayer: afresh(pointLayer),
     layers: afresh(layers),

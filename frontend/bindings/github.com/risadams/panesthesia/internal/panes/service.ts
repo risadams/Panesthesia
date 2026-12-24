@@ -214,6 +214,14 @@ export function Run(script: string): $CancellablePromise<void> {
 }
 
 /**
+ * SavePages saves a picture of a pane's whole page, from top to bottom, wherever the user wants it. With
+ * no pane, which is zero, it saves one of every pane that is awake. The pages are left as they were.
+ */
+export function SavePages(id: number): $CancellablePromise<$models.Saved> {
+    return $Call.ByID(1578901070, id);
+}
+
+/**
  * Show says how large a pane is on the screen, in the screen's own pixels, and how many of those
  * make one of the window's. Zero stops its pictures, for a pane that is out of sight.
  */
