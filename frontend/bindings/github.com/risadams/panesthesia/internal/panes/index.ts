@@ -33,6 +33,7 @@ export type {
     Request,
     Ruled,
     Said,
+    Saved,
     Shape,
     Speed,
     Stored,

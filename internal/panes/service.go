@@ -150,6 +150,9 @@ type Tell struct {
 	Fetched func(wrong int)
 	// Logged is called with how many errors the console has, when anything in it has changed.
 	Logged func(errors int)
+	// Save asks where to put a file with the name given, or if that is empty which folder to put files
+	// in. It returns nothing if there is no wish to.
+	Save func(name string) (string, error)
 	// Linked is called with the address of a link that was followed in the browser's own DevTools.
 	Linked func(address string)
 	// Untooled is called when those closed by themselves.

@@ -14,11 +14,15 @@
     /** Where that is. */
     at: string
     loading: boolean
+    /** Whether pictures are being taken. */
+    picturing: boolean
+    /** Saves a picture of a pane's whole page, or of every pane's. */
+    picture: (id?: number) => void
     attempt: (work: Promise<unknown>) => void
     close: () => void
   }
 
-  const { pane, at, loading, attempt, close }: Props = $props()
+  const { pane, at, loading, picturing, picture, attempt, close }: Props = $props()
 
   const id = $derived(pane?.id)
   let head = $state.raw<Head>()
@@ -54,12 +58,12 @@
     const again = setInterval(() => look(of), 2000)
     return () => clearInterval(again)
   })
-  const picture = $derived(head?.picture)
+  const named = $derived(head?.picture)
   const address = $derived(head?.address)
   $effect(() => {
-    if (!id || picture === undefined || !address || loading) return
+    if (!id || named === undefined || !address || loading) return
     found = undefined
-    behind({ of: id, picture })
+    behind({ of: id, picture: named })
   })
 
   const drawn = $derived(found?.picture.number ? `/frames?card=${found.picture.number}` : '')
@@ -76,6 +80,11 @@
 
 <Bench title="Share" about="How a link to this page looks, as far as is known. Each place decides for itself" {close}>
   {#snippet controls()}
+    <span id="whole">Save the whole page</span>
+    <div class="group" role="group" aria-labelledby="whole">
+      <button disabled={!head || picturing} onclick={() => picture(id)}>{pane?.width ?? 'One pane'}</button>
+      <button disabled={!head || picturing} onclick={() => picture()}>Every pane</button>
+    </div>
     <div class="group" role="group" aria-label="Previews">
       <button aria-pressed={!night} onclick={() => (night = false)}>Light</button>
       <button aria-pressed={night} onclick={() => (night = true)}>Dark</button>

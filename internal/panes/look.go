@@ -177,6 +177,23 @@ func (p *page) interrupted() {
 
 // capture draws what a pane shows, at scale times its size. The page can't tell.
 func (p *page) capture(ctx context.Context, pane Pane, scale float64, as map[string]any) ([]byte, error) {
+	return p.captureAs(ctx, as, func(seen view) map[string]any {
+		return map[string]any{
+			"x": seen.X, "y": seen.Y, "width": float64(pane.Width) / seen.Scale, "height": float64(pane.Height) / seen.Scale,
+			"scale": scale * seen.Scale,
+		}
+	})
+}
+
+// view is what a pane shows of its page: from where, in the page's CSS pixels, and how much smaller.
+type view struct {
+	X     float64 `json:"pageX"`
+	Y     float64 `json:"pageY"`
+	Scale float64 `json:"scale"`
+}
+
+// captureAs draws the part of a page that clip chooses.
+func (p *page) captureAs(ctx context.Context, as map[string]any, clip func(seen view) map[string]any) ([]byte, error) {
 	p.drawing.one.Lock()
 	defer p.drawing.one.Unlock()
 	for {
@@ -184,7 +201,7 @@ func (p *page) capture(ctx context.Context, pane Pane, scale float64, as map[str
 		p.drawing.mu.Lock()
 		p.drawing.cancel = cancel
 		p.drawing.mu.Unlock()
-		data, err := p.captureOnce(once, pane, scale, as)
+		data, err := p.captureOnce(once, as, clip)
 		again := once.Err() != nil && ctx.Err() == nil
 		p.drawing.mu.Lock()
 		p.drawing.cancel = nil
@@ -201,25 +218,17 @@ func (p *page) capture(ctx context.Context, pane Pane, scale float64, as map[str
 	}
 }
 
-func (p *page) captureOnce(ctx context.Context, pane Pane, scale float64, as map[string]any) ([]byte, error) {
+func (p *page) captureOnce(ctx context.Context, as map[string]any, clip func(seen view) map[string]any) ([]byte, error) {
 	var metrics struct {
-		View struct {
-			X     float64 `json:"pageX"`
-			Y     float64 `json:"pageY"`
-			Scale float64 `json:"scale"`
-		} `json:"cssVisualViewport"`
+		View view `json:"cssVisualViewport"`
 	}
 	if err := p.Call(ctx, "Page.getLayoutMetrics", nil, &metrics); err != nil {
 		return nil, err
 	}
-	shrunk := metrics.View.Scale
-	if shrunk <= 0 || math.IsNaN(shrunk) {
-		shrunk = 1
+	if metrics.View.Scale <= 0 || math.IsNaN(metrics.View.Scale) {
+		metrics.View.Scale = 1
 	}
-	as["clip"] = map[string]any{
-		"x": metrics.View.X, "y": metrics.View.Y, "width": float64(pane.Width) / shrunk, "height": float64(pane.Height) / shrunk,
-		"scale": scale * shrunk,
-	}
+	as["clip"] = clip(metrics.View)
 	var picture struct {
 		Data string `json:"data"`
 	}
