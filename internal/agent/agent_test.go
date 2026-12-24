@@ -10,7 +10,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -40,7 +39,7 @@ func start(t *testing.T) (context.Context, *Service, string) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	t.Cleanup(cancel)
-	shown := panes.NewService(chromium.Find, filepath.Join(t.TempDir(), "profile"), panes.Tell{
+	shown := panes.NewService(chromium.Find, t.TempDir(), panes.Tell{
 		Copied: func(string) {}, Followed: func(panes.Note) {}, Asked: func(panes.Ask) {}, Tipped: func(panes.Tip) {},
 		Questioned: func(panes.Question) {}, Went: func(panes.Place) {}, Stopped: func() {}, Fitted: func(panes.Fits) {},
 		ChooseFiles: func(panes.Files) ([]string, error) { return nil, nil },

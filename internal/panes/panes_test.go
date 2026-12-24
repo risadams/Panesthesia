@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
@@ -110,7 +109,7 @@ func running(t *testing.T) (context.Context, *Service, string) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	t.Cleanup(cancel)
-	s := NewService(chromium.Find, filepath.Join(t.TempDir(), "profile"), Tell{
+	s := NewService(chromium.Find, t.TempDir(), Tell{
 		Copied: func(string) {}, Followed: func(Note) {}, Asked: func(Ask) {}, Tipped: func(Tip) {}, Questioned: func(Question) {}, Went: func(Place) {}, Stopped: func() {}, Fitted: func(Fits) {},
 		ChooseFiles: func(Files) ([]string, error) { return nil, nil },
 	})

@@ -119,6 +119,11 @@ func (p Pane) check() error {
 	default:
 		return fmt.Errorf("there is no motion setting called %q", p.Motion)
 	}
+	switch p.Agent {
+	case "", "iphone", "safari", "android":
+	default:
+		return fmt.Errorf("there is no browser called %q to be", p.Agent)
+	}
 	return nil
 }
 
@@ -283,6 +288,7 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 		}
 	}
 	s.mu.Unlock()
+	s.keep()
 	if pane.Touch != before.Touch || pane.Agent != before.Agent {
 		return page.reload(ctx, false)
 	}
