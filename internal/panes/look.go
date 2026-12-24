@@ -158,7 +158,8 @@ type drawing struct {
 
 	mu     sync.Mutex
 	cancel context.CancelFunc // Gives up the picture being taken, if one is.
-	size   setting            // What the page was last told of its size.
+	size   setting            // What the page was last told of its size,
+	late   bool               // and whether that was while a picture was being taken.
 }
 
 // interrupted says that another page has come. If a picture was being taken of the one before, the
@@ -187,6 +188,11 @@ func (p *page) capture(ctx context.Context, pane Pane, scale float64, as map[str
 		again := once.Err() != nil && ctx.Err() == nil
 		p.drawing.mu.Lock()
 		p.drawing.cancel = nil
+		if p.drawing.late {
+			// The browser has put back the size that it had when the picture was begun.
+			_ = p.Send(p.drawing.size.method, p.drawing.size.params)
+			p.drawing.late = false
+		}
 		p.drawing.mu.Unlock()
 		cancel()
 		if !again {

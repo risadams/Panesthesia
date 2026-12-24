@@ -190,6 +190,7 @@ func (p *page) size(ctx context.Context, pane Pane) error {
 	}}
 	p.drawing.mu.Lock()
 	p.drawing.size = size
+	p.drawing.late = p.drawing.cancel != nil
 	p.drawing.mu.Unlock()
 	return p.Call(ctx, size.method, size.params, nil)
 }
