@@ -115,7 +115,9 @@ func TestAPageThatCrashes(t *testing.T) {
 	}
 	ready(ctx, t, s, 5, "/text")
 	page, _ := s.page(5)
-	_ = page.Send("Page.crash", nil)
+	// This ends the page's process, which looks the same from here. A real crash does too, but a
+	// system that keeps a dump of it may take a long time before it lets the browser know.
+	_ = page.Send("Page.navigate", map[string]any{"url": "chrome://kill"})
 	defer func() {
 		if t.Failed() {
 			t.Logf("it crashed: %v. The window was told %+v", page.where.crashed.Load(), w.at(5))
