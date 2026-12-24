@@ -175,6 +175,7 @@ func (p *page) withSheets(ctx context.Context, do func(sheets []sheet) error) er
 	if p.stopped.Load() {
 		return errStopped
 	}
+	p.where.located() // A change is for one site, and the page may have just come.
 	p.reading.Lock()
 	defer p.reading.Unlock()
 	p.sheetsMu.Lock()

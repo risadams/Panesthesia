@@ -217,3 +217,20 @@ func TestGoingBackWhileAnotherSiteOpens(t *testing.T) {
 		}
 	}
 }
+
+// What an agent may read depends on where a pane is, so nothing is said of that while it is being found
+// out. That takes a moment that is too short to meet by chance.
+func TestWhereAPaneIsIsWaitedFor(t *testing.T) {
+	s := &Service{pages: map[int]*page{1: {}}}
+	where := &s.pages[1].where
+	where.busy, where.last = true, Place{Pane: 1, Address: "http://before.test/"}
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		where.mu.Lock()
+		defer where.mu.Unlock()
+		where.busy, where.last = false, Place{Pane: 1, Address: "http://now.test/"}
+	}()
+	if _, places := s.Each(); places[1].Address != "http://now.test/" {
+		t.Errorf("the pane is said to be at %s", places[1].Address)
+	}
+}
