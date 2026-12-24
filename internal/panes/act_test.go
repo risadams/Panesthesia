@@ -125,3 +125,30 @@ func TestPressingAndTypingForAnAgent(t *testing.T) {
 		t.Errorf("with the first: %v", with)
 	}
 }
+
+// What an agent scrolls to in one pane is where the others go, also if that one was there already, and
+// if they had been following another until then.
+func TestPanesGoAlongWithAnAgent(t *testing.T) {
+	ctx, s, _ := running(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, shop)
+	}))
+	defer server.Close()
+	if _, err := s.Open(ctx, server.URL); err != nil {
+		t.Fatal(err)
+	}
+	s.Settle(ctx)
+	ask(ctx, t, s, 1, "scrollTo(0, 500)")
+	time.Sleep(200 * time.Millisecond) // Nobody follows this one.
+	if err := s.Scroll(ctx, 5, "", "top"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(ctx, t, "the other is at the top too", func() bool { return ask(ctx, t, s, 1, "scrollY") == "0" })
+
+	s.sync.lead(1)
+	if _, _, err := s.handle(ctx, 5, server.URL, "#buy", "press", ""); err != nil {
+		t.Fatal(err)
+	}
+	eventually(ctx, t, "the other goes along before anything is pressed", func() bool { return ask(ctx, t, s, 1, "scrollY > 1000") == "true" })
+}

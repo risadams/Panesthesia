@@ -50,6 +50,7 @@ func (s *Service) handle(ctx context.Context, id int, site, selector, how, text 
 	if page.where.crashed.Load() {
 		return nil, Handled{}, errors.New("the page has crashed")
 	}
+	s.sync.lead(id) // Before it scrolls to what is meant, or the others wouldn't go along.
 	var got Handled
 	if err := page.inWorld(ctx, "handle", &got, site, selector, how, text); err != nil {
 		return nil, Handled{}, err
@@ -138,10 +139,14 @@ func (s *Service) Scroll(ctx context.Context, id int, selector, where string) er
 	} else {
 		err = page.inWorld(ctx, "wind", &got, where)
 	}
-	if err == nil && got.Problem != "" {
-		err = unhandled[got.Problem]
+	if err != nil {
+		return err
 	}
-	return err
+	if got.Problem != "" {
+		return unhandled[got.Problem]
+	}
+	var told bool
+	return page.inWorld(ctx, "tellPlace", &told)
 }
 
 // With returns the panes that do what is done in one, and that one itself. Those that sleep do nothing.

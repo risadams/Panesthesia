@@ -1171,6 +1171,14 @@
     return {}
   }
 
+  // Says how far the page is scrolled, for the panes that follow. It says so by itself when it scrolls,
+  // but one that is there already doesn't, and the others may be elsewhere.
+  function tellPlace() {
+    placed.delete(document.scrollingElement)
+    report(JSON.stringify({ scrolled: place(document.scrollingElement) }))
+    return true
+  }
+
   // What an agent presses and types in.
   const PICKED = /^(date|time|datetime-local|month|week|color|range)$/
   const WORDLESS = /^(checkbox|radio|button|submit|reset|image|hidden|file)$/
@@ -1665,6 +1673,7 @@
     bring,
     handle: afresh(handle),
     wind,
+    tellPlace: afresh(tellPlace),
     dress,
     sideways,
     speed,
