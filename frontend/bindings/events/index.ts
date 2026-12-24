@@ -24,7 +24,17 @@ export const Followed = "followed";
 export const Questioned = "questioned";
 
 /**
+ * Name of the custom event "stopped".
+ */
+export const Stopped = "stopped";
+
+/**
  * Name of the custom event "tipped".
  */
 export const Tipped = "tipped";
+
+/**
+ * Name of the custom event "went".
+ */
+export const Went = "went";
 

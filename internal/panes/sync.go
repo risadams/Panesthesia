@@ -343,6 +343,9 @@ const outside = -1
 // let go of.
 func (s *Service) repeat(ctx context.Context, page *page, next action, apart bool) {
 	event := next.event
+	if page.where.crashed.Load() {
+		return
+	}
 	switch event.Kind {
 	case "move", "press", "release":
 		if event.Kind == "release" && !page.pressed || apart && event.Kind != "release" {
@@ -512,6 +515,9 @@ func (p *page) look(ctx context.Context, matters bool, target json.RawMessage, f
 		var refusal *chromium.Error
 		if errors.Is(err, errStopped) {
 			return answer{Problem: "asking"}
+		}
+		if errors.Is(err, errCrashed) {
+			return answer{} // Its Place says so.
 		}
 		if errors.Is(err, errNoWorld) || errors.As(err, &refusal) {
 			got = answer{Problem: "missing", Loading: true}

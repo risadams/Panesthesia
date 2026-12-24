@@ -13,6 +13,7 @@ export type {
     Note,
     Option,
     Pane,
+    Place,
     Question,
     Tip
 } from "./models.js";

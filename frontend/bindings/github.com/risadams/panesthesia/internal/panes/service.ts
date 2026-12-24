@@ -32,6 +32,14 @@ export function Change(pane: $models.Pane): $CancellablePromise<void> {
 }
 
 /**
+ * Go takes the panes "back" or "forward", or has them "reload", load everything "fresh", or
+ * "stop" loading. Those that are synced go together, and one that is on its own goes alone.
+ */
+export function Go(where: string): $CancellablePromise<void> {
+    return $Call.ByID(3888634189, where);
+}
+
+/**
  * Input passes on what was done in a pane, in order, and has the others do the same. The window
  * sends one batch at a time: two calls at once could swap a press and its release.
  */

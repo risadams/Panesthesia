@@ -1,12 +1,6 @@
 import type { PaneEvent } from './input'
 import { keysHeld } from './input'
-
-/** Shortcuts that belong to the window, wherever the typing goes. */
-function isTheWindows(event: KeyboardEvent, mac: boolean): boolean {
-  if (event.key === 'F6') return true // Moves between the panes and the address (App.svelte).
-  if (mac) return event.metaKey && !event.ctrlKey && ['q', 'w', 'h', 'm', '`'].includes(event.key.toLowerCase())
-  return event.altKey && event.key === 'F4'
-}
+import { onMac, shortcut } from './shortcuts'
 
 function isPaste(event: KeyboardEvent, mac: boolean): boolean {
   if (event.key.toLowerCase() === 'v') return !event.altKey && (mac ? event.metaKey : event.ctrlKey)
@@ -29,7 +23,7 @@ function typed(event: KeyboardEvent, mac: boolean, altGraph: boolean): string {
  *
  * Returns what stops it.
  */
-export function takeTyping(field: HTMLTextAreaElement, send: (event: PaneEvent) => void, mac = navigator.platform.startsWith('Mac')): () => void {
+export function takeTyping(field: HTMLTextAreaElement, send: (event: PaneEvent) => void, mac = onMac()): () => void {
   const held = new Map<string, PaneEvent>()
 
   function release() {
@@ -41,7 +35,7 @@ export function takeTyping(field: HTMLTextAreaElement, send: (event: PaneEvent) 
     // An input method is using the key, or an accent is waiting for its letter. The field gets it,
     // and what comes of it arrives as text.
     if (event.isComposing || event.keyCode === 229 || event.key === 'Dead') return
-    if (isTheWindows(event, mac)) return
+    if (shortcut(event, mac)) return // App.svelte deals with it.
     // The field has to see this one, or no paste event follows.
     if (isPaste(event, mac)) return
     event.preventDefault()

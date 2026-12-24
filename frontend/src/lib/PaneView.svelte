@@ -20,6 +20,11 @@
     synced: boolean
     /** Why the pane didn't do what was done in another, if it didn't. */
     note?: string
+    /** Where the pane is, if it isn't where the address says. */
+    elsewhere: string
+    crashed: boolean
+    /** Says that the pane is being used. */
+    use: () => void
     /** What the page would open outside itself, if anything. */
     ask?: Ask
     /** There is no more need to show that. */
@@ -30,7 +35,7 @@
     change: (wanted: Pane) => Promise<void>
   }
 
-  let { pane, zoom, pictures, together, synced = $bindable(), note, ask, answered, tip, change }: Props = $props()
+  let { pane, zoom, pictures, together, synced = $bindable(), note, elsewhere, crashed, use, ask, answered, tip, change }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -43,6 +48,12 @@
     download: "Panes don't keep downloads",
     window: "Panes can't show the window this opens",
   }
+
+  const status = $derived.by(() => {
+    if (crashed) return 'This page crashed. Reload to try again'
+    if (note) return NOTES[note] ?? 'Not followed here'
+    return elsewhere && `At ${elsewhere}`
+  })
 
   let canvas: HTMLCanvasElement
   let field: HTMLTextAreaElement
@@ -137,7 +148,9 @@
 
   function press(event: PointerEvent) {
     event.preventDefault()
+    if (event.button > 2) return // The window's own, for back and forward.
     if (ask) answered()
+    use()
     held = true
     // The pointer stays with the pane while a button is down, so a drag can leave it and return.
     canvas.setPointerCapture(event.pointerId)
@@ -155,6 +168,7 @@
   }
 
   function release(event: PointerEvent) {
+    if (event.button > 2) return
     held = event.buttons !== 0
     pass('release', event)
   }
@@ -204,7 +218,7 @@
         <Picker {ask} {zoom} {held} {choose} done={close} />
       {/key}
     {/if}
-    <span role="status">{note ? (NOTES[note] ?? 'Not followed here') : ''}</span>
+    <span role="status">{status}</span>
   </div>
 </figure>
 
@@ -233,6 +247,7 @@
     inset-block-end: 0;
     inset-inline-start: 0;
     max-width: 100%;
+    overflow-wrap: anywhere;
     background: Canvas;
     color: CanvasText;
     font-size: 0.8125rem;

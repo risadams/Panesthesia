@@ -271,30 +271,26 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 	s.mu.Unlock()
 	page.settler.again()
 	if pane.Touch != before.Touch || pane.Agent != before.Agent {
-		return page.reload(ctx)
+		return page.reload(ctx, false)
 	}
 	return nil
 }
 
-// reload loads the page again. One that a form led to is asked for afresh, because sending the
-// form a second time could order something twice.
-func (p *page) reload(ctx context.Context) error {
-	var history struct {
-		Current int `json:"currentIndex"`
-		Entries []struct {
-			URL string `json:"url"`
-			By  string `json:"transitionType"`
-		} `json:"entries"`
-	}
-	if err := p.Call(ctx, "Page.getNavigationHistory", nil, &history); err != nil {
+// reload loads the page again, and if it is to be fresh, without what the browser has kept of it.
+// One that a form led to is asked for afresh, because sending the form a second time could order
+// something twice.
+func (p *page) reload(ctx context.Context, fresh bool) error {
+	been, err := p.history(ctx)
+	if err != nil {
 		return err
 	}
-	if history.Current < 0 || history.Current >= len(history.Entries) || history.Entries[history.Current].URL == "about:blank" {
+	now := been.at(been.Current)
+	if now == "" {
 		return nil
 	}
-	if now := history.Entries[history.Current]; now.By == "form_submit" {
-		address, _, _ := strings.Cut(now.URL, "#") // With one it would only scroll.
+	if been.Entries[been.Current].By == "form_submit" {
+		address, _, _ := strings.Cut(now, "#") // With one it would only scroll.
 		return p.Call(ctx, "Page.navigate", map[string]any{"url": address}, nil)
 	}
-	return p.Call(ctx, "Page.reload", nil, nil)
+	return p.Call(ctx, "Page.reload", map[string]any{"ignoreCache": fresh}, nil)
 }

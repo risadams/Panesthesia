@@ -82,6 +82,7 @@ type page struct {
 
 	gesture []action // What a finger is doing in it. Only Input uses this.
 
+	where   whereabouts
 	stopped atomic.Bool // Whether its page waits for an answer, and does nothing until then.
 	signing signing
 
@@ -101,6 +102,10 @@ type Tell struct {
 	// ChooseFiles asks for files, and returns none if nothing was chosen. It may take as long as
 	// it takes.
 	ChooseFiles func(Files) ([]string, error)
+	// Went is called when a pane has gone somewhere, or begins or ends loading.
+	Went func(Place)
+	// Stopped is called when the browser has gone and nobody closed it. Panes starts it again.
+	Stopped func()
 	// Tipped is called when what the pointer is on has other words to say for itself, or none.
 	Tipped func(Tip)
 	// Followed is called when what a pane has to say about following another changes.
@@ -162,6 +167,16 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 	}
 	s.questions.clear()
 	s.browser, s.pages, s.clipboard = browser, pages, clipboard
+	go func() {
+		<-browser.Done()
+		s.mu.Lock()
+		lost := s.browser == browser
+		s.mu.Unlock()
+		if lost {
+			s.questions.clear()
+			s.say(s.tell.Stopped)
+		}
+	}()
 	return slices.Clone(s.panes), nil
 }
 
@@ -211,6 +226,9 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	if err := s.listen(ctx, made); err != nil {
 		return nil, err
 	}
+	if err := s.watch(ctx, made); err != nil {
+		return nil, err
+	}
 	return made, nil
 }
 
@@ -243,7 +261,7 @@ func (s *Service) Open(ctx context.Context, typed string) (string, error) {
 			// A second Open while the first is still going ends the first, and isn't a fault.
 			// One that wants a name and a password is about to be asked for them.
 			if err == nil && answer.Problem != "" && answer.Problem != "net::ERR_ABORTED" && answer.Problem != "net::ERR_INVALID_AUTH_CREDENTIALS" {
-				err = fmt.Errorf("the page didn't open (%s)", answer.Problem)
+				err = failure(answer.Problem, full)
 			}
 			failures <- err
 		}()

@@ -25,6 +25,8 @@ var flags = []string{
 	"--disable-default-apps",
 	"--disable-sync",
 	"--disable-background-networking",
+	// A page it goes back to would otherwise come back as it was left, without saying so.
+	"--disable-back-forward-cache",
 	"--disable-component-update",
 	// Without these it opens its own start page, which asks Google for things, and runs the
 	// extensions it comes with.
@@ -117,6 +119,9 @@ func (b *Browser) Version() string {
 	_, version, _ := strings.Cut(b.Product, "/")
 	return version
 }
+
+// ID is the number of the browser's process.
+func (b *Browser) ID() int { return b.process.Pid }
 
 // Done is closed when the browser has gone, whoever ended it.
 func (b *Browser) Done() <-chan struct{} { return b.exited }
