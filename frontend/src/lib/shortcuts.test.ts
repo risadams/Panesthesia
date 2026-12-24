@@ -6,7 +6,7 @@ const key = (name: string, held = '') =>
 
 describe('shortcut', () => {
   it('knows the keys of a browser on Windows and Linux', () => {
-    const is = (name: string, held?: string) => shortcut(key(name, held), false)
+    const is = (name: string, held?: string) => shortcut(key(name, held), false, true)
     expect([is('F6'), is('F6', 's'), is('F5'), is('F5', 'c'), is('r', 'c'), is('R', 'cs'), is('l', 'c'), is('ArrowLeft', 'a'), is('ArrowRight', 'a'), is('F4', 'a')]).toEqual([
       'parts', 'parts', 'reload', 'fresh', 'reload', 'fresh', 'address', 'back', 'forward', 'system',
     ])
@@ -15,8 +15,16 @@ describe('shortcut', () => {
   })
 
   it('knows those of a Mac', () => {
-    const is = (name: string, held?: string) => shortcut(key(name, held), true)
+    const is = (name: string, held?: string) => shortcut(key(name, held), true, true)
     expect([is('r', 'm'), is('R', 'ms'), is('l', 'm'), is('[', 'm'), is(']', 'm'), is('q', 'm')]).toEqual(['reload', 'fresh', 'address', 'back', 'forward', 'system'])
     expect([is('ArrowLeft', 'a'), is('r', 'c'), is('c', 'm')]).toEqual([undefined, undefined, undefined])
+  })
+
+  it('leaves Control and K to a page that is typed in, and has another key that always finds a tool', () => {
+    for (const [mac, held] of [[false, 'c'], [true, 'm']] as const) {
+      expect([shortcut(key('k', held), mac, false), shortcut(key('k', held), mac, true)]).toEqual(['find', undefined])
+      expect([shortcut(key('P', `${held}s`), mac, false), shortcut(key('P', `${held}s`), mac, true)]).toEqual(['find', 'find'])
+      expect([shortcut(key('p', held), mac, false), shortcut(key('K', `${held}s`), mac, false)]).toEqual([undefined, undefined])
+    }
   })
 })

@@ -179,3 +179,9 @@ small {
   color: var(--quiet);
   font-size: inherit;
 }
+
+kbd {
+  margin-inline-start: 6px;
+  color: var(--quiet);
+  font: 400 12px/20px var(--code);
+}
