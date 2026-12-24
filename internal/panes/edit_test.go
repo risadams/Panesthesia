@@ -187,7 +187,9 @@ func TestARuleIsFoundInAFile(t *testing.T) {
 }
 
 func TestChangesStayAfterARestart(t *testing.T) {
-	ctx, s, _ := running(t)
+	ctx, s, elsewhere := running(t)
+	var told atomic.Int64
+	s.tell.Changed = func(rules int) { told.Store(int64(rules)) }
 	var file atomic.Value
 	file.Store(".shelf { color: red }\n.till { color: red }\n.door { color: red }")
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -235,7 +237,13 @@ func TestChangesStayAfterARestart(t *testing.T) {
 	if got := next.Changes(); len(got) != 0 {
 		t.Errorf("on no site there are %+v", got)
 	}
+	// The window hears of them all, also when another site was open first.
+	if _, err := next.Open(ctx, elsewhere); err != nil {
+		t.Fatal(err)
+	}
+	next.Settle(ctx)
 	open(next)
+	eventually(ctx, t, "the window hears of them", func() bool { return told.Load() == 2 })
 	for _, pane := range reference {
 		eventually(ctx, t, "it is changed again", func() bool {
 			return ask(ctx, t, next, pane.ID, "[...document.querySelectorAll('div')].map(one => getComputedStyle(one).color).join()") == `"rgb(0, 0, 255),rgb(0, 0, 255),rgb(0, 128, 0)"`
@@ -245,6 +253,16 @@ func TestChangesStayAfterARestart(t *testing.T) {
 		got := next.Changes()
 		return len(got) == 2 && got[0].Selector == ".shelf" && len(got[0].Missing) == 0 && got[1].Selector == ".door" && len(got[1].Missing) == len(reference)
 	})
+	// So it does when the only one left is one that no page has.
+	if err := next.Revert(ctx, next.Changes()[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := next.Open(ctx, elsewhere); err != nil {
+		t.Fatal(err)
+	}
+	eventually(ctx, t, "another site has none", func() bool { return told.Load() == 0 })
+	open(next)
+	eventually(ctx, t, "it is told again", func() bool { return told.Load() == 1 })
 	if err := next.Revert(ctx, 0); err != nil {
 		t.Fatal(err)
 	}

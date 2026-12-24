@@ -643,15 +643,14 @@ func (s *Service) reedit(ctx context.Context, p *page) {
 	if len(all) == 0 {
 		return
 	}
-	news, caught := false, false
+	caught := false
 	_ = p.withSheets(ctx, func(sheets []sheet) error {
 		for _, one := range all {
 			there, had := p.swapIn(ctx, sheets, one.rule.Where, one.to, []string{one.from})
 			if there && s.edits.arrive(one.rule.Where, had) {
-				news = true
-				caught = caught || had
+				caught = true
 			}
-			news = s.edits.mark(one.rule.Where, p.id, there) || news
+			s.edits.mark(one.rule.Where, p.id, there)
 		}
 		return nil
 	})
@@ -660,13 +659,11 @@ func (s *Service) reedit(ctx context.Context, p *page) {
 		s.edits.keep()
 		s.edits.one.Unlock()
 	}
-	if news {
-		s.changed()
-	}
+	s.changed() // Always, because another site has others.
 }
 
-// arrive notes that a page has a rule that an earlier launch changed, and reports whether it is the first
-// to. If the page came with the change, the site's own file has it by now, and it is no longer one.
+// arrive notes that a page has a rule that an earlier launch changed. If it is the first to, and came with
+// the change, the site's own file has it by now. Then it is no longer a change, which arrive reports.
 func (e *edits) arrive(where Where, had bool) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -679,26 +676,23 @@ func (e *edits) arrive(where Where, had bool) bool {
 	} else {
 		e.all[at].carried = false
 	}
-	return true
+	return had
 }
 
-// mark notes whether a pane's page has a rule that was changed, and reports whether that is news.
-func (e *edits) mark(where Where, pane int, there bool) bool {
+// mark notes whether a pane's page has a rule that was changed.
+func (e *edits) mark(where Where, pane int, there bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	news := false
 	for _, one := range e.all {
 		if one.rule.Where != where {
 			continue
 		}
-		news = news || one.missing[pane] == there
 		if there {
 			delete(one.missing, pane)
 		} else {
 			one.missing[pane] = true
 		}
 	}
-	return news
 }
 
 // changed tells the window that there is something new to what was changed.
