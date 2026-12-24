@@ -116,6 +116,11 @@ func TestAPageThatCrashes(t *testing.T) {
 	ready(ctx, t, s, 5, "/text")
 	page, _ := s.page(5)
 	_ = page.Send("Page.crash", nil)
+	defer func() {
+		if t.Failed() {
+			t.Logf("it crashed: %v. The window was told %+v", page.where.crashed.Load(), w.at(5))
+		}
+	}()
 	eventually(ctx, t, "it says so", func() bool { return w.at(5).Crashed && w.at(5).Address == site+"/text" })
 	began := time.Now()
 	act(ctx, t, s, 5, click(50, 50)...)

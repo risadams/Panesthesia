@@ -109,17 +109,30 @@ func (s *Service) locate(p *page) {
 				return
 			}
 			w.again = false
+			if w.crashed.Load() {
+				// It is where it was, and asking a page that has crashed can take for ever.
+				if now := w.last; !now.Crashed {
+					now.Crashed, now.Loading = true, false
+					w.last = now
+					s.say(func() { s.tell.Went(now) })
+				}
+				w.mu.Unlock()
+				continue
+			}
 			w.mu.Unlock()
 
 			ctx, cancel := context.WithTimeout(context.Background(), describing)
 			been, err := p.history(ctx)
 			cancel()
 			if err != nil {
-				continue // The browser has gone, or something else is about to happen.
+				continue // The browser has gone, or something else has happened.
+			}
+			if w.crashed.Load() {
+				continue // It has since.
 			}
 			now := Place{
 				Pane: p.id, Address: been.at(been.Current), Back: been.at(been.Current-1) != "", Forward: been.at(been.Current+1) != "",
-				Loading: w.loading.Load(), Crashed: w.crashed.Load(),
+				Loading: w.loading.Load(),
 			}
 			w.mu.Lock()
 			news := now != w.last
