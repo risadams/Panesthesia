@@ -21,6 +21,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 - **What the pages fetch, and how fast they are.** Network, beside the console, lists each request once, with its answer, size and time, and names the panes that differ. Speed puts the usual measures of every pane side by side.
 - **What the site has stored.** Cookies, local storage and session storage in one list, with how much is in databases and caches. Remove one thing, or all of it.
 - **How a link looks.** Press Share for the title, description and picture that a link to the page shows, drawn as eight places would. Rewrite the words and watch them change, see which tags are missing or wrong, and copy the ones to add.
+- **A folder without a server.** Press Open a folder, or type its path as the address, and the pages in it open as a site. Only this computer can reach it, hidden files such as `.env` stay hidden, and it reloads on save.
 - **Reload on save.** Choose the folder your site is in, and the pages load again when a file changes. If it is only CSS, the page stays as it is and just the styles change.
 - **Saved sets.** Give the panes a name and have them back later, with the page that was open in them if you like.
 - **What needs a look.** Check lists what a page gets wrong and in which panes: faint text, things too small to press with a finger, what makes it scroll sideways, headings that skip a level, and pictures, fields and buttons that a screen reader can't name. Each one can be shown on the page.
