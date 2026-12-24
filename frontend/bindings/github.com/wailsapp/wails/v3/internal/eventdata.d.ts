@@ -17,6 +17,7 @@ declare module "@wailsio/runtime" {
         interface CustomEvents {
             "agent": agent$0.State;
             "asked": panes$0.Ask;
+            "fitted": panes$0.Fits;
             "followed": panes$0.Note;
             "questioned": panes$0.Question;
             "stopped": boolean;

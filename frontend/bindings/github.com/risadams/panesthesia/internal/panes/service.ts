@@ -40,6 +40,13 @@ export function Change(pane: $models.Pane): $CancellablePromise<void> {
 }
 
 /**
+ * Fitting returns which panes' pages scroll sideways, for a window that wasn't there yet.
+ */
+export function Fitting(): $CancellablePromise<$models.Fits[] | null> {
+    return $Call.ByID(2212056498);
+}
+
+/**
  * Focus shows one pane and has the others sleep: they draw nothing, and their pages stop. It is
  * stretched to the size given, in CSS pixels, or keeps its own if that is zero. With no pane at
  * all, which is zero, the others wake, and go where the one went that they follow.
@@ -107,4 +114,12 @@ export function Show(id: number, width: number, height: number, density: number)
  */
 export function Together(ids: number[] | null): $CancellablePromise<void> {
     return $Call.ByID(2866016741, ids);
+}
+
+/**
+ * Turns returns the widths at which the site that is open changes, narrowest first. It asks one
+ * pane, because they all have the same CSS.
+ */
+export function Turns(id: number): $CancellablePromise<$models.Turn[] | null> {
+    return $Call.ByID(1869855349, id);
 }

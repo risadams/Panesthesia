@@ -83,6 +83,8 @@ export const test = base.extend<Fixtures>({
         'panes.Together': null,
         'panes.Places': [],
         'panes.Focus': null,
+        'panes.Turns': [],
+        'panes.Fitting': [],
         'agent.State': {
           on: false,
           command: '',

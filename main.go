@@ -38,6 +38,7 @@ func init() {
 	application.RegisterEvent[panes.Tip]("tipped")
 	application.RegisterEvent[panes.Question]("questioned")
 	application.RegisterEvent[panes.Place]("went")
+	application.RegisterEvent[panes.Fits]("fitted")
 	application.RegisterEvent[bool]("stopped")
 	application.RegisterEvent[agent.State]("agent")
 }
@@ -58,6 +59,7 @@ func main() {
 		Went:        func(place panes.Place) { app.Event.Emit("went", place) },
 		Stopped:     func() { app.Event.Emit("stopped", true) },
 		Tipped:      func(tip panes.Tip) { app.Event.Emit("tipped", tip) },
+		Fitted:      func(fits panes.Fits) { app.Event.Emit("fitted", fits) },
 		Followed:    func(note panes.Note) { app.Event.Emit("followed", note) },
 	})
 	app = application.New(application.Options{

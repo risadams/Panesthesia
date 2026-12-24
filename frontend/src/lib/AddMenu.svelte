@@ -3,12 +3,14 @@
 
   interface Props {
     add: (wanted: Wanted) => void
+    /** The widths at which the site that is open changes. */
+    turns: number[]
     /** Removes every pane but the one that was used last. Missing if there is nothing to remove. */
     keepOne?: () => void
     close: () => void
   }
 
-  const { add, keepOne, close }: Props = $props()
+  const { add, turns, keepOne, close }: Props = $props()
 
   let width = $state(1100)
   let height = $state(800)
@@ -36,7 +38,15 @@
 
 <svelte:window onpointerdown={leave} onkeydown={(event) => event.key === 'Escape' && close()} />
 
-<div class="menu" role="dialog" aria-label="Add a pane" bind:this={menu} {@attach take}>
+<div class="menu" style:width="{(DEVICES.length + (turns.length > 0 ? 1 : 0)) * 240}px" role="dialog" aria-label="Add a pane" bind:this={menu} {@attach take}>
+  {#if turns.length > 0}
+    <section>
+      <h3>Where the site changes</h3>
+      {#each turns.slice(0, 6) as width (width)}
+        <button onclick={() => add(ownSize(width, 900))}>From {width} <span class="number">{width} × 900</span></button>
+      {/each}
+    </section>
+  {/if}
   {#each DEVICES as { group, all } (group)}
     <section>
       <h3>{group}</h3>
@@ -62,10 +72,9 @@
     inset-block-start: 48px;
     inset-inline-start: 12px;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 12px 20px;
     box-sizing: border-box;
-    width: 720px;
     max-width: calc(100% - 24px);
     max-height: calc(100% - 60px);
     padding: 16px;

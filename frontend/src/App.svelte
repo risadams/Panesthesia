@@ -2,12 +2,12 @@
   import { Events } from '@wailsio/runtime'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Pane, type Place, type Question, type Tip } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Pane, type Place, type Question, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
   import AddMenu from './lib/AddMenu.svelte'
   import Agent from './lib/Agent.svelte'
-  import { nameOf, type Wanted } from './lib/devices'
+  import { nameOf, ownSize, type Wanted } from './lib/devices'
   import Icon from './lib/Icon.svelte'
   import { newestOnly } from './lib/input'
   import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
@@ -15,6 +15,7 @@
   import PaneView from './lib/PaneView.svelte'
   import Questions from './lib/Questions.svelte'
   import { onMac, shortcut } from './lib/shortcuts'
+  import Ruler from './lib/Ruler.svelte'
   import { flipTheme, isDark } from './lib/theme.svelte'
 
   const version = About.Version()
@@ -49,6 +50,27 @@
     if (place?.address && entry === 'none') address = place.address
   })
 
+  // Where the site's own CSS changes. It is known once the page has loaded.
+  let turns = $state.raw<Turn[]>([])
+  const settled = $derived(place && !place.loading && !place.crashed && place.address ? `${place.pane} ${place.address}` : '')
+  async function look() {
+    const pane = place?.pane
+    if (!settled || !pane) return
+    try {
+      turns = (await Panes.Turns(pane)) ?? []
+    } catch {
+      // The page has gone, and the next one is asked in its turn.
+    }
+  }
+  $effect(() => {
+    if (!place?.address) turns = []
+    if (settled) void look()
+  })
+
+  /** How wide the pages are that scroll sideways. */
+  let wide = $state<Record<number, number>>({})
+  $effect(() => Events.On('fitted', ({ data }) => void (wide[data.pane] = data.wide)))
+
   /** Where a pane is, if that isn't where the address says. */
   function elsewhere(id: number) {
     const page = (address: string) => address.split('#')[0]
@@ -66,12 +88,14 @@
     stopped = false
     browser = 'starting'
     places = {}
+    wide = {}
     question = ask = focus = undefined
     try {
       panes = (await Panes.Panes()) ?? []
       await Panes.Focus(0, 0, 0) // A window that is loaded again has forgotten which pane had it.
       browser = 'ready'
       void locate()
+      for (const fits of (await Panes.Fitting()) ?? []) wide[fits.pane] ??= fits.wide
       if (was) await Panes.Open(was)
     } catch (error) {
       if (browser === 'ready') problem = reason(error)
@@ -87,15 +111,30 @@
     }
   }
 
-  /** Has a pane be what it is asked to be. If it can't, it stays as it was. */
-  async function change(wanted: Pane) {
+  // One change at a time, each to the pane as the last one left it.
+  let changing: Promise<void> = Promise.resolve()
+
+  /** Has a pane be something else. If it can't, it stays as it was. */
+  function change(id: number, part: Partial<Pane>) {
     problem = ''
-    try {
-      await Panes.Change(wanted)
-      panes[panes.findIndex(({ id }) => id === wanted.id)] = wanted
-    } catch (error) {
-      problem = reason(error)
-    }
+    changing = changing.then(async () => {
+      const at = panes.findIndex((pane) => pane.id === id)
+      if (at < 0) return
+      const wanted = { ...panes[at], ...part }
+      try {
+        await Panes.Change(wanted)
+        const now = panes.findIndex((pane) => pane.id === id) // One before it may have gone meanwhile.
+        if (now >= 0) panes[now] = wanted
+      } catch (error) {
+        problem = reason(error)
+      }
+    })
+    return changing
+  }
+
+  const resizing = newestOnly(({ id, width }: { id: number; width: number }) => change(id, { width }))
+  function resize({ id }: Pane, width: number) {
+    resizing({ id, width: Math.min(4000, Math.max(200, width)) })
   }
 
   async function add(wanted: Wanted) {
@@ -126,10 +165,16 @@
       panes.splice(panes.indexOf(pane), 1)
       delete places[id]
       delete notes[id]
+      delete wide[id]
       alone.delete(id)
       if (used === id) used = undefined
       say(`Removed ${nameOf(pane)}.`)
     }
+  }
+
+  function keepOne() {
+    adding = false
+    void remove(...panes.map(({ id }) => id).filter((id) => id !== used))
   }
 
   function say(what: string) {
@@ -222,9 +267,11 @@
   function standing({ id, width }: Pane) {
     if (focus && focus !== id) return 'asleep'
     if (places[id]?.crashed) return 'crashed'
+    if (wide[id]) return 'too wide'
     return alone.has(id) ? 'on its own' : String(width)
   }
   const crashed = $derived(panes.filter(({ id }) => places[id]?.crashed))
+  const sideways = $derived(shown.filter(({ id }) => wide[id] && !places[id]?.crashed))
 
   const shows: Record<number, ((picture: Picture) => void) | undefined> = {}
 
@@ -417,9 +464,13 @@
       {#if adding && !focus}
         <AddMenu
           add={(wanted) => void add(wanted)}
-          keepOne={used && panes.length > 1 ? () => void remove(...panes.map(({ id }) => id).filter((id) => id !== used)) : undefined}
+          turns={turns.map(({ width }) => width)}
+          keepOne={used && panes.length > 1 ? keepOne : undefined}
           close={() => (adding = false)}
         />
+      {/if}
+      {#if browser === 'ready' && !focus}
+        <Ruler {panes} {used} {turns} open={settled !== ''} {pick} {resize} add={(width) => void add(ownSize(width, 900))} look={() => void look()} />
       {/if}
       <main class:focused={focus} bind:offsetWidth={() => canvas.width, (width) => (canvas.width = width)} bind:offsetHeight={() => canvas.height, (height) => (canvas.height = height)} bind:clientWidth={inside}>
         {#if browser === 'starting'}
@@ -453,11 +504,12 @@
                 ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
                 elsewhere={elsewhere(pane.id)}
                 crashed={places[pane.id]?.crashed ?? false}
+                wide={wide[pane.id] ?? 0}
                 use={() => (used = pane.id)}
                 picked={used === pane.id}
                 answered={() => (ask = undefined)}
                 tip={tip?.pane === pane.id ? tip.text : ''}
-                {change}
+                change={(part) => change(pane.id, part)}
                 focus={() => focusOn(pane.id)}
                 remove={() => void remove(pane.id)}
                 bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
@@ -480,6 +532,9 @@
     {/if}
     {#if crashed.length > 0}
       <button class="wrong" onclick={() => pick(crashed[0].id)}>{crashed.length === 1 ? 'A page crashed' : `${crashed.length} pages crashed`}</button>
+    {/if}
+    {#if sideways.length > 0}
+      <button class="wrong" onclick={() => pick(sideways[0].id)}>Scrolls sideways in {sideways.length === 1 ? nameOf(sideways[0]) : `${sideways.length} panes`}</button>
     {/if}
     <span role="status">{said}</span>
     {#if browser === 'ready'}<span class="number">{focus ? `1 awake, ${panes.length - 1} asleep` : `${panes.length} awake`}</span>{/if}

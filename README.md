@@ -9,6 +9,8 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 ## What works
 
 - **As many panes as you need,** down to none. Add phones, tablets, desktops or any size of your own, wrapped or in a row, at a zoom that shows them all. Scroll, press, hover or type in one and the others follow, by what is on the page and not by where it is. Any pane can go on its own.
+- **The widths that matter.** A ruler shows where the site's own CSS changes. Press a mark to add a pane there, or drag a pane's dot to resize it.
+- **What's wrong, in words.** A pane whose page scrolls sideways says so.
 - **One pane at a time.** Focus on a pane and it fills the canvas. The others sleep: their pages stop, and catch up when you show them again. They keep their memory.
 - **Each pane is its own device.** Its size, touch screen, colour scheme, motion and browser name are set separately.
 - **What a page opens outside itself,** such as drop-downs, date pickers, questions, files and signing in. Back, forward and reload work as in any browser.
@@ -16,7 +18,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 
 ## What doesn't yet
 
-- Panes at the site's own breakpoints, inspecting elements, a console, and social previews. Those are [next](docs/PLAN.md#steps), in that order.
+- Inspecting elements, a console, and social previews. Those are [next](docs/PLAN.md#steps), in that order.
 - Keeping your panes between launches, saving sets of them, and reloading when a file changes.
 - A script that opens an empty window and fills it, which some sign-in buttons do. Downloads are refused.
 - An agent can't press or type, and has to be connected again each time it's turned on.

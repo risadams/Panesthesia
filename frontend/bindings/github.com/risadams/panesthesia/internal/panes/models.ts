@@ -108,6 +108,19 @@ export interface Event {
 }
 
 /**
+ * Fits is whether a pane's page is as wide as the pane.
+ */
+export interface Fits {
+    "pane": number;
+    "room": number;
+
+    /**
+     * How wide the page is, if it scrolls sideways. Zero if it doesn't.
+     */
+    "wide": number;
+}
+
+/**
  * Note is what a pane has to say about following another.
  */
 export interface Note {
@@ -253,4 +266,19 @@ export interface Tip {
      * Empty if there is none.
      */
     "text": string;
+}
+
+/**
+ * Turn is a width at which a site's own CSS says something else.
+ */
+export interface Turn {
+    /**
+     * The narrowest that is on the far side of it.
+     */
+    "width": number;
+
+    /**
+     * The names of the files that say so, or "the page" for the page's own.
+     */
+    "files": string[] | null;
 }
