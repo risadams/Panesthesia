@@ -353,8 +353,8 @@ func TestASettledPaneIsDrawnForTheScreensOwnPixels(t *testing.T) {
 		t.Errorf("the page noticed: %s", got)
 	}
 
-	// Nothing on the page is changing, so nothing more is sent.
-	time.Sleep(time.Second)
+	// Nothing on the page is changing, so nothing more is sent once the last picture was checked.
+	time.Sleep(2 * recheck)
 	s.frames.mu.Lock()
 	before := s.frames.last
 	s.frames.mu.Unlock()
