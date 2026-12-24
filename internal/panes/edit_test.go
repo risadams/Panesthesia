@@ -270,3 +270,48 @@ func TestChangesStayAfterARestart(t *testing.T) {
 		t.Errorf("%s is kept, %v", written, err)
 	}
 }
+
+func TestAStylesheetThatIsToldOfTwiceIsNoChangeOfTheSite(t *testing.T) {
+	ctx, s, site := running(t)
+	if _, err := s.Open(ctx, site+"/text"); err != nil {
+		t.Fatal(err)
+	}
+	s.Settle(ctx)
+	p, err := s.page(4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.withSheets(ctx, func(sheets []sheet) error {
+		for _, one := range sheets {
+			text, err := p.sheetText(ctx, one.ID)
+			head, rest, found := strings.Cut(text, "{")
+			body, _, closed := strings.Cut(rest, "}")
+			if err != nil || !found || !closed || strings.Contains(body, "{") {
+				continue
+			}
+			where := Where{Site: Site(p.where.address()), Sheet: bare(one.Address), Head: head + "{"}
+			twice := []sheet{one, one}
+			if there, other := p.swapIn(ctx, twice, where, body+" ", []string{body}); !there || !other {
+				t.Errorf("as it was: %v, %v", there, other)
+			}
+			if there, other := p.swapIn(ctx, twice, where, body+" ", []string{body}); !there || other {
+				t.Errorf("with the change: %v, %v", there, other)
+			}
+			return nil
+		}
+		t.Error("the page has no rule to try")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// What an earlier launch changed stays if a page had the rule as it was, whatever is seen later.
+	where := Where{Site: "http://localhost", Head: ".shelf {"}
+	for _, asItWas := range []bool{true, false} {
+		e := edits{all: []edit{{rule: Ruled{Where: where}, carried: true}}}
+		first, second := e.arrive(where, asItWas), e.arrive(where, false)
+		if first == asItWas || second || (len(e.all) == 1) != asItWas {
+			t.Errorf("%v: %v, %v, and %d are left", asItWas, first, second, len(e.all))
+		}
+	}
+}

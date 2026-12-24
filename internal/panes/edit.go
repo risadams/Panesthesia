@@ -248,7 +248,10 @@ func (p *page) hearSheets() {
 		}
 		if json.Unmarshal(params, &added) == nil {
 			p.sheetsMu.Lock()
-			p.sheets = append(p.sheets, added.Header)
+			// While a page loads, the browser can tell of one twice.
+			if !slices.ContainsFunc(p.sheets, func(one sheet) bool { return one.ID == added.Header.ID }) {
+				p.sheets = append(p.sheets, added.Header)
+			}
 			p.sheetsMu.Unlock()
 		}
 	})
@@ -562,8 +565,8 @@ func (p *page) rewrite(ctx context.Context, sheet string, at span, body string) 
 }
 
 // swapIn gives the rule another body in this pane, if it has the rule with one of those it may have
-// now. It reports whether the rule has it afterwards, and whether it had it already.
-func (p *page) swapIn(ctx context.Context, sheets []sheet, where Where, to string, may []string) (done, had bool) {
+// now. It reports whether the rule has it afterwards, and whether it had another before.
+func (p *page) swapIn(ctx context.Context, sheets []sheet, where Where, to string, may []string) (done, other bool) {
 	if Site(p.where.address()) != where.Site {
 		return false, false
 	}
@@ -580,17 +583,16 @@ func (p *page) swapIn(ctx context.Context, sheets []sheet, where Where, to strin
 			continue
 		}
 		if now != to {
+			other = true
 			var at span
 			at.StartLine, at.StartColumn = lineAndColumn(text, body)
 			if _, err := p.rewrite(ctx, sheet.ID, after(at, now), to); err != nil {
 				continue
 			}
-		} else {
-			had = true
 		}
 		done = true // A page can have the same file twice.
 	}
-	return done, had
+	return done, other
 }
 
 // find looks for a rule with one of the bodies in a stylesheet, and returns where its body starts
@@ -646,8 +648,8 @@ func (s *Service) reedit(ctx context.Context, p *page) {
 	caught := false
 	_ = p.withSheets(ctx, func(sheets []sheet) error {
 		for _, one := range all {
-			there, had := p.swapIn(ctx, sheets, one.rule.Where, one.to, []string{one.from})
-			if there && s.edits.arrive(one.rule.Where, had) {
+			there, other := p.swapIn(ctx, sheets, one.rule.Where, one.to, []string{one.from})
+			if (there || other) && s.edits.arrive(one.rule.Where, other) {
 				caught = true
 			}
 			s.edits.mark(one.rule.Where, p.id, there)
@@ -662,21 +664,22 @@ func (s *Service) reedit(ctx context.Context, p *page) {
 	s.changed() // Always, because another site has others.
 }
 
-// arrive notes that a page has a rule that an earlier launch changed. If it is the first to, and came with
-// the change, the site's own file has it by now. Then it is no longer a change, which arrive reports.
-func (e *edits) arrive(where Where, had bool) bool {
+// arrive notes that a page has a rule that an earlier launch changed. If it is the first to, and didn't
+// have the rule as it was, the site's own file has the change by now. Then it is no longer one, which
+// arrive reports.
+func (e *edits) arrive(where Where, asItWas bool) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	at := slices.IndexFunc(e.all, func(one edit) bool { return one.rule.Where == where && one.carried })
 	if at < 0 {
 		return false
 	}
-	if had {
-		e.all = slices.Delete(slices.Clone(e.all), at, at+1)
-	} else {
+	if asItWas {
 		e.all[at].carried = false
+		return false
 	}
-	return had
+	e.all = slices.Delete(slices.Clone(e.all), at, at+1)
+	return true
 }
 
 // mark notes whether a pane's page has a rule that was changed.
@@ -697,8 +700,7 @@ func (e *edits) mark(where Where, pane int, there bool) {
 
 // changed tells the window that there is something new to what was changed.
 func (s *Service) changed() {
-	rules := len(s.Changes())
-	s.say(func() { s.tell.Changed(rules) })
+	s.say(func() { s.tell.Changed(len(s.Changes())) })
 }
 
 // here returns the sites that the panes are on.
