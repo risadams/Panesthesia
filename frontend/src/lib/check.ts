@@ -1,0 +1,80 @@
+import type { Checked, Finding } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+
+/** One thing that is wrong, and everywhere it is. */
+export interface Fault {
+  key: string
+  kind: string
+  name: string
+  /** The words of the first of them, if it has any. */
+  text: string
+  bad: boolean
+  about: string
+  places: { pane: number; layers: number[] }[]
+}
+
+// The order they are listed in. What breaks a page comes first.
+const KINDS = ['wide', 'faint', 'field', 'nameless', 'picture', 'small', 'heading', 'empty', 'lang', 'order']
+
+function aboutOf({ kind, a, b, bad }: Finding): string {
+  switch (kind) {
+    case 'wide':
+      return a > b ? `The page scrolls sideways. This is ${a} wide, and there is room for ${b}.` : `The page scrolls sideways. This is ${a} wide, and starts too far over.`
+    case 'faint':
+      return `The text is too faint: ${a}:1, and it needs ${b}:1.`
+    case 'field':
+      return "The field has no label, so a screen reader can't say what it is for."
+    case 'nameless':
+      return "It has no words, so a screen reader can't say what it does. Add an aria-label."
+    case 'picture':
+      return 'The picture says nothing to a screen reader. Add an alt, and leave it empty if the picture only decorates.'
+    case 'small':
+      return `${a} × ${b} is ${bad ? 'too ' : ''}small for a finger. 44 each way is comfortable.`
+    case 'heading':
+      return b ? `The headings go from h${b} to h${a}.` : `The first heading is an h${a}, not an h1.`
+    case 'empty':
+      return `The h${a} has no words in it.`
+    case 'lang':
+      return "The page doesn't say what language it is in. Add a lang to its html."
+    case 'order':
+      return `Tab comes here out of turn. Take away its tabindex of ${a}.`
+  }
+  return ''
+}
+
+/** How much worse one is than another of its kind. Only some can be told apart so. */
+const worse = (one: Finding, other: Finding) =>
+  one.kind === 'faint' ? other.a - one.a : one.kind === 'small' ? Math.min(other.a, other.b) - Math.min(one.a, one.b) : one.kind === 'wide' ? one.a - one.b - (other.a - other.b) : 0
+
+/** What was found in every pane, with what is alike put together. It is described by the worst of them. */
+export function faults(all: Checked[]): Fault[] {
+  const found = new Map<string, Fault & { worst: Finding }>()
+  for (const { pane, findings } of all) {
+    for (const finding of findings ?? []) {
+      const { kind, name, text, bad, layer, a, b } = finding
+      const key = [kind, name, bad, ...(/^(heading|empty)$/.test(kind) ? [a, b, text] : [])].join('|')
+      const fault = found.get(key) ?? { key, kind, name, text, bad, about: '', places: [], worst: finding }
+      found.set(key, fault)
+      if (worse(finding, fault.worst) > 0) Object.assign(fault, { worst: finding, text })
+      const place = fault.places.find((one) => one.pane === pane)
+      if (place) place.layers.push(layer)
+      else fault.places.push({ pane, layers: [layer] })
+    }
+  }
+  return [...found.values()]
+    .map(({ worst, ...fault }) => ({ ...fault, about: aboutOf(worst) }))
+    .sort((one, other) => Number(other.bad) - Number(one.bad) || KINDS.indexOf(one.kind) - KINDS.indexOf(other.kind))
+}
+
+const PROBLEMS: Record<string, string> = { crashed: 'crashed', asking: 'waits for an answer', missing: 'has no page' }
+
+/** What the look couldn't tell, in whole sentences. */
+export function unknowns(all: Checked[], widthOf: (pane: number) => number): string[] {
+  const most = (of: (one: Checked) => number) => Math.max(0, ...all.map(of))
+  const [unsure, apart, left] = [most(({ unsure }) => unsure), most(({ apart }) => apart), most(({ left }) => left)]
+  return [
+    ...all.filter(({ problem }) => problem).map(({ pane, problem }) => `The ${widthOf(pane)} pane ${PROBLEMS[problem] ?? "didn't answer in time"}, so it wasn't looked at.`),
+    ...(unsure ? [`${unsure === 1 ? '1 text lies' : `${unsure} texts lie`} over a picture or an effect. Look at ${unsure === 1 ? 'it' : 'them'} yourself.`] : []),
+    ...(apart ? [`${apart === 1 ? "1 frame from another site wasn't" : `${apart} frames from other sites weren't`} looked at.`] : []),
+    ...(left ? [`There are ${left} more than fit here. Fix some of these first.`] : []),
+  ]
+}

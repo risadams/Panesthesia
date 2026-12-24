@@ -55,6 +55,13 @@ export function Changes(): $CancellablePromise<$models.Changed[] | null> {
 }
 
 /**
+ * Check looks at the page of every pane that is awake. Grown says when to look again.
+ */
+export function Check(): $CancellablePromise<$models.Checked[] | null> {
+    return $Call.ByID(209102393);
+}
+
+/**
  * ClearConsole forgets it.
  */
 export function ClearConsole(): $CancellablePromise<void> {

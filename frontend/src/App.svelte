@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Events } from '@wailsio/runtime'
+  import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
   import { Service as Panes, type Ask, type Changed, type Element, type Line, type Pane, type Place, type Question, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
@@ -7,6 +8,7 @@
   import { followPictures, type Picture } from './lib/frames'
   import AddMenu from './lib/AddMenu.svelte'
   import Agent from './lib/Agent.svelte'
+  import Check from './lib/Check.svelte'
   import Console from './lib/Console.svelte'
   import { DEVICES, nameOf, ownSize, type Wanted } from './lib/devices'
   import type { Tool } from './lib/find'
@@ -271,7 +273,7 @@
 
   let agent = $state.raw<State>()
   /** What the bench at the bottom shows, if it is open. */
-  let bench = $state<'Console' | 'Network' | 'Speed' | 'Stored' | 'agent' | 'devtools' | 'share'>()
+  let bench = $state<'Console' | 'Network' | 'Speed' | 'Stored' | 'agent' | 'devtools' | 'share' | 'check'>()
   const flip = (which: typeof bench) => (bench = bench === which ? undefined : which)
   // Debug opens the one that was open last.
   const DEBUG = ['Console', 'Network', 'Speed', 'Stored'] as const
@@ -358,6 +360,17 @@
     if (at?.pick) aim(false)
     pointing(latest)
   }
+
+  // What a check shows is outlined for as long as the bench is open, or the inspector is.
+  const checks = $derived(bench === 'check')
+  $effect(() => {
+    if (!checks) return
+    return () => {
+      if (untrack(() => inspects)) return
+      picked = undefined
+      void Panes.Unpick()
+    }
+  })
 
   // What the pages say in the console. Only how many errors there are is told, and the rest is asked
   // for while it shows.
@@ -501,6 +514,7 @@
     if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect(true)) })
     const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load', Stored: 'debug cookies local session storage indexeddb clear' }
     for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
+    all.push({ name: `${checks ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => flip('check') })
     all.push({ name: `${bench === 'share' ? 'Hide' : 'Show'} how a link looks`, words: 'share social preview card og open graph twitter title description tags seo robots', go: () => flip('share') })
     if (place?.address && usual) {
       const { id } = usual
@@ -571,6 +585,7 @@
       <Icon name="debug" size={24} />Debug{#if errors > 0}<b class="count">{errors > 99 ? '99+' : errors}</b>{/if}
     </button>
     <button aria-pressed={bench === 'devtools'} disabled={browser !== 'ready'} onclick={devtools}><Icon name="devtools" size={24} />DevTools</button>
+    <button aria-pressed={checks} onclick={() => flip('check')}><Icon name="check" size={24} />Check</button>
     <button aria-pressed={bench === 'share'} onclick={() => flip('share')}><Icon name="share" size={24} />Share</button>
     {#if agent}
       <button aria-pressed={bench === 'agent'} onclick={() => flip('agent')}>
@@ -766,6 +781,17 @@
     <Speed {panes} {tabs} {pick} close={() => (bench = undefined)} />
   {:else if bench === 'Stored'}
     <Stored pane={usual} {tabs} {attempt} close={() => (bench = undefined)} />
+  {:else if bench === 'check'}
+    <Check
+      panes={shown}
+      pane={usual}
+      at={shown.map(({ id }) => `${places[id]?.address} ${places[id]?.loading}`).join(' ')}
+      show={(id, layer) => {
+        pick(id)
+        point(id, { layer, pick: true })
+      }}
+      close={() => (bench = undefined)}
+    />
   {:else if bench === 'share'}
     <Share pane={usual} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'devtools' && browser === 'ready'}

@@ -1,0 +1,83 @@
+import type { Page } from '@playwright/test'
+import { say } from './backend'
+import { expect, test } from './support'
+
+const plain = { touch: false, scheme: '', motion: '', agent: '' }
+const panes = [{ ...plain, id: 1, width: 390, height: 844 }, { ...plain, id: 2, width: 1280, height: 800 }]
+const shape = (pane: number) => ({ pane, problem: '', box: { x: 20, y: 40, width: 300, height: 72 }, margin: [0, 0, 0, 0], border: [0, 0, 0, 0], padding: [0, 0, 0, 0], scale: 1, styles: [] })
+const finding = (kind: string, layer: number, more = {}) => ({ kind, layer, name: 'p.faint', text: '<b>Rye</b>', a: 2.2, b: 4.5, bad: true, ...more })
+const checked = (pane: number, more = {}) => ({ pane, problem: '', findings: [], headings: [], unsure: 0, apart: 0, left: 0, ...more })
+const found = [
+  checked(1, {
+    findings: [finding('faint', 11), finding('faint', 12), finding('wide', 13, { name: 'ul.shelf', a: 700, b: 390 })],
+    headings: [{ layer: 21, level: 1, text: 'Bakery', skips: false }, { layer: 22, level: 3, text: 'Hours', skips: true }],
+    unsure: 2,
+  }),
+  checked(2, { findings: [finding('faint', 31)], headings: [{ layer: 41, level: 1, text: 'Wide bakery', skips: false }] }),
+]
+const answers = {
+  'panes.Panes': panes, 'panes.Show': null, 'panes.Input': null, 'panes.Check': found, 'panes.Unpick': null,
+  'panes.PointLayer': (_: number, layer: number) => ({ name: `e${layer}`, path: ['html'], shapes: [shape(1), shape(2)] }),
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/frames?*', () => undefined) // Left waiting, as Go leaves it.
+})
+
+const flip = (page: Page) => page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Check' }).click()
+
+test('what needs a look is listed once, and shown where it is', async ({ page, open }) => {
+  const backend = await open(answers)
+  const shown = () => backend.calls.filter(([name]) => name === 'panes.PointLayer').map(([, pane, layer, pick]) => [pane, layer, pick])
+  await flip(page)
+  const items = page.getByRole('region', { name: 'What needs a look' }).getByRole('listitem')
+  await expect(items).toHaveCount(2)
+  await expect(items.first()).toContainText('The page scrolls sideways. This is 700 wide, and there is room for 390.')
+  await expect(items.last()).toContainText('p.faint')
+  await expect(items.last()).toContainText('<b>Rye</b>') // The page's words are only words.
+  await expect(items.last()).toContainText('2 times')
+  await expect(items.last()).toContainText('Every pane')
+  await expect(page.getByText('2 texts lie over a picture or an effect. Look at them yourself.')).toBeVisible()
+
+  await items.last().getByRole('button', { name: /^Show/ }).click()
+  await expect.poll(shown).toEqual([[1, 11, true]])
+  await expect(page.locator('.outline')).toHaveCount(2)
+  await expect(items.last().getByRole('button', { name: /^Show/ })).toHaveText('Next')
+  await items.last().getByRole('button', { name: /^Show/ }).click()
+  await expect.poll(shown).toEqual([[1, 11, true], [1, 12, true]])
+
+  // The outline on the pages goes with the bench.
+  const unpicked = () => backend.calls.filter(([name]) => name === 'panes.Unpick').length
+  const before = unpicked()
+  await flip(page)
+  await expect(page.locator('.outline')).toHaveCount(0)
+  await expect.poll(unpicked).toBe(before + 1)
+})
+
+test('the outline is of the pane that is picked', async ({ page, open }) => {
+  await open(answers)
+  await flip(page)
+  const outline = page.getByRole('region', { name: 'Outline' }).getByRole('listitem')
+  await expect(outline).toHaveText(['h1 Bakery', 'h3 Hoursskips a level'])
+  await page.locator('main canvas').nth(1).click()
+  await expect(outline).toHaveText(['h1 Wide bakery'])
+})
+
+test('the pages are looked at again once they change, and not all the time', async ({ page, open }) => {
+  const backend = await open(answers)
+  const looks = () => backend.calls.filter(([name]) => name === 'panes.Check').length
+  await flip(page)
+  await expect.poll(looks).toBeGreaterThan(0)
+  await page.waitForTimeout(2000)
+  const before = looks()
+  for (let i = 0; i < 10; i++) await say(page, 'grown', 1)
+  await expect.poll(looks).toBeGreaterThan(before)
+  await page.waitForTimeout(500)
+  expect(looks() - before).toBeLessThanOrEqual(2)
+})
+
+test('a pane without a page has nothing to look at', async ({ page, open }) => {
+  await open({ ...answers, 'panes.Check': [checked(1, { problem: 'missing' }), checked(2, { problem: 'missing' })] })
+  await flip(page)
+  await expect(page.getByText('No page is open.')).toBeVisible()
+})
