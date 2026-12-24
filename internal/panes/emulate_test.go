@@ -103,7 +103,7 @@ func TestEachPaneIsToldItsOwn(t *testing.T) {
 }
 
 func TestAChangeThatCannotBeMade(t *testing.T) {
-	s := NewService(nil, "", Tell{})
+	s := NewService(nil, t.TempDir(), Tell{})
 	for _, pane := range []Pane{
 		{ID: 1, Width: 0, Height: 500}, {ID: 1, Width: 500, Height: 5000},
 		{ID: 1, Width: 500, Height: 500, Scheme: "sepia"}, {ID: 1, Width: 500, Height: 500, Motion: "some"}, {ID: 1, Width: 500, Height: 500},

@@ -7,7 +7,9 @@
   import { followPictures, type Picture } from './lib/frames'
   import AddMenu from './lib/AddMenu.svelte'
   import Agent from './lib/Agent.svelte'
-  import { nameOf, ownSize, type Wanted } from './lib/devices'
+  import { DEVICES, nameOf, ownSize, type Wanted } from './lib/devices'
+  import type { Tool } from './lib/find'
+  import FindTool from './lib/FindTool.svelte'
   import Icon from './lib/Icon.svelte'
   import { newestOnly } from './lib/input'
   import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
@@ -299,15 +301,65 @@
   // itself. F6 is the way out, as it is between the parts of a browser's own window.
   const mac = onMac()
   function keys(event: KeyboardEvent) {
-    const does = shortcut(event, mac)
+    const does = shortcut(event, mac, event.target instanceof Element && event.target.closest('figure textarea') !== null)
     if (!does || does === 'system') return
     event.preventDefault()
+    if (does === 'find') return void (finding = true)
+    if (finding) return // What is behind it waits.
     if (does === 'address') return field?.select()
     if (does !== 'parts') return event.repeat ? undefined : void go(does)
     const stops = [...document.querySelectorAll<HTMLElement>('[data-stop]')]
     const at = stops.indexOf(document.activeElement as HTMLElement)
     stops.at((at + (event.shiftKey ? -1 : 1)) % stops.length)?.focus()
   }
+
+  /** What the settings of every pane become at once. */
+  function everyPane(part: Partial<Pane>) {
+    for (const { id } of panes) void change(id, part)
+  }
+
+  // Everything that can be done to the window, by name.
+  let finding = $state(false)
+  const command = mac ? '⌘' : 'Ctrl '
+  const tools = $derived.by((): Tool[] => {
+    if (!finding) return []
+    const all: Tool[] = [{ name: 'Go to an address', at: `${command}L`, words: 'open site url', go: () => field?.select() }]
+    if (place?.address) {
+      all.push({ name: 'Reload', at: `${command}R`, words: 'refresh', go: () => void go('reload') })
+      all.push({ name: 'Reload without the cache', at: mac ? '⇧⌘R' : 'Ctrl Shift R', words: 'refresh fresh hard empty', go: () => void go('fresh') })
+    }
+    if (place?.back) all.push({ name: 'Back', words: 'previous', go: () => void go('back') })
+    if (place?.forward) all.push({ name: 'Forward', words: 'next', go: () => void go('forward') })
+    if (browser === 'ready') {
+      if (focus) all.push({ name: 'Show all panes', words: 'canvas unfocus leave', go: () => (focus = undefined) })
+      for (const pane of panes) if (pane.id !== focus) all.push({ name: `Focus on ${nameOf(pane)}`, at: String(pane.width), words: 'only single fill', go: () => focusOn(pane.id) })
+      for (const { width } of turns) all.push({ name: `Add a pane from ${width}`, at: 'where the site changes', words: 'breakpoint new', go: () => void add(ownSize(width, 900)) })
+      for (const { group, all: devices } of DEVICES)
+        for (const { name, pane } of devices) all.push({ name: `Add ${name}`, at: `${pane.width} × ${pane.height}`, words: `${group} new pane device`, go: () => void add(pane) })
+      if (panes.length > 0) {
+        all.push({ name: 'Every pane dark', words: 'night theme colour color scheme', go: () => everyPane({ scheme: 'dark' }) })
+        all.push({ name: 'Every pane light', words: 'day theme colour color scheme', go: () => everyPane({ scheme: 'light' }) })
+        all.push({ name: 'Every pane as the system is', words: 'dark light theme colour color scheme', go: () => everyPane({ scheme: '' }) })
+        all.push({ name: 'Less motion in every pane', words: 'reduced animation', go: () => everyPane({ motion: 'reduce' }) })
+        all.push({ name: 'Motion as the system has it in every pane', words: 'reduced animation', go: () => everyPane({ motion: '' }) })
+      }
+      if (!focus) {
+        all.push(row ? { name: 'Wrap the panes', words: 'layout', go: () => (row = false) } : { name: 'Panes in a row', words: 'layout', go: () => (row = true) })
+        if (chosen) all.push({ name: 'Fit every pane in sight', words: 'zoom', go: () => (chosen = undefined) })
+        all.push({ name: 'Zoom to full size', at: '100%', go: () => (chosen = 1) })
+      }
+      if (used && panes.length > 1) all.push({ name: 'Keep only the picked pane', words: 'remove close others', go: keepOne })
+      for (const pane of panes) all.push({ name: `Remove ${nameOf(pane)}`, at: String(pane.width), words: 'close delete', go: () => void remove(pane.id) })
+    }
+    all.push({ name: together ? 'Stop moving together' : 'Move together', words: 'sync scroll', go: () => (together = !together) })
+    all.push({ name: lists ? 'Hide the list of panes' : 'List the panes', words: 'show side', go: () => (lists = !lists) })
+    if (agent) {
+      all.push({ name: agentShows ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => (agentShows = !agentShows) })
+      if (agent.on) all.push({ name: 'Stop the agent', words: 'claude mcp', go: () => attempt(AgentService.Stop()) })
+    }
+    all.push({ name: isDark() ? 'Light window' : 'Dark window', words: 'theme night', go: flipTheme })
+    return all
+  })
 
   async function open(event: SubmitEvent) {
     event.preventDefault()
@@ -387,6 +439,7 @@
         required
       />
     </form>
+    <button aria-haspopup="dialog" onclick={() => (finding = true)}>Find a tool <kbd>{command}K</kbd></button>
     <button class="icon" aria-label={isDark() ? 'Use the light window' : 'Use the dark window'} title={isDark() ? 'Light window' : 'Dark window'} onclick={flipTheme}>
       <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8" />
@@ -394,6 +447,8 @@
       </svg>
     </button>
   </header>
+
+  {#if finding}<FindTool {tools} close={() => (finding = false)} />{/if}
 
   <div class="notices">
     {#if question}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -30,7 +31,7 @@ type Pane struct {
 	Agent string `json:"agent"`
 }
 
-// reference is the panes to begin with. Their sizes are those the performance targets are set for
+// reference is the panes that the first launch begins with. Their sizes are those the performance targets are set for
 // (docs/PLAN.md).
 var reference = []Pane{
 	{ID: 1, Width: 390, Height: 844, Touch: true, Agent: "iphone"},
@@ -52,6 +53,7 @@ type Service struct {
 
 	questions questions
 	styles    styles
+	kept      kept
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
 	sayMu sync.Mutex
@@ -75,8 +77,10 @@ type page struct {
 	settler *settler
 	told    told
 	drawing drawing
-	fitting fitting
-	reading sync.Mutex // Held while its stylesheets are read.
+	// pointing is held while the pointer is put where another pane has it.
+	pointing sync.Mutex
+	fitting  fitting
+	reading  sync.Mutex // Held while its stylesheets are read.
 
 	mu            sync.Mutex // Held while the pane or its capture changes, so that two changes never mix.
 	pane          Pane
@@ -129,10 +133,18 @@ type Tell struct {
 	Followed func(Note)
 }
 
-// NewService returns the panes. They are drawn by the browser that find returns, with its
-// profile in the folder named.
-func NewService(find func() (chromium.Installed, error), profile string, tell Tell) *Service {
-	return &Service{find: find, profile: profile, tell: tell, frames: newFrames(), panes: slices.Clone(reference), last: len(reference)}
+// NewService returns the panes, which are those of the last launch if there was one. They are drawn
+// by the browser that find returns. Its profile is in the folder named, and so is what is kept of
+// the panes.
+func NewService(find func() (chromium.Installed, error), folder string, tell Tell) *Service {
+	s := &Service{find: find, profile: filepath.Join(folder, "browser"), tell: tell, frames: newFrames()}
+	s.kept.path = filepath.Join(folder, "panes.json")
+	var were bool
+	if s.panes, were = s.kept.read(); !were {
+		s.panes = slices.Clone(reference)
+	}
+	s.last = len(s.panes)
+	return s
 }
 
 // ServeHTTP serves the panes' pictures.
@@ -390,6 +402,7 @@ func (p *page) still(ctx context.Context) ([]byte, error) {
 
 // ServiceShutdown stops the browser when the app quits.
 func (s *Service) ServiceShutdown() error {
+	s.keepNow()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.browser != nil {

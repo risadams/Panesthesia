@@ -433,6 +433,14 @@ func (s *Service) repeat(ctx context.Context, page *page, next action, apart boo
 	default:
 		return
 	}
+	if event.Kind == "move" && !page.pressed {
+		// Someone may have begun to use this pane meanwhile, and then the pointer is theirs.
+		page.pointing.Lock()
+		defer page.pointing.Unlock()
+		if s.sync.leads(page.id) {
+			return
+		}
+	}
 	page.settler.touch()
 	if event.Kind == "press" {
 		// A pointer arrives before it presses, and a page may count on that.

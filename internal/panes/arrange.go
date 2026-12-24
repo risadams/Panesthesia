@@ -76,6 +76,7 @@ func (s *Service) Add(ctx context.Context, pane Pane) (Pane, error) {
 	s.pages = pages
 	s.panes = append(slices.Clone(s.panes), pane)
 	s.mu.Unlock()
+	s.keep()
 	if address != "" {
 		if err := opened.Send("Page.navigate", map[string]any{"url": address}); err != nil {
 			return Pane{}, err
@@ -112,6 +113,7 @@ func (s *Service) Remove(ctx context.Context, id int) error {
 	s.pages = pages
 	s.panes = slices.DeleteFunc(slices.Clone(s.panes), func(pane Pane) bool { return pane.ID == id })
 	s.mu.Unlock()
+	s.keep()
 
 	page.settler.stop()
 	s.frames.drop(id)

@@ -35,7 +35,7 @@ export function takeTyping(field: HTMLTextAreaElement, send: (event: PaneEvent) 
     // An input method is using the key, or an accent is waiting for its letter. The field gets it,
     // and what comes of it arrives as text.
     if (event.isComposing || event.keyCode === 229 || event.key === 'Dead') return
-    if (shortcut(event, mac)) return // App.svelte deals with it.
+    if (shortcut(event, mac, true)) return // App.svelte deals with it.
     // The field has to see this one, or no paste event follows.
     if (isPaste(event, mac)) return
     event.preventDefault()

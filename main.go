@@ -8,7 +8,6 @@ package main
 import (
 	"embed"
 	"log"
-	"path/filepath"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -51,7 +50,7 @@ func main() {
 	var window *application.WebviewWindow
 
 	var app *application.App
-	shown := panes.NewService(chromium.Find, filepath.Join(folder, "browser"), panes.Tell{
+	shown := panes.NewService(chromium.Find, folder, panes.Tell{
 		Copied:      func(text string) { app.Clipboard.SetText(text) },
 		Asked:       func(ask panes.Ask) { app.Event.Emit("asked", ask) },
 		Questioned:  func(question panes.Question) { app.Event.Emit("questioned", question) },

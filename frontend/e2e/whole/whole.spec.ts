@@ -3,6 +3,7 @@
 // this builds the app that way.
 import { expect, test } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
@@ -35,13 +36,21 @@ test('a page opens in six panes, moves together, and an agent tries CSS in it', 
   execFileSync('go', ['build', '-tags', 'server', '-o', program, '.'], { cwd: REPO, stdio: 'inherit' })
   // Everything it keeps goes with the test, and never near the profile of an app that is installed.
   const data = info.outputPath('data')
-  const app = spawn(program, {
-    env: { ...process.env, LOCALAPPDATA: data, XDG_DATA_HOME: data, HOME: data, WAILS_SERVER_HOST: '127.0.0.1', WAILS_SERVER_PORT: String(port) },
-    cwd: join(REPO, 'build'),
-  })
-  const over = new Promise((exited) => app.once('exit', exited))
+  const launch = () => {
+    const app = spawn(program, {
+      env: { ...process.env, LOCALAPPDATA: data, XDG_DATA_HOME: data, HOME: data, WAILS_SERVER_HOST: '127.0.0.1', WAILS_SERVER_PORT: String(port) },
+      cwd: join(REPO, 'build'),
+    })
+    const over = new Promise((exited) => app.once('exit', exited))
+    return () => {
+      app.kill()
+      return over
+    }
+  }
+  const look = () => expect(async () => void (await page.goto(`http://127.0.0.1:${port}/`))).toPass()
+  let quit = launch()
   try {
-    await expect(async () => void (await page.goto(`http://127.0.0.1:${port}/`))).toPass()
+    await look()
     await expect(page.getByRole('figure')).toHaveCount(6)
 
     const field = page.getByLabel('Address')
@@ -95,10 +104,22 @@ test('a page opens in six panes, moves together, and an agent tries CSS in it', 
       await added.click({ position: { x: 20, y: 10 } })
       await expect.poll(() => new Set(pressed).size, { timeout: 2000 }).toBe(6)
     }).toPass()
+
+    // The next launch has the same panes, with nothing open in them. They are written down a moment
+    // after they change, and this quits without a warning.
+    const kept = [data, join(data, 'Library', 'Application Support')].map((folder) => join(folder, 'com.risadams.panesthesia', 'panes.json'))
+    await expect.poll(() => kept.filter((file) => existsSync(file)).map((file) => readFileSync(file, 'utf8').match(/(?<="width": )\d+/g))).toEqual([['390', '430', '768', '1280', '1920', '1440']])
+    await page.goto('about:blank')
+    await quit()
+    quit = launch()
+    await look()
+    await expect(page.getByRole('figure')).toHaveCount(6)
+    await expect(added).toBeVisible()
+    await expect(page.getByLabel('The page at 1024 by 768')).toHaveCount(0)
+    await expect(field).toHaveValue('')
   } finally {
     await page.close()
-    app.kill()
-    await over
+    await quit()
     site.close()
     site.closeAllConnections()
   }
