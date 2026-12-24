@@ -1420,6 +1420,49 @@
     return { findings, headings, unsure, apart, left: left + Math.max(0, seen - CHECKED) }
   }
 
+  /** Where the page's links go, each place once, and those that lead to no part of this page. */
+  function links() {
+    const MOST = 300
+    const all = new Map()
+    let left = 0
+    const walk = (element) => {
+      const href = /^(a|area)$/.test(element.localName) ? element.getAttribute('href')?.trim() : ''
+      if (href) {
+        let to
+        try {
+          to = new URL(href, element.baseURI)
+        } catch {
+          to = null // It isn't an address at all.
+        }
+        if (to === null || /^https?:$/.test(to.protocol)) {
+          const own = element.ownerDocument
+          const part = to?.hash ?? ''
+          if (to) to.hash = ''
+          const here = to && to.href === own.URL.replace(/#.*$/, '')
+          // Pages that find their way by what follows the # have no part of that name.
+          const name = part.slice(1)
+          let plainly = name
+          try {
+            plainly = decodeURIComponent(name)
+          } catch {
+            // Then it is only looked for as it is.
+          }
+          const leads = !here || !name || name === 'top' || /^[!/]/.test(name) || own.getElementById(name) || own.getElementById(plainly) || own.getElementsByName(plainly).length > 0
+          if (!here || !leads) {
+            const address = to ? to.href + (here ? part : '') : href.slice(0, 500)
+            if (all.has(address)) {
+              if (all.get(address).layers.length < EACH) all.get(address).layers.push(numberOf(element))
+            } else if (all.size >= MOST) left++
+            else all.set(address, { address, problem: to === null ? 'address' : here ? 'part' : '', layers: [numberOf(element)], name: naming(element), text: plain(element.textContent, 80) })
+          }
+        }
+      }
+      for (const kid of kidsOf(element)) walk(kid)
+    }
+    walk(document.documentElement)
+    return { links: [...all.values()], left }
+  }
+
   /** What the page says about itself to whoever shows a link to it. */
   function head() {
     const LONGEST = 2000
@@ -1468,6 +1511,7 @@
     head,
     pose,
     check: afresh(check),
+    links,
     pointAt: afresh(pointAt),
     pointLayer: afresh(pointLayer),
     layers: afresh(layers),

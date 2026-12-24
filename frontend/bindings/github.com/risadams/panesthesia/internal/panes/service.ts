@@ -114,6 +114,15 @@ export function Focus(id: number, width: number, height: number): $CancellablePr
 }
 
 /**
+ * Follow has the browser ask for the page a link goes to, as a stranger would: without the cookies
+ * of any site, so that it can't sign anyone out or do anything in their name. Only the answer is
+ * waited for, and not what is in it.
+ */
+export function Follow(address: string): $CancellablePromise<$models.Followed> {
+    return $Call.ByID(530124410, address);
+}
+
+/**
  * Go takes the panes "back" or "forward", or has them "reload", load everything "fresh", or
  * "stop" loading. Those that are synced go together, and one that is on its own goes alone. Those
  * that sleep stay where they are.
@@ -143,6 +152,13 @@ export function Input(id: number, events: $models.Event[] | null): $CancellableP
  */
 export function Layers(id: number, flip: number): $CancellablePromise<$models.Layers> {
     return $Call.ByID(1583618577, id, flip);
+}
+
+/**
+ * Links returns where the links go, in every pane that is awake. Nothing is fetched for it.
+ */
+export function Links(): $CancellablePromise<$models.Leading[] | null> {
+    return $Call.ByID(2073616968);
 }
 
 /**

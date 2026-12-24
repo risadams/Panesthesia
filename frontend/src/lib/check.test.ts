@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import type { Checked, Finding } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
-import { faults, unknowns } from './check'
+import type { Checked, Finding, Link } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+import { brief, brokenLinks, faults, toFollow, unknowns, verdict } from './check'
 
 const finding = (kind: string, more: Partial<Finding> = {}): Finding => ({ kind, layer: 1, name: 'p', text: '', a: 0, b: 0, bad: true, ...more })
 const checked = (pane: number, findings: Finding[] | null, more: Partial<Checked> = {}): Checked => ({ pane, problem: '', findings, headings: null, unsure: 0, apart: 0, left: 0, ...more })
@@ -40,5 +40,36 @@ describe('what was found', () => {
       "2 frames from other sites weren't looked at.",
     ])
     expect(unknowns([checked(1, [])], (pane) => pane)).toEqual([])
+  })
+})
+
+describe('links', () => {
+  const link = (address: string, more: Partial<Link> = {}): Link => ({ address, problem: '', layers: [1], name: 'a', text: 'Go', ...more })
+
+  test('are only broken if that is sure', () => {
+    const of = (status: number, problem = '') => verdict({ status, problem })
+    expect([200, 204, 304].map((status) => of(status))).toEqual(['works', 'works', 'works'])
+    expect([404, 410, 500, 503].map((status) => of(status))).toEqual(['broken', 'broken', 'broken', 'broken'])
+    expect([401, 403, 405, 429, 999].map((status) => of(status))).toEqual(Array(5).fill('unsure'))
+    expect(['nowhere', 'certificate', 'unreachable', 'slow'].map((problem) => of(0, problem))).toEqual(['broken', 'broken', 'broken', 'unsure'])
+  })
+
+  test('are followed once, and listed with every pane they are in', () => {
+    const all = [
+      { pane: 1, problem: '', left: 0, links: [link('https://a.example/x', { layers: [3, 4] }), link('https://a.example/#gone', { problem: 'part' })] },
+      { pane: 2, problem: '', left: 0, links: [link('https://a.example/x', { layers: [8] }), link('https://b.example/')] },
+      { pane: 3, problem: 'crashed', left: 0, links: null },
+    ]
+    expect(toFollow(all)).toEqual(['https://a.example/x', 'https://b.example/'])
+    expect(brokenLinks(all, new Map()).map(({ about }) => about)).toEqual(['The link leads to #gone, and nothing on the page is called that.'])
+    const answers = new Map([['https://a.example/x', { status: 404, problem: '' }], ['https://b.example/', { status: 0, problem: 'nowhere' }]])
+    const [one, , other] = brokenLinks(all, answers)
+    expect(one).toMatchObject({ about: 'The link is broken. a.example/x answered 404.', places: [{ pane: 1, layers: [3, 4] }, { pane: 2, layers: [8] }] })
+    expect(other.about).toBe('The link is broken. There is no site of that name: b.example.')
+  })
+
+  test('are written short', () => {
+    expect(brief('https://www.bakery.example/')).toBe('bakery.example')
+    expect(brief(`https://a.example/${'x'.repeat(100)}`)).toHaveLength(70)
   })
 })
