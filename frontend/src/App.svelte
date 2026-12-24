@@ -341,6 +341,7 @@
         all.push({ name: 'Every pane light', words: 'day theme colour color scheme', go: () => everyPane({ scheme: 'light' }) })
         all.push({ name: 'Every pane as the system is', words: 'dark light theme colour color scheme', go: () => everyPane({ scheme: '' }) })
         all.push({ name: 'Less motion in every pane', words: 'reduced animation', go: () => everyPane({ motion: 'reduce' }) })
+        all.push({ name: 'Motion as the system has it in every pane', words: 'reduced animation', go: () => everyPane({ motion: '' }) })
       }
       if (!focus) {
         all.push(row ? { name: 'Wrap the panes', words: 'layout', go: () => (row = false) } : { name: 'Panes in a row', words: 'layout', go: () => (row = true) })
