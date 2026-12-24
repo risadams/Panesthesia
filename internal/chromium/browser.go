@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -25,9 +27,9 @@ var flags = []string{
 	"--disable-default-apps",
 	"--disable-sync",
 	"--disable-background-networking",
-	// That leaves some of what Chrome asks Google for: models it learned, the time, whether its
-	// search has AI, and keys for looking up addresses.
-	"--disable-features=OptimizationHints,OptimizationGuideModelDownloading,NetworkTimeServiceQuerying,AimServerEligibilityEnabled,SafeBrowsingHashPrefixRealTimeLookups",
+	// That leaves some of what Chrome asks Google for: machine learning models, the time,
+	// whether its search has AI, keys for looking up addresses, and a head start on a search.
+	"--disable-features=OptimizationHints,OptimizationGuideModelDownloading,NetworkTimeServiceQuerying,AimServerEligibilityEnabled,SafeBrowsingHashPrefixRealTimeLookups,PreconnectToSearch",
 	// Nothing turns off asking who is signed in. This is only where the browser itself asks, and a
 	// port that it never connects to. Pages reach Google as ever.
 	"--gaia-url=http://127.0.0.1:9",
@@ -59,6 +61,19 @@ type Browser struct {
 	closing sync.Once
 }
 
+// settle gives a new profile the settings that no flag has. Only on Linux does the browser bring its
+// own spelling checker, whose dictionary it would fetch from Google.
+func settle(profile, system string) error {
+	settings := filepath.Join(profile, "Default", "Preferences")
+	if _, err := os.Stat(settings); err == nil || system != "linux" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(settings, []byte(`{"spellcheck":{"dictionaries":[],"dictionary":""}}`), 0o600)
+}
+
 // Start runs the browser with the profile in the folder named, which is made if it isn't there,
 // and waits until it answers. The browser stops when Close is called. It also stops when this
 // process ends in any other way, because its end of the pipe closes.
@@ -66,6 +81,9 @@ type Browser struct {
 // Only one browser can use a profile at a time.
 func Start(ctx context.Context, installed Installed, profile string) (*Browser, error) {
 	if err := os.MkdirAll(profile, 0o700); err != nil {
+		return nil, fmt.Errorf("making the browser's profile: %w", err)
+	}
+	if err := settle(profile, runtime.GOOS); err != nil {
 		return nil, fmt.Errorf("making the browser's profile: %w", err)
 	}
 	theirIn, ourOut, err := os.Pipe()

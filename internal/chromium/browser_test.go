@@ -154,40 +154,42 @@ func TestTheBrowserAsksForNothingOfItsOwn(t *testing.T) {
 		t.Skip("Edge isn't quiet yet (#78)")
 	}
 	folder := profileFolder(t)
-	log := filepath.Join(filepath.Dir(folder), "network.json")
 	usual := flags
 	defer func() { flags = usual }()
-	// What it tries is written down, and never leaves this computer.
-	flags = append(slices.Clone(usual), "--log-net-log="+log, "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1")
-	b, err := Start(soon(t), found, folder)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer b.Close()
-	page, err := b.NewPage(soon(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// This shows that the log would have it.
-	if err := page.Call(soon(t), "Page.navigate", map[string]any{"url": "http://asked.test/"}, nil); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(8 * time.Second) // Before the flags for it, all it asked for was asked for by now.
-	b.Close()
-	written, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	asked := map[string]bool{}
-	for _, address := range regexp.MustCompile(`"url":"(?:https?|wss?)://([^/"]+)`).FindAllSubmatch(written, -1) {
-		asked[string(address[1])] = true
-	}
-	if !asked["asked.test"] {
-		t.Error("the log doesn't have what the page asked for")
-	}
-	for host := range asked {
-		if host != "asked.test" && host != "127.0.0.1:9" {
-			t.Errorf("it asked %s for something", host)
+	for _, start := range []string{"first", "second"} { // The second has a profile that was used.
+		log := filepath.Join(filepath.Dir(folder), start+".json")
+		// What it tries is written down, and never leaves this computer.
+		flags = append(slices.Clone(usual), "--log-net-log="+log, "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1")
+		b, err := Start(soon(t), found, folder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer b.Close()
+		page, err := b.NewPage(soon(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// This shows that the log would have it.
+		if err := page.Call(soon(t), "Page.navigate", map[string]any{"url": "http://asked.test/"}, nil); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(6 * time.Second) // Without the flags for it, it has asked for something by now.
+		b.Close()
+		written, err := os.ReadFile(log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		asked := map[string]bool{}
+		for _, address := range regexp.MustCompile(`"url":"(?:https?|wss?)://([^/"]+)`).FindAllSubmatch(written, -1) {
+			asked[string(address[1])] = true
+		}
+		if !asked["asked.test"] {
+			t.Error("the log doesn't have what the page asked for")
+		}
+		for host := range asked {
+			if host != "asked.test" && host != "127.0.0.1:9" {
+				t.Errorf("the %s time, it asked %s for something", start, host)
+			}
 		}
 	}
 }
