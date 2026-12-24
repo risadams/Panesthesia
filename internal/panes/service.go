@@ -61,6 +61,7 @@ type Service struct {
 	tools     tools
 	card      card
 	marked    marked
+	sets      sets
 	sight     atomic.Pointer[setting] // How the pages are seen, if that isn't as they are.
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
@@ -174,6 +175,7 @@ func NewService(find func() (chromium.Installed, error), folder string, tell Tel
 	s := &Service{find: find, profile: filepath.Join(folder, "browser"), tell: tell, frames: newFrames()}
 	s.network.clear()
 	s.kept.path = filepath.Join(folder, "panes.json")
+	s.sets.path = filepath.Join(folder, "sets.json")
 	var were bool
 	if s.panes, were = s.kept.read(); !were {
 		s.panes = slices.Clone(reference)

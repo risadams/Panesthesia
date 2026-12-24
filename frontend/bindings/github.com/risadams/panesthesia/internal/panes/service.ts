@@ -215,6 +215,20 @@ export function Remove(id: number): $CancellablePromise<void> {
 }
 
 /**
+ * RemoveSet forgets a set, and returns those that are left. The panes stay as they are.
+ */
+export function RemoveSet(name: string): $CancellablePromise<$models.Set[] | null> {
+    return $Call.ByID(3898659113, name);
+}
+
+/**
+ * RenameSet gives a set another name, and returns every set.
+ */
+export function RenameSet($from: string, to: string): $CancellablePromise<$models.Set[] | null> {
+    return $Call.ByID(1806562523, $from, to);
+}
+
+/**
  * Requests returns what the pages asked for, in the order they did.
  */
 export function Requests(): $CancellablePromise<$models.Request[] | null> {
@@ -253,12 +267,27 @@ export function SavePages(id: number): $CancellablePromise<$models.Saved> {
 }
 
 /**
+ * SaveSet gives the panes a name, as they are now, and returns every set. One that has the name
+ * already is replaced. The address of the page that is open is only saved with them if that is wanted.
+ */
+export function SaveSet(name: string, row: boolean, page: boolean): $CancellablePromise<$models.Set[] | null> {
+    return $Call.ByID(1746262066, name, row, page);
+}
+
+/**
  * See has every pane show its page as someone else would see it: without red, green, blue or any
  * colour, out of focus, or in bright sun. The pages aren't changed and don't know. Empty is as
  * they are.
  */
 export function See(sight: string): $CancellablePromise<void> {
     return $Call.ByID(4068061802, sight);
+}
+
+/**
+ * Sets returns the sets that were saved, by name.
+ */
+export function Sets(): $CancellablePromise<$models.Set[] | null> {
+    return $Call.ByID(3602795258);
 }
 
 /**
@@ -326,6 +355,14 @@ export function Unpick(): $CancellablePromise<void> {
  */
 export function Unstore(id: number, item: $models.Item): $CancellablePromise<void> {
     return $Call.ByID(2947739673, id, item);
+}
+
+/**
+ * UseSet has the panes be those of a set, and opens its page if it has one. It returns the panes. Those
+ * that are there already are changed rather than closed, so that their pages stay as they are.
+ */
+export function UseSet(name: string): $CancellablePromise<$models.Pane[] | null> {
+    return $Call.ByID(2500387974, name);
 }
 
 /**

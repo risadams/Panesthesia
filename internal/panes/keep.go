@@ -48,19 +48,19 @@ func (k *kept) read() ([]Pane, bool) {
 	return panes, len(panes) > 0 || len(was.Panes) == 0
 }
 
-// write puts the panes in the file whole, or leaves it as it was.
-func (k *kept) write(panes []Pane) error {
-	text, err := json.MarshalIndent(keptPanes{panes}, "", "  ")
+// writeWhole puts something in a file whole, or leaves the file as it was.
+func writeWhole(path string, what any) error {
+	text, err := json.MarshalIndent(what, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(k.path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	if err := os.WriteFile(k.path+".new", text, 0o600); err != nil {
+	if err := os.WriteFile(path+".new", text, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(k.path+".new", k.path)
+	return os.Rename(path+".new", path)
 }
 
 // keep has the panes written down soon, as they are by then.
@@ -87,7 +87,7 @@ func (s *Service) keepNow() {
 	if panes == nil {
 		panes = []Pane{} // None at all is worth keeping too.
 	}
-	if err := s.kept.write(panes); err != nil {
+	if err := writeWhole(s.kept.path, keptPanes{panes}); err != nil {
 		log.Printf("keeping the panes for the next launch: %v", err)
 	}
 }
