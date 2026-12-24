@@ -4,13 +4,26 @@
 
 Panesthesia is a desktop browser for building websites. It shows one page at several widths at once, keeps the panes moving together, and lets a coding agent you already use look at them and try changes while you watch.
 
-**There's nothing to install yet.** This repository holds the plan, the decisions behind it, and an early version of the app that opens an address in six panes, where you can press, scroll and type, and what you do in one happens in all of them. Each pane can have its own size, touch screen, colour scheme, motion and browser name. A coding agent can read the panes and try CSS in them, once you let it connect. [docs/PLAN.md](docs/PLAN.md) says what gets built and in what order.
+**It's an alpha, and there's nothing to install yet.** You can [build it from source](#building-from-source) and use it. It is made for Windows first. Linux passes the same tests, and macOS is only built so far.
+
+## What works
+
+- **An address in six panes,** from 390 to 1920 wide. Scroll, press, hover or type in one and the others follow, by what is on the page and not by where it is. Any pane can go on its own.
+- **Each pane is its own device.** Its size, touch screen, colour scheme, motion and browser name are set separately.
+- **What a page opens outside itself,** such as drop-downs, date pickers, questions, files and signing in. Back, forward and reload work as in any browser.
+- **An agent in the panes.** Press Agent, then Let an agent connect, and run the command it shows in your project's folder. Claude Code can then read every pane, take pictures and try CSS, and you keep or undo each change.
+
+## What doesn't yet
+
+- Opening a site's own breakpoints as panes, device presets, saving a set of panes, and reloading when a file changes. Those are [next](docs/PLAN.md#steps).
+- A script that opens an empty window and fills it, which some sign-in buttons do. Downloads are refused.
+- An agent can't press or type, and has to be connected again each time it's turned on.
 
 ## Why build it
 
 Checking a page at every size means resizing a window, over and over, and missing the width where it breaks. [Polypane](https://polypane.app/) solved that well, and it's the reason this project exists. Panesthesia is a free, open-source take on the same idea, with its own code and its own design. It isn't connected to Polypane.
 
-## What's planned
+## What it's for
 
 - **Every width at once.** Panes for phones, tablets and desktops, or for the site's own breakpoints.
 - **Panes that move together.** Scroll, click, hover or type in one and the others follow.
@@ -20,7 +33,7 @@ Checking a page at every size means resizing a window, over and over, and missin
 
 ## Where it stands
 
-The next step is 0.1.0, the first cut: four proofs of the riskiest parts, joined up into one build you can use. There are no dates. A step is done when it meets its pass marks, and [the plan](docs/PLAN.md#steps) lists them.
+0.1.0, the first cut, joins up four proofs of the riskiest parts, and [all four have passed](docs/PLAN.md#the-four-proofs). There are no dates. A step is done when it meets its pass marks, and [the plan](docs/PLAN.md#steps) lists them.
 
 ## How it's put together
 

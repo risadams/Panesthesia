@@ -81,6 +81,7 @@ export const test = base.extend<Fixtures>({
         'about.Version': '0.0.0-test',
         'panes.Panes': [],
         'panes.Together': null,
+        'panes.Places': [],
         'agent.State': {
           on: false,
           command: '',

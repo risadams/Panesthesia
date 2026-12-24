@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -266,7 +267,7 @@ func (s *Service) leave(ctx context.Context, address string) error {
 		s.last++
 		want = s.last
 		s.answer = answer
-		s.state.Wants = &Want{ID: want, Site: tidy(site, 200), Address: tidy(address, 500)}
+		s.state.Wants = &Want{ID: want, Site: spelled(tidy(site, 200)), Address: tidy(address, 500)}
 	})
 	defer s.change(func() {
 		if s.state.Wants != nil && s.state.Wants.ID == want {
@@ -289,6 +290,16 @@ func (s *Service) leave(ctx context.Context, address string) error {
 	defer s.mu.Unlock()
 	s.allowed[site] = true
 	return nil
+}
+
+// spelled spells out a site whose name has letters beyond a to z. Some look exactly like those, and
+// make one site's name pass for another's.
+func spelled(site string) string {
+	ascii := strings.Trim(strconv.QuoteToASCII(site), `"`)
+	if ascii == site {
+		return site
+	}
+	return site + ", which is spelled " + ascii + ","
 }
 
 // tidy makes one line of text from outside that the window can show. Characters that don't show,

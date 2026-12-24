@@ -74,29 +74,29 @@
     <footer>
       {#if words.no}<button type="button" onclick={() => reply(false)}>{words.no}</button>{/if}
       <!-- svelte-ignore a11y_autofocus -->
-      <button autofocus={kind !== 'prompt' && kind !== 'sign-in'}>{words.yes}</button>
+      <button class="main" autofocus={kind !== 'prompt' && kind !== 'sign-in'}>{words.yes}</button>
     </footer>
   </form>
 </dialog>
 
 <style>
   dialog {
-    width: min(26rem, 90vw);
+    box-sizing: border-box;
+    width: min(28rem, 90vw);
+    padding: 20px;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  dialog::backdrop {
+    background: rgb(26 22 20 / 45%);
   }
 
   form {
     display: grid;
-    gap: 0.75rem;
-  }
-
-  h2,
-  p {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  h2 {
-    font-size: 1rem;
+    gap: 14px;
   }
 
   .page {
@@ -114,6 +114,6 @@
   footer {
     display: flex;
     justify-content: flex-end;
-    gap: 0.5rem;
+    gap: 8px;
   }
 </style>

@@ -1,6 +1,6 @@
 # Brand
 
-How Panesthesia looks and talks. It follows the Ink and Agency system, as Git Revenge and Inkling do, and this page says what is its own. The app is still plain: this is what its look will be built from.
+How Panesthesia looks and talks. It follows the Ink and Agency system, as Git Revenge and Inkling do, and this page says what is its own.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../build/icons/mark-dark.svg">
@@ -55,7 +55,7 @@ Text colours hold 4.5:1 on paper, and edges hold 3:1. Good, waiting and wrong al
 | JetBrains Mono 400 | Sizes and times | 12, and nothing goes smaller |
 | Caveat 600 | Notes in docs and announcements, never in the app | 24 and up |
 
-Both app faces have to ship inside it, because nothing may be fetched while it runs. They come with the new look.
+Both app faces have to ship inside it, because nothing may be fetched while it runs.
 
 ## Panes and controls
 

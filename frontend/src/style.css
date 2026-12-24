@@ -1,38 +1,129 @@
-/* Plain on purpose until the streaming proof is in. The look is drawn on the design canvas and
-   lands with its own issue. The font is the system's: every asset ships inside the app, and
-   nothing is fetched (docs/PLAN.md, House rules). */
+/* The look that docs/BRAND.md describes. Both faces ship inside the app, and nothing is fetched
+   (docs/PLAN.md, House rules). */
+
 :root {
   color-scheme: light dark;
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
-  /* Said outright, because a web view has no white page behind it as a browser does. Without
-     this the window is black, and so is the text. */
-  background: Canvas;
-  color: CanvasText;
+  --rose: #cb0162;
+  --teal: #1a5b6e;
+  --paper: #faf6ef;
+  --warm: #f4ecdd;
+  --ink: #1a1614;
+  --quiet: #6b625a;
+  --edge: #7d6e54;
+  --wrong: #8f0044;
+  --on-rose: #faf6ef;
+  --reading: 'Fraunces Variable', Georgia, serif;
+  --code: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* Every line is a whole number of pixels, so that each pane starts on one. Text drawn across
+     two half pixels is blurred. */
+  font: 400 15px/22px var(--reading);
+  background: var(--paper);
+  color: var(--ink);
+  accent-color: var(--rose);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --rose: #e24a8a;
+    --teal: #5ba3b8;
+    --paper: #1a1614;
+    --warm: #241c19;
+    --ink: #f4ecdd;
+    --quiet: #a89e8f;
+    --edge: #8c7f6d;
+    --wrong: #e8659a;
+    --on-rose: #1a1614;
+  }
 }
 
 body {
   margin: 0;
-  padding: 0.75rem 1rem;
 }
 
-header,
-form {
+#app {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  align-items: baseline;
+  flex-direction: column;
+  height: 100dvh;
 }
 
-h1 {
+h1,
+h2,
+h3,
+p {
   margin: 0;
-  font-size: 1rem;
+  overflow-wrap: anywhere;
 }
 
-main {
-  display: flex;
-  gap: 1rem;
-  align-items: start;
-  padding-block: 0.5rem 1rem;
-  overflow-x: auto;
+h1,
+h2 {
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 28px;
+  letter-spacing: -0.02em;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+button,
+select,
+input:not([type='checkbox']) {
+  box-sizing: border-box;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+button:hover:not(:disabled) {
+  border-color: currentColor;
+}
+
+button:disabled {
+  opacity: 0.45;
+}
+
+/* The one that matters most in a view, and there is only one. */
+button.main {
+  border-color: var(--rose);
+  background: var(--rose);
+  color: var(--on-rose);
+}
+
+select,
+input:not([type='checkbox']) {
+  height: 44px;
+  padding: 0 12px;
+}
+
+input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 3px;
+}
+
+code,
+pre {
+  font: 400 14px/20px var(--code);
+}
+
+small {
+  color: var(--quiet);
+  font-size: inherit;
 }

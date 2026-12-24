@@ -239,7 +239,7 @@ func TestEveryGoModuleHasItsLicenceOnRecord(t *testing.T) {
 // Panesthesia is given out under Apache-2.0 with other people's work inside it. These licences
 // allow that and ask only that their notice comes along. A dependency under any other one is
 // a decision to make before it goes in: whether Panesthesia can carry it, and what it asks.
-var acceptedLicences = []string{"Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT"}
+var acceptedLicences = []string{"Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT", "OFL-1.1"}
 
 func TestEveryRecordedLicenceIsOnePanesthesiaAccepts(t *testing.T) {
 	notices := read(t, "THIRD-PARTY-NOTICES.md")

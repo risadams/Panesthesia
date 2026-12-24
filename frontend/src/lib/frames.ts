@@ -49,6 +49,11 @@ export async function followPictures(show: (picture: Picture) => void, signal: A
  */
 export function painter(canvas: HTMLCanvasElement): (data: Uint8Array<ArrayBuffer>) => Promise<void> {
   const context = canvas.getContext('2d', { alpha: false })
+  if (context) {
+    // It would be black until the first picture, and a page with nothing in it is white.
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+  }
   let next: Uint8Array<ArrayBuffer> | undefined
   let busy = false
   return async (data) => {

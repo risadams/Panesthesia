@@ -30,6 +30,9 @@ func address(typed string) (string, error) {
 	default:
 		return "", errAddress
 	}
+	if u.Path == "" {
+		u.Path = "/" // As the browser has it, so that both write it the same way.
+	}
 	return u.String(), nil
 }
 
