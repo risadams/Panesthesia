@@ -49,6 +49,11 @@ export const Grown = "grown";
 export const Logged = "logged";
 
 /**
+ * Name of the custom event "marked".
+ */
+export const Marked = "marked";
+
+/**
  * Name of the custom event "questioned".
  */
 export const Questioned = "questioned";

@@ -115,6 +115,7 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		}
 		if report.Styled || report.Grown {
 			s.say(func() { s.tell.Grown(p.id) })
+			s.remark(p, true)
 		}
 		if report.Styled {
 			go func() {
