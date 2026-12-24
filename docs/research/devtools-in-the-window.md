@@ -1,7 +1,7 @@
 # Chrome's own DevTools, in the window
 
 - Date: 2026-12-23
-- Status: informs 0.3.0. It isn't built yet.
+- Status: informs [Build and debug](../PLAN.md#steps). It isn't built yet.
 
 Panesthesia's own tools look at every pane at once. For the rest, such as breakpoints, performance recordings, memory and Lighthouse, nothing beats the tools the browser already has. The question was whether they can be shown in the window, when the browser has no window of its own and [no DevTools port is ever opened](../adr/0003-the-installed-browser-over-a-pipe.md).
 

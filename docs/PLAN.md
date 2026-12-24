@@ -61,15 +61,15 @@ The maintainer first, as a daily tool on Windows. Nothing in the design may bloc
 
 ## Steps
 
-Each step ends in something that runs, and each is a milestone.
+The first six steps are all part of 0.1.0. None of them is a release of its own. Each ends in something that runs, and each is a milestone. The first two are done.
 
-1. **0.1.0 First cut.** The [four proofs](#the-four-proofs), joined up: open an address in several panes, move them together, change what each one emulates, and let an agent look and try CSS.
-2. **0.2.0 The shell.** Any number of panes, from none to as many as the work needs. Focus on one, and it fills the canvas while the others sleep. Device sizes, the site's own breakpoints, ways to lay panes out, and one place to find every tool.
-3. **0.3.0 Build and debug.** One inspector for every pane, with changes that can be copied out as CSS. A console, network and storage view shared by all panes. Chrome's own DevTools, for one pane at a time ([the test](research/devtools-in-the-window.md)).
-4. **0.4.0 Share.** Social previews that change as the title and description do, checks on a page's tags, and full-page pictures.
-5. **0.5.0 Check.** Contrast, tap sizes, focus order, headings, colour blindness and other sight, sideways scrolling, and broken links.
-6. **0.6.0 Workspaces.** Saved sets of panes, reloading when files change, and the rest of the agent's tools, with permissions for each site.
-7. **Later.** Separate sessions for each pane, network throttling, design overlays, recording, installers and signing, and a docs site.
+1. **First cut.** The [four proofs](#the-four-proofs), joined up: open an address in several panes, move them together, change what each one emulates, and let an agent look and try CSS.
+2. **The shell.** Any number of panes, from none to as many as the work needs. Focus on one, and it fills the canvas while the others sleep. Device sizes, the site's own breakpoints, ways to lay panes out, and one place to find every tool.
+3. **Build and debug.** One inspector for every pane, with changes that can be copied out as CSS. A console, network and storage view shared by all panes. Chrome's own DevTools, for one pane at a time ([the test](research/devtools-in-the-window.md)).
+4. **Share.** Social previews that change as the title and description do, checks on a page's tags, and full-page pictures.
+5. **Check.** Contrast, tap sizes, focus order, headings, colour blindness and other sight, sideways scrolling, and broken links.
+6. **Workspaces.** Saved sets of panes, reloading when files change, and the rest of the agent's tools, with permissions for each site.
+7. **Later,** after 0.1.0. Separate sessions for each pane, network throttling, design overlays, recording, installers and signing, and a docs site.
 
 How the steps run:
 
@@ -104,7 +104,7 @@ Streaming came first, because the other three are built on it. It passed on 2026
 - **Tracking.** Each proof and each later step has an epic, and its tasks are sub-issues sized for one PR.
 - **Issues to PRs.** Each issue gets its own branch, named `<issue#>-short-slug`, and one PR that says `Closes #N` and is squash-merged into `main`.
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/).
-- **Versioning.** Semver, from `0.1.0`.
+- **Versioning.** Semver, from `0.1.0`, which is released once every step but the last is done.
 - **Testing.** Go tests run against generated fixture pages served on this machine, never a live site. risadams.com and gitrevenge.com are checked by hand. CI runs on Windows, macOS and Linux. The tests are off on macOS for now, where the app is only built (#36).
 - **Linting.** `golangci-lint`, `svelte-check` and `eslint`.
 - **Licence.** Apache-2.0.
