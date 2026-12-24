@@ -25,6 +25,13 @@ var flags = []string{
 	"--disable-default-apps",
 	"--disable-sync",
 	"--disable-background-networking",
+	// That leaves some of what Chrome asks Google for: models it learned, the time, whether its
+	// search has AI, and keys for looking up addresses.
+	"--disable-features=OptimizationHints,OptimizationGuideModelDownloading,NetworkTimeServiceQuerying,AimServerEligibilityEnabled,SafeBrowsingHashPrefixRealTimeLookups",
+	// Nothing turns off asking who is signed in. This is only where the browser itself asks, and a
+	// port that it never connects to. Pages reach Google as ever.
+	"--gaia-url=http://127.0.0.1:9",
+	"--google-base-url=http://127.0.0.1:9",
 	// A page it goes back to would otherwise come back as it was left, without saying so.
 	"--disable-back-forward-cache",
 	"--disable-component-update",
