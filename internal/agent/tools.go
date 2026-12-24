@@ -255,6 +255,9 @@ func (s *Service) open(ctx context.Context, in openIn) (*mcp.CallToolResult, any
 		}
 	}
 	err = reasonOf(ctx, err)
+	if err != nil && s.panes.Asking() {
+		err = errors.New("the user is asked something first, such as whether to trust the site's certificate. Go on once they have answered")
+	}
 	s.done(id, err)
 	if err != nil {
 		return nil, nil, err

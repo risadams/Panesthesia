@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -51,21 +52,22 @@ type Service struct {
 	frames  *frames
 	sync    following
 
-	questions questions
-	styles    styles
-	kept      kept
-	options   chosen
-	console   console
-	network   network
-	picked    picked
-	edits     edits
-	tools     tools
-	card      card
-	marked    marked
-	sets      sets
-	folder    folderWatch
-	samples   samples
-	sight     atomic.Pointer[setting] // How the pages are seen, if that isn't as they are.
+	questions    questions
+	styles       styles
+	kept         kept
+	options      chosen
+	console      console
+	network      network
+	picked       picked
+	edits        edits
+	tools        tools
+	card         card
+	marked       marked
+	sets         sets
+	folder       folderWatch
+	samples      samples
+	certificates certificates
+	sight        atomic.Pointer[setting] // How the pages are seen, if that isn't as they are.
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
 	sayMu sync.Mutex
@@ -232,6 +234,9 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 		pages[pane.ID] = opened
 	}
 	clipboard, err := newClipboard(ctx, browser, &s.known)
+	if err == nil {
+		err = doubt(ctx, clipboard.page, func(event int, _ string, at *url.URL) { decide(clipboard.page, event, s.certificates.trusted(at.Host)) })
+	}
 	if err != nil {
 		browser.Close()
 		return nil, err
@@ -373,6 +378,7 @@ func (s *Service) Open(ctx context.Context, typed string) (string, error) {
 	}
 	pages := s.awake()
 	s.loadAgain()
+	s.certificates.askAgain()
 	failures := make(chan error, len(pages))
 	for _, page := range pages {
 		go func() {
@@ -380,6 +386,9 @@ func (s *Service) Open(ctx context.Context, typed string) (string, error) {
 				Problem string `json:"errorText"`
 			}
 			err := page.Call(ctx, "Page.navigate", map[string]any{"url": full}, &answer)
+			if err == nil && answer.Problem == "net::ERR_ABORTED" && s.certificates.refused(full) {
+				answer.Problem = "net::ERR_CERT_AUTHORITY_INVALID" // The browser no longer says so once it was asked about.
+			}
 			// A second Open while the first is still going ends the first, and isn't a fault.
 			// One that wants a name and a password is about to be asked for them.
 			if err == nil && answer.Problem != "" && answer.Problem != "net::ERR_ABORTED" && answer.Problem != "net::ERR_INVALID_AUTH_CREDENTIALS" {

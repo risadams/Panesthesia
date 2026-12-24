@@ -138,6 +138,8 @@ func (s *Service) watch(ctx context.Context, p *page) error {
 		"Page.frameNavigated": func() {
 			p.where.crashed.Store(false)
 			p.interrupted()
+			s.withdraw(p, "files", "certificate") // It was the page before that wanted them.
+			s.certificates.undoubted(p)
 		},
 		"Page.navigatedWithinDocument": func() {},
 	} {
@@ -152,7 +154,8 @@ func (s *Service) watch(ctx context.Context, p *page) error {
 		p.where.crashed.Store(true)
 		p.where.loading.Store(false)
 		p.stopped.Store(false)
-		s.withdraw(p, "alert", "confirm", "prompt", "leave", "sign-in")
+		s.withdraw(p, "alert", "confirm", "prompt", "leave", "sign-in", "files", "certificate")
+		s.certificates.undoubted(p)
 		s.locate(p)
 	})
 	return p.Call(ctx, "Inspector.enable", nil, nil)
@@ -244,6 +247,7 @@ func (s *Service) Go(ctx context.Context, where string) error {
 	s.sync.mu.Unlock()
 	if where == "reload" || where == "fresh" {
 		s.loadAgain()
+		s.certificates.askAgain()
 	}
 	failures := make(chan error, len(pages))
 	count := 0

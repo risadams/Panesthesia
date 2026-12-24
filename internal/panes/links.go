@@ -98,7 +98,8 @@ func (s *Service) Follow(ctx context.Context, address string) (Followed, error) 
 	switch {
 	case strings.Contains(got.Error, "NAME_NOT_RESOLVED"):
 		problem = "nowhere"
-	case strings.Contains(got.Error, "CERT"), strings.Contains(got.Error, "SSL"):
+	// It is ended by itself only over a certificate (doubt).
+	case strings.Contains(got.Error, "CERT"), strings.Contains(got.Error, "SSL"), strings.Contains(got.Error, "ERR_ABORTED"):
 		problem = "certificate"
 	case strings.Contains(got.Error, "TIMED_OUT"):
 		problem = "slow"

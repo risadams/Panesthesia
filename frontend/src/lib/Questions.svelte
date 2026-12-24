@@ -22,8 +22,17 @@
       prompt: { title: `${who} asks`, yes: 'OK', no: 'Cancel' },
       leave: { title: `Leave ${who}?`, yes: 'Leave', no: 'Stay' },
       files: { title: files?.drop ? `Drop a sample on ${who}` : `${who} asks for ${files?.folder ? 'a folder' : files?.several ? 'files' : 'a file'}`, yes: files?.drop ? 'Drop it' : 'Give it', no: 'Cancel' },
+      certificate: { title: `Trust ${who}?`, yes: 'Trust it', no: "Don't" },
       'sign-in': { title: `Sign in to ${who}`, yes: 'Sign in', no: 'Cancel' },
     }[kind] ?? { title: `${who} asks`, yes: 'OK', no: 'Cancel' },
+  )
+
+  const doubt = $derived(
+    {
+      ERR_CERT_AUTHORITY_INVALID: "This computer doesn't trust its certificate, as is usual for one that was made for testing.",
+      ERR_CERT_COMMON_NAME_INVALID: 'Its certificate was made for another address.',
+      ERR_CERT_DATE_INVALID: "Its certificate has run out, or isn't valid yet.",
+    }[message] ?? `Something is wrong with its certificate (${message}).`,
   )
 
   // svelte-ignore state_referenced_locally
@@ -76,6 +85,9 @@
       <!-- svelte-ignore a11y_autofocus -->
       <label>Name <input bind:value={text} autocomplete="off" spellcheck="false" autocapitalize="off" autofocus /></label>
       <label>Password <input type="password" bind:value={password} autocomplete="off" /></label>
+    {:else if kind === 'certificate'}
+      <p>{doubt}</p>
+      <p>It is on this computer or on your own network. Trust it only if you know what runs there.</p>
     {:else if files}
       <Samples wants={files} bind:sample />
       {#if failed}<p role="alert">{failed}</p>{/if}
@@ -88,9 +100,10 @@
     {/if}
     {#if question.panes && question.panes.length > 1}<small>Asked in {question.panes.length} panes. Your answer is for all of them.</small>{/if}
     <footer>
-      {#if words.no}<button type="button" onclick={() => reply(false)}>{words.no}</button>{/if}
       <!-- svelte-ignore a11y_autofocus -->
-      <button class="main" disabled={answered && kind === 'files'} autofocus={kind !== 'prompt' && kind !== 'sign-in'}>{words.yes}</button>
+      {#if words.no}<button type="button" autofocus={kind === 'certificate'} onclick={() => reply(false)}>{words.no}</button>{/if}
+      <!-- svelte-ignore a11y_autofocus -->
+      <button class="main" disabled={answered && kind === 'files'} autofocus={!['prompt', 'sign-in', 'certificate'].includes(kind)}>{words.yes}</button>
     </footer>
   </form>
 </dialog>
