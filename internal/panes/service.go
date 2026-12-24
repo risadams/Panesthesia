@@ -74,6 +74,8 @@ type Service struct {
 	sayMu sync.Mutex
 	toSay []func() // What the window is still to be told, in order.
 
+	behind atomic.Bool // Whether another window is in front of the app's.
+
 	arranging sync.Mutex // Held while panes are added, removed, changed or focused on. It comes before mu.
 
 	mu        sync.Mutex // Held while the browser starts or stops.
@@ -92,6 +94,7 @@ type page struct {
 	settler *settler
 	told    told
 	drawing drawing
+	pacer   pacer
 	// pointing is held while the pointer is put where another pane has it.
 	pointing sync.Mutex
 	fitting  fitting
@@ -331,7 +334,8 @@ func (s *Service) draw(made *page) {
 				s.remark(made, false)
 			}
 		},
-		still: made.still,
+		still:  made.still,
+		roused: made.pacer.rouse,
 	}
 	made.On("Page.screencastFrame", func(params json.RawMessage) {
 		var picture struct {
@@ -347,7 +351,10 @@ func (s *Service) draw(made *page) {
 			return
 		}
 		// The browser sends no more than a couple of pictures ahead of these.
-		_ = made.Send("Page.screencastFrameAck", map[string]any{"sessionId": picture.ID})
+		rest := s.pace(made)
+		if !made.pacer.after(rest, func() { _ = made.Send("Page.screencastFrameAck", map[string]any{"sessionId": picture.ID}) }) {
+			rest = 0
+		}
 		if !made.fits(picture.Of.Width, picture.Of.Height) {
 			return
 		}
@@ -358,7 +365,7 @@ func (s *Service) draw(made *page) {
 			return
 		}
 		made.told.scale.Store(math.Float64bits(picture.Of.Scale))
-		made.settler.stream(picture.Data)
+		made.settler.stream(picture.Data, rest)
 	})
 }
 

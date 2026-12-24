@@ -68,8 +68,9 @@
 
   // The browser makes pictures for the size they are drawn, and none for a page out of sight.
   const tell = newestOnly(({ width, height, density }: Size & { density: number }) => show(width, height, density))
+  let hidden = $state(document.hidden) // As when the window is minimised.
   $effect(() => {
-    tell(inSight ? { width: pixels.width, height: pixels.height, density } : { width: 0, height: 0, density })
+    tell(inSight && !hidden ? { width: pixels.width, height: pixels.height, density } : { width: 0, height: 0, density })
   })
 
   const send = inputQueue((events) => input(events))
@@ -171,6 +172,8 @@
     pass('wheel', event)
   }
 </script>
+
+<svelte:document onvisibilitychange={() => (hidden = document.hidden)} />
 
 <div class="glass">
   <canvas

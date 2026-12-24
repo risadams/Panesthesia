@@ -43,6 +43,8 @@ type settler struct {
 	still func(ctx context.Context) ([]byte, error)
 	// rested is called each time the pane has come to rest. It may take a while.
 	rested func()
+	// roused is called each time that the pointer has been used.
+	roused func()
 
 	taking sync.Mutex // Held while a sharp picture is taken, so there is one at a time.
 
@@ -59,8 +61,8 @@ type settler struct {
 	kept    []byte    // The last picture that came meanwhile.
 }
 
-// stream takes the next picture of the browser's stream.
-func (s *settler) stream(picture []byte) {
+// stream takes the next picture of the browser's stream. The one after it comes no sooner than rest.
+func (s *settler) stream(picture []byte, rest time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	untouched := s.touched.Before(s.taken)
@@ -80,12 +82,21 @@ func (s *settler) stream(picture []byte) {
 		s.sharp, s.held = nil, false
 		s.show(picture)
 	}
-	s.settleIn(calm)
+	s.settleIn(calm + rest)
+}
+
+func (s *settler) touchedLately() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return time.Since(s.touched) < attention
 }
 
 // touch says that the pointer has been used. A sharp picture always follows, whether or not the
 // stream reports a change.
 func (s *settler) touch() {
+	if s.roused != nil {
+		s.roused()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.touched = time.Now()

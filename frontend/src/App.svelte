@@ -359,6 +359,10 @@
   let adding = $state(false)
   let lists = $state(false)
 
+  // While another window is used, the panes take less of the computer.
+  const present = () => void Panes.InFront(document.hasFocus() && !document.hidden).catch(() => {})
+  $effect(present)
+
   // What is done in one pane is done in all of them, but for those that are on their own.
   let together = $state(true)
   const alone = new SvelteSet<number>()
@@ -761,7 +765,8 @@
   void start()
 </script>
 
-<svelte:window onkeydowncapture={escape} onkeydown={keys} onmousedown={side} onmouseup={side} />
+<svelte:document onvisibilitychange={present} />
+<svelte:window onfocus={present} onblur={present} onkeydowncapture={escape} onkeydown={keys} onmousedown={side} onmouseup={side} />
 
 <div class="window">
   <nav aria-label="Tools">

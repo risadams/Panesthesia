@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/risadams/panesthesia/internal/chromium"
@@ -46,6 +47,7 @@ type following struct {
 	mu      sync.Mutex
 	apart   map[int]bool // The panes that are on their own.
 	leader  int
+	used    atomic.Int64    // The same, for whoever can't wait for mu.
 	anew    bool            // Whether what has focus has to be described again.
 	focused json.RawMessage // What had focus when it last was.
 	waiting []action
@@ -62,6 +64,7 @@ func (f *following) lead(id int) bool {
 	defer f.mu.Unlock()
 	if f.leader != id {
 		f.leader, f.anew = id, true
+		f.used.Store(int64(id))
 	}
 	return !f.apart[id]
 }
@@ -96,6 +99,7 @@ func (f *following) leave(page *page) {
 	}
 	if f.leader == page.id {
 		f.leader, f.anew = 0, true
+		f.used.Store(0)
 	}
 	delete(f.notes, page.id)
 }
