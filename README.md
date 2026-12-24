@@ -44,6 +44,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 - A script that opens an empty window and fills it, which some sign-in buttons do.
 - Pages can't download anything or read your files, and that is meant. The pane says what a download would have been called.
 - An agent has to be connected again each time it's turned on.
+- The panes don't warn you of dangerous sites, as an everyday browser does. To do that, the browser would tell Google or Microsoft about the pages you open.
 
 ## Why build it
 
