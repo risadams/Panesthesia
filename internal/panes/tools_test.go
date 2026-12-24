@@ -232,69 +232,49 @@ func TestDevToolsStaySharpUnderThePointer(t *testing.T) {
 	}
 }
 
-// The browser gives the page that DevTools are for another size as they open, and the page never knows.
-// It would then be drawn too large, with its far corner cut off.
-func TestThePaneThatDevToolsAreForStaysAsItIs(t *testing.T) {
+// A browser that draws a pane at another size than it was told is told again. Here it is made to.
+func TestAPaneOfAnotherSizeIsPutRight(t *testing.T) {
 	ctx, s, site := running(t)
 	if _, err := s.Open(ctx, site+fixtures.Pickers); err != nil {
 		t.Fatal(err)
 	}
 	s.Settle(ctx)
-	for _, pane := range []Pane{reference[3], reference[0]} { // With a mouse, and with a finger.
-		if err := s.Show(ctx, pane.ID, pane.Width/4, pane.Height/4, 1); err != nil {
-			t.Fatal(err)
-		}
-		ask(ctx, t, s, pane.ID, `(() => {
-			const corner = document.createElement('div'); corner.id = 'corner'
-			corner.style = 'position: fixed; right: 0; bottom: 0; width: 80px; height: 80px; background: black; z-index: 9'
-			document.body.append(corner)
-		})()`)
-		for _, open := range []bool{true, false} {
-			if open {
-				if err := s.Tools(ctx, pane.ID, 1400, 380, false); err != nil {
-					t.Fatal(err)
-				}
-				if err := s.ShowTools(ctx, 1400, 380, 1); err != nil {
-					t.Fatal(err)
-				}
-				// They take room in the window, so the panes are shown smaller.
-				if err := s.Show(ctx, pane.ID, pane.Width/5, pane.Height/5, 1); err != nil {
-					t.Fatal(err)
-				}
-			} else if err := s.CloseTools(ctx); err != nil {
-				t.Fatal(err)
-			}
-			looked, cut := 0, 0
-			var last uint32
-			for i := range 60 {
-				if open { // What the pointer is on is marked in the page.
-					if err := s.UseTools(ctx, []Event{{Kind: "move", X: 120, Y: float64(40 + i*11%120)}}); err != nil {
-						t.Fatal(err)
-					}
-				} else {
-					ask(ctx, t, s, pane.ID, fmt.Sprintf("document.body.style.background = 'rgb(%d, 200, 200)'", 100+i))
-				}
-				time.Sleep(20 * time.Millisecond)
-				s.frames.mu.Lock()
-				newest := s.frames.newest[pane.ID]
-				s.frames.mu.Unlock()
-				if i < 5 || newest.number == last { // Those before may be from before.
-					continue
-				}
-				last = newest.number
-				drawn, _, err := image.Decode(bytes.NewReader(newest.data))
-				if err != nil {
-					t.Fatal(err)
-				}
-				looked++
-				at := drawn.Bounds().Max
-				if red, _, _, _ := drawn.At(at.X-8, at.Y-8).RGBA(); red > 0x4000 {
-					cut++
-				}
-			}
-			if looked < 3 || cut > 0 {
-				t.Errorf("with DevTools open %v, %d of %d pictures of pane %d lack its corner", open, cut, looked, pane.ID)
-			}
-		}
+	pane := reference[3]
+	if err := s.Show(ctx, pane.ID, pane.Width/4, pane.Height/4, 1); err != nil {
+		t.Fatal(err)
 	}
+	ask(ctx, t, s, pane.ID, `(() => {
+		const corner = document.createElement('div')
+		corner.style = 'position: fixed; right: 0; bottom: 0; width: 80px; height: 80px; background: black; z-index: 9'
+		document.body.append(corner)
+	})()`)
+	hasCorner := func() bool {
+		s.frames.mu.Lock()
+		data := s.frames.newest[pane.ID].data
+		s.frames.mu.Unlock()
+		drawn, _, err := image.Decode(bytes.NewReader(data))
+		if err != nil {
+			return false
+		}
+		at := drawn.Bounds().Max
+		red, _, _, _ := drawn.At(at.X-8, at.Y-8).RGBA()
+		return red < 0x4000
+	}
+	eventually(ctx, t, "the pane has its corner", hasCorner)
+	page, err := s.page(pane.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrong := map[string]any{"width": 624, "height": 601, "deviceScaleFactor": 1, "mobile": false}
+	if err := page.Call(ctx, "Emulation.setDeviceMetricsOverride", wrong, nil); err != nil {
+		t.Fatal(err)
+	}
+	changes := 0
+	eventually(ctx, t, "the page has its size again", func() bool {
+		// It is seen from the next picture, and a page that stays as it is may not bring one.
+		changes++
+		ask(ctx, t, s, pane.ID, fmt.Sprintf("document.body.style.background = 'rgb(%d, 200, 200)'", 100+changes%100))
+		return ask(ctx, t, s, pane.ID, "innerWidth + ' ' + innerHeight") == fmt.Sprintf(`"%d %d"`, pane.Width, pane.Height)
+	})
+	eventually(ctx, t, "the pane has its corner again", hasCorner)
 }

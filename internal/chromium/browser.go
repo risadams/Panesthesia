@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -88,6 +89,8 @@ type Browser struct {
 	process *os.Process
 	exited  chan struct{}
 	closing sync.Once
+
+	closed atomic.Value // The target of the DevTools that were closed last, a string.
 }
 
 // settle gives a new profile the settings that no flag has. Only on Linux does the browser bring its
@@ -243,6 +246,7 @@ type Page struct {
 	browser *Browser
 	target  string
 	session string
+	tools   bool // Whether it is DevTools.
 }
 
 // NewPage opens an empty page.
@@ -266,15 +270,18 @@ func (b *Browser) OpenTools(ctx context.Context, of *Page) (*Page, error) {
 		if err := b.Call(ctx, "Target.openDevTools", map[string]any{"targetId": of.target}, &made); err != nil {
 			return nil, err
 		}
-		page, err := b.attach(ctx, made.Target)
 		// Right after they were closed, the browser still hands out those that are about to go.
-		var refusal *Error
-		if !errors.As(err, &refusal) {
-			return page, err
+		if made.Target != b.closed.Load() {
+			page, err := b.attach(ctx, made.Target)
+			if err != nil {
+				return nil, err
+			}
+			page.tools = true
+			return page, nil
 		}
 		select {
 		case <-ctx.Done():
-			return nil, err
+			return nil, ctx.Err()
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
@@ -328,6 +335,9 @@ func (p *Page) Forget() { p.browser.conn.drop(p.session) }
 
 // Close closes the page.
 func (p *Page) Close(ctx context.Context) error {
+	if p.tools {
+		p.browser.closed.Store(p.target)
+	}
 	err := p.browser.Call(ctx, "Target.closeTarget", map[string]any{"targetId": p.target}, nil)
 	p.browser.conn.drop(p.session)
 	return err

@@ -164,16 +164,19 @@ type drawing struct {
 }
 
 // fits says whether the stream is of a page at the size that it is to have, given the size that the
-// browser says it drew. When DevTools open, they and the page they are for are given another behind
-// everyone's back, and the page itself never knows. Then the browser is told again. This only sends,
-// because it is called for what the browser says.
+// browser says it drew. DevTools are given another when they open, behind everyone's back, and their
+// page never knows. Then the browser is told again. This only sends, because it is called for what the
+// browser says.
 func (p *page) fits(width, height float64) bool {
 	p.drawing.mu.Lock()
 	defer p.drawing.mu.Unlock()
 	size := p.drawing.size
-	if p.drawing.cancel != nil || size.params["width"] == int(math.Round(width)) && size.params["height"] == int(math.Round(height)) {
+	if size.params["width"] == int(math.Round(width)) && size.params["height"] == int(math.Round(height)) {
 		p.drawing.wrong = 0
 		return true
+	}
+	if p.drawing.cancel != nil {
+		return false // The sharp picture that is being taken has a size of its own, and takes its place.
 	}
 	const enough = 50 // Whatever it is, saying it more often doesn't help.
 	if p.drawing.wrong++; p.drawing.wrong > enough {
