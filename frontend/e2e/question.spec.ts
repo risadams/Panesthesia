@@ -39,7 +39,7 @@ test('a prompt begins with the value the page gives', async ({ page, open }) => 
   await expect(field).toBeFocused()
   await field.fill('Bea')
   await page.keyboard.press('Enter')
-  await expect.poll(() => backend.calls.at(-1)).toEqual(['panes.Answer', 7, { ok: true, text: 'Bea', password: '' }])
+  await expect.poll(() => backend.calls.findLast(([name]) => name === 'panes.Answer')).toEqual(['panes.Answer', 7, { ok: true, text: 'Bea', password: '' }])
 })
 
 test('signing in says when the last try was wrong, and keeps no password', async ({ page, open }) => {
@@ -51,7 +51,7 @@ test('signing in says when the last try was wrong, and keeps no password', async
   await dialog.getByLabel('Name').fill('reader')
   await dialog.getByLabel('Password').fill('wrong')
   await dialog.getByRole('button', { name: 'Sign in' }).click()
-  await expect.poll(() => backend.calls.at(-1)).toEqual(['panes.Answer', 7, { ok: true, text: 'reader', password: 'wrong' }])
+  await expect.poll(() => backend.calls.findLast(([name]) => name === 'panes.Answer')).toEqual(['panes.Answer', 7, { ok: true, text: 'reader', password: 'wrong' }])
   await say(page, 'questioned', { ...signIn, id: 8, again: true })
   await expect(dialog.getByRole('alert')).toHaveText("That name or password wasn't right.")
   await expect(dialog.getByLabel('Password')).toHaveValue('')
@@ -62,5 +62,5 @@ test('an alert has one answer, whichever way it is closed', async ({ page, open 
   await say(page, 'questioned', { ...asked, kind: 'alert', message: 'Saved' })
   await expect(page.getByRole('dialog', { name: 'localhost:5173 says' }).getByRole('button')).toHaveText(['OK'])
   await page.keyboard.press('Escape')
-  await expect.poll(() => backend.calls.at(-1)).toEqual(['panes.Answer', 7, { ok: true, text: '', password: '' }])
+  await expect.poll(() => backend.calls.findLast(([name]) => name === 'panes.Answer')).toEqual(['panes.Answer', 7, { ok: true, text: '', password: '' }])
 })
