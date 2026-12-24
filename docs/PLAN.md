@@ -61,7 +61,7 @@ The maintainer first, as a daily tool on Windows. Nothing in the design may bloc
 
 ## Steps
 
-The first six steps are all part of 0.1.0. None of them is a release of its own. Each ends in something that runs, and each is a milestone. The first two are done.
+The first six steps are all part of 0.1.0. None of them is a release of its own. Each ends in something that runs, and each is a milestone. The first three are done.
 
 1. **First cut.** The [four proofs](#the-four-proofs), joined up: open an address in several panes, move them together, change what each one emulates, and let an agent look and try CSS.
 2. **The shell.** Any number of panes, from none to as many as the work needs. Focus on one, and it fills the canvas while the others sleep. Device sizes, the site's own breakpoints, ways to lay panes out, and one place to find every tool.

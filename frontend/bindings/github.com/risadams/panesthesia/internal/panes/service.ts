@@ -61,6 +61,14 @@ export function ClearSite(id: number): $CancellablePromise<void> {
 }
 
 /**
+ * CloseTools closes the browser's own DevTools, if they are open. A page that was stopped at a
+ * breakpoint goes on.
+ */
+export function CloseTools(): $CancellablePromise<void> {
+    return $Call.ByID(1691977348);
+}
+
+/**
  * Console returns what the pages have said, oldest first.
  */
 export function Console(): $CancellablePromise<$models.Line[] | null> {
@@ -199,6 +207,14 @@ export function Show(id: number, width: number, height: number, density: number)
 }
 
 /**
+ * ShowTools says how large DevTools are on the screen, as Show does for a pane. They are as large as
+ * that, so nothing in them is shrunk.
+ */
+export function ShowTools(width: number, height: number, density: number): $CancellablePromise<void> {
+    return $Call.ByID(759329589, width, height, density);
+}
+
+/**
  * Speeds returns that of every pane that is awake, in the order of the panes.
  */
 export function Speeds(): $CancellablePromise<$models.Speed[] | null> {
@@ -217,6 +233,14 @@ export function Stored(id: number): $CancellablePromise<$models.Stored> {
  */
 export function Together(ids: number[] | null): $CancellablePromise<void> {
     return $Call.ByID(2866016741, ids);
+}
+
+/**
+ * Tools opens the browser's own DevTools for a pane, at the size given in CSS pixels. If they are open
+ * for another, that ends. Show and Input take 0 for them.
+ */
+export function Tools(id: number, width: number, height: number, dark: boolean): $CancellablePromise<void> {
+    return $Call.ByID(640264502, id, width, height, dark);
 }
 
 /**
@@ -239,4 +263,11 @@ export function Unpick(): $CancellablePromise<void> {
  */
 export function Unstore(id: number, item: $models.Item): $CancellablePromise<void> {
     return $Call.ByID(2947739673, id, item);
+}
+
+/**
+ * UseTools passes on what was done in DevTools, in order.
+ */
+export function UseTools(events: $models.Event[] | null): $CancellablePromise<void> {
+    return $Call.ByID(1255486353, events);
 }

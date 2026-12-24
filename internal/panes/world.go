@@ -62,6 +62,26 @@ func (p *page) inWorld(ctx context.Context, function string, result any, argumen
 	return json.Unmarshal(answer.Result.Value, result)
 }
 
+// settleIn notes where page.js runs once that is there, and says whether it is new.
+func (p *page) settleIn(params json.RawMessage) bool {
+	var made struct {
+		Context struct {
+			Name string `json:"name"`
+			ID   string `json:"uniqueId"`
+			Of   struct {
+				Frame string `json:"frameId"`
+			} `json:"auxData"`
+		} `json:"context"`
+	}
+	if json.Unmarshal(params, &made) != nil || made.Context.Name != world || made.Context.Of.Frame != p.Frame() {
+		return false
+	}
+	p.worldMu.Lock()
+	defer p.worldMu.Unlock()
+	p.world = made.Context.ID
+	return true
+}
+
 // prepare puts page.js into every page the pane will open, and listens to what it reports.
 func (s *Service) prepare(ctx context.Context, p *page) error {
 	p.hearSheets()
@@ -124,21 +144,9 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 	// Each page that opens has a new world. Frames have one too, and the page's own reaches into
 	// those that it may.
 	p.On("Runtime.executionContextCreated", func(params json.RawMessage) {
-		var made struct {
-			Context struct {
-				Name string `json:"name"`
-				ID   string `json:"uniqueId"`
-				Of   struct {
-					Frame string `json:"frameId"`
-				} `json:"auxData"`
-			} `json:"context"`
-		}
-		if json.Unmarshal(params, &made) != nil || made.Context.Name != world || made.Context.Of.Frame != p.Frame() {
+		if !p.settleIn(params) {
 			return
 		}
-		p.worldMu.Lock()
-		p.world = made.Context.ID
-		p.worldMu.Unlock()
 		p.arrived()
 		if s.styles.has(p.id) {
 			go func() {

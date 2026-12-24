@@ -1,7 +1,7 @@
 # Chrome's own DevTools, in the window
 
 - Date: 2026-12-23
-- Status: informs [Build and debug](../PLAN.md#steps). It isn't built yet.
+- Status: built, in [Build and debug](../PLAN.md#steps). What was found while building it is at the end.
 
 Panesthesia's own tools look at every pane at once. For the rest, such as breakpoints, performance recordings, memory and Lighthouse, nothing beats the tools the browser already has. The question was whether they can be shown in the window, when the browser has no window of its own and [no DevTools port is ever opened](../adr/0003-the-installed-browser-over-a-pipe.md).
 
@@ -26,3 +26,12 @@ Panesthesia's own tools look at every pane at once. For the rest, such as breakp
 - **What DevTools fetches.** Its address names a Google server for parts that aren't shipped with the browser. What it asks for, and when, has to be known before this ships, because of the [house rules](../PLAN.md#house-rules).
 - **Whether it lasts.** The command is marked experimental, so it can change with any browser update.
 - **How much memory and processor a sleeping pane gives back.** Only its timers were watched.
+
+## What building it added
+
+- **DevTools fetched nothing from the internet.** Nine panels were opened with the network log on, in Chrome 159 on Windows: Elements, Console, Sources, Network, Performance, Memory, Application, Security and Lighthouse. They only looked for Node on this computer, at port 9229. That was one run of each, so it doesn't rule out something that a feature inside a panel fetches when it's used.
+- **They open a page of their own,** which nobody sees. Panesthesia closes the windows that pages open, and with this one stopped DevTools hung.
+- **Their menus are the system's,** and no picture has those. They can draw them in the page instead, and Panesthesia tells them to.
+- **Their links would open a page that nobody sees.** They go to the system's own browser.
+- **A page that is stopped at a breakpoint answers nothing.** Panesthesia is told when that happens, so that nothing waits for it.
+- **It rests on parts of DevTools that aren't meant for others,** and a browser update can move them. If DevTools can't be made ready, the window says that they didn't open.

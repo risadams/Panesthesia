@@ -44,6 +44,7 @@ func init() {
 	application.RegisterEvent[int]("grown")
 	application.RegisterEvent[int]("fetched")
 	application.RegisterEvent[bool]("stopped")
+	application.RegisterEvent[bool]("untooled")
 	application.RegisterEvent[agent.State]("agent")
 }
 
@@ -69,7 +70,13 @@ func main() {
 		Grown:       func(pane int) { app.Event.Emit("grown", pane) },
 		Changed:     func(rules int) { app.Event.Emit("changed", rules) },
 		Logged:      func(errors int) { app.Event.Emit("logged", errors) },
-		Followed:    func(note panes.Note) { app.Event.Emit("followed", note) },
+		Linked: func(address string) {
+			if err := app.Browser.OpenURL(address); err != nil {
+				log.Print("opening a link in the system's browser failed") // Its address isn't for the log.
+			}
+		},
+		Untooled: func() { app.Event.Emit("untooled", true) },
+		Followed: func(note panes.Note) { app.Event.Emit("followed", note) },
 	})
 	app = application.New(application.Options{
 		Name:        about.Name,
