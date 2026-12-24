@@ -16,9 +16,19 @@ Every module in `go.mod`. No one build has them all, because some are for one sy
 | [github.com/ebitengine/purego](https://github.com/ebitengine/purego) | Apache-2.0 | Copyright 2022-2026 The Ebitengine Authors |
 | [github.com/go-ole/go-ole](https://github.com/go-ole/go-ole) | MIT | Copyright © 2013-2017 Yasuhiro Matsumoto |
 | [github.com/godbus/dbus/v5](https://github.com/godbus/dbus) | BSD-2-Clause | Copyright (c) 2013, Georg Reinke, Google |
+| [github.com/google/jsonschema-go](https://github.com/google/jsonschema-go) | MIT | Copyright (c) 2025 JSON Schema Go Project Authors |
+| [github.com/modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) | Apache-2.0 | Copyright (c) 2024-2025 Model Context Protocol a Series of LF Projects, LLC. |
+| [github.com/segmentio/asm](https://github.com/segmentio/asm) | MIT | Copyright (c) 2021 Segment |
+| [github.com/segmentio/encoding](https://github.com/segmentio/encoding) | MIT | Copyright (c) 2019 Segment.io, Inc. |
 | [github.com/wailsapp/wails/v3](https://github.com/wailsapp/wails) | MIT | Copyright (c) 2018-Present Lea Anthony |
+| [github.com/yosida95/uritemplate/v3](https://github.com/yosida95/uritemplate) | BSD-3-Clause | Copyright (C) 2016, Kohei YOSHIDA |
+| [golang.org/x/oauth2](https://pkg.go.dev/golang.org/x/oauth2) | BSD-3-Clause | Copyright 2009 The Go Authors |
+| [golang.org/x/sync](https://pkg.go.dev/golang.org/x/sync) | BSD-3-Clause | Copyright 2009 The Go Authors |
 | [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) | BSD-3-Clause | Copyright 2009 The Go Authors |
 | [golang.org/x/term](https://pkg.go.dev/golang.org/x/term) | BSD-3-Clause | Copyright 2009 The Go Authors |
+| [golang.org/x/time](https://pkg.go.dev/golang.org/x/time) | BSD-3-Clause | Copyright 2009 The Go Authors |
+
+The MCP library is moving from MIT to Apache-2.0, and parts of it are still under MIT.
 
 ## Packages in the page
 

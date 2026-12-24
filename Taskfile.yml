@@ -46,7 +46,8 @@ tasks:
   test:
     summary: Runs every test suite, one after another, on a share of the machine
     desc: |
-      The Go tests, then the frontend's unit tests, then the browser tests on each engine.
+      The Go tests, then the frontend's unit tests, then the browser tests on each engine, then
+      the complete app.
       One suite runs at a time, and each takes about a quarter of the machine's threads, so
       the machine stays usable while they run and no test times out for want of a turn. CI
       runs the same suites at full width, on machines of their own.
@@ -54,6 +55,7 @@ tasks:
       - task: test:go
       - task: test:unit
       - task: test:browser
+      - task: test:whole
 
   test:go:
     summary: Runs the Go tests, one package at a time, on a quarter of the machine's threads
@@ -83,6 +85,13 @@ tasks:
     cmds:
       - npm run test:browser
       - npm run test:browser:webkit
+
+  test:whole:
+    summary: Runs the complete app, with a browser in place of its window
+    dir: frontend
+    cmds:
+      - npm run build
+      - npm run test:whole
 
   check:wails3:
     summary: Checks that the wails3 on the PATH is the version go.mod pins

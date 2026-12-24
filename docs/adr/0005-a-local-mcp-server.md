@@ -19,6 +19,14 @@ It's also the most dangerous part. An agent reads pages, and a page can hold tex
 - **Everything is in a log on screen**, with undo for changes and one button that stops the agent.
 - **Page text is marked as untrusted** in everything the server returns.
 
+## In the first cut
+
+- It uses the [official MCP library for Go](https://github.com/modelcontextprotocol/go-sdk), because the protocol still changes.
+- The tools list the panes, open an address, read, take pictures, try CSS, undo, and list the changes. Pressing and typing aren't offered yet.
+- A site is allowed until the agent is stopped, and one that a pane is on already needs no leave.
+- CSS that would load anything is refused, because an address can carry what was read to someone else.
+- [The proof](../research/agent-proof.md) has what was tried, and what it doesn't cover.
+
 ## Consequences
 
 - This departs from the sibling projects' rule on purpose, and is as far as it goes.

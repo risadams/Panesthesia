@@ -1,0 +1,311 @@
+// Package agent lets a coding agent that the user already runs work in the panes. It connects
+// from outside, over MCP, and only while the user has turned that on (ADR 0005).
+package agent
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+
+	"github.com/risadams/panesthesia/internal/panes"
+)
+
+// State is all that the window shows of the agent.
+type State struct {
+	On bool `json:"on"`
+	// What connects Claude Code. It holds a token, which is good until the agent is stopped.
+	Command string `json:"command"`
+	Address string `json:"address"` // For any other agent, with
+	Token   string `json:"token"`   // this as a bearer token.
+	Agent   string `json:"agent"`   // What the agent says it is called. Empty until one has connected.
+	Wants   *Want  `json:"wants"`   // What it asks leave for, if anything.
+	Did     []Did  `json:"did"`     // Oldest first.
+}
+
+// Want is a site that the agent asks leave to open.
+type Want struct {
+	ID      int    `json:"id"`
+	Site    string `json:"site"`
+	Address string `json:"address"`
+}
+
+// Did is something that the agent did.
+type Did struct {
+	ID   int    `json:"id"`
+	At   int64  `json:"at"` // In milliseconds since 1970, as the window counts.
+	What string `json:"what"`
+	// "doing", "done" or "failed". A change is "tried", and then "kept" or "undone".
+	State   string `json:"state"`
+	Problem string `json:"problem"` // Why it failed.
+	Why     string `json:"why"`     // What the agent says a change is for.
+	CSS     string `json:"css"`     // The change itself.
+	style   int    // The panes' number for it.
+}
+
+// The window keeps this much of what was done. Changes that can still be undone are always kept.
+const most = 200
+
+// Service is the agent as the window uses it.
+type Service struct {
+	panes *panes.Service
+	news  chan struct{} // Holds something while there is a change to tell the window of.
+
+	mu      sync.Mutex
+	state   State
+	last    int
+	server  *server         // Nil while it is off.
+	allowed map[string]bool // Sites that it was given leave for.
+	answer  chan bool       // Where the answer to state.Wants goes.
+	asking  sync.Mutex      // Held while it asks, so that it asks one thing at a time.
+}
+
+// NewService returns the agent, turned off. It calls tell whenever anything about it changes.
+func NewService(panes *panes.Service, tell func(State)) *Service {
+	s := &Service{panes: panes, state: State{Did: []Did{}}, news: make(chan struct{}, 1)}
+	// The window is told from here, so that nothing waits for it with the lock held.
+	go func() {
+		for range s.news {
+			tell(s.State())
+		}
+	}()
+	return s
+}
+
+// State returns how it is now.
+func (s *Service) State() State {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	state := s.state
+	state.Did = slices.Clone(state.Did)
+	if state.Wants != nil {
+		want := *state.Wants
+		state.Wants = &want
+	}
+	return state
+}
+
+// change changes the state, and tells the window.
+func (s *Service) change(how func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	how()
+	s.changed()
+}
+
+// changed has the window told how things are, soon. It is told once of several changes in a row.
+func (s *Service) changed() {
+	select {
+	case s.news <- struct{}{}:
+	default:
+	}
+}
+
+// TurnOn lets an agent connect.
+func (s *Service) TurnOn() error {
+	s.mu.Lock()
+	on := s.server != nil
+	s.mu.Unlock()
+	if on {
+		return nil
+	}
+	server, err := s.serve()
+	if err != nil {
+		return err
+	}
+	s.change(func() {
+		s.server, s.allowed = server, map[string]bool{}
+		s.state.On, s.state.Agent = true, ""
+		s.state.Address, s.state.Token = server.address, server.token
+		s.state.Command = fmt.Sprintf(`claude mcp add --transport http panesthesia %s --header "Authorization: Bearer %s"`, server.address, server.token)
+	})
+	return nil
+}
+
+// Stop ends the connection at once, with anything that is still going on. What the agent changed
+// stays until it is undone.
+func (s *Service) Stop() {
+	s.mu.Lock()
+	server := s.server
+	s.server = nil
+	s.mu.Unlock()
+	if server == nil {
+		return
+	}
+	server.close()
+	s.change(func() {
+		s.state.On, s.state.Agent, s.state.Wants = false, "", nil
+		s.state.Command, s.state.Address, s.state.Token = "", "", ""
+	})
+}
+
+// ServiceShutdown stops it when the app quits.
+func (s *Service) ServiceShutdown() error {
+	s.Stop()
+	return nil
+}
+
+// Allow answers what the agent asks leave for. A site is allowed until the agent is stopped.
+func (s *Service) Allow(want int, allowed bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.state.Wants == nil || s.state.Wants.ID != want {
+		return
+	}
+	s.answer <- allowed // There is room for one, and only one is ever given.
+	s.state.Wants = nil
+	s.changed()
+}
+
+// Keep says that a change is wanted. It stays in the panes either way, and the agent is told.
+func (s *Service) Keep(id int) {
+	s.change(func() {
+		if did := s.did(id); did != nil && did.State == "tried" {
+			did.State = "kept"
+		}
+	})
+}
+
+var errNoChange = errors.New("there is no such change, or it was kept or undone already")
+
+// Undo takes a change out of the panes.
+func (s *Service) Undo(ctx context.Context, id int) error {
+	return s.undo(ctx, id, "tried", "kept")
+}
+
+func (s *Service) undo(ctx context.Context, id int, from ...string) error {
+	style := 0
+	s.change(func() {
+		if did := s.did(id); did != nil && slices.Contains(from, did.State) {
+			did.State, style = "undone", did.style
+		}
+	})
+	if style == 0 {
+		return errNoChange
+	}
+	return s.panes.Undress(ctx, style)
+}
+
+func (s *Service) did(id int) *Did {
+	at := slices.IndexFunc(s.state.Did, func(did Did) bool { return did.ID == id })
+	if at < 0 {
+		return nil
+	}
+	return &s.state.Did[at]
+}
+
+// begin puts something in the log, and returns its number.
+func (s *Service) begin(what string) int {
+	id := 0
+	s.change(func() {
+		s.last++
+		id = s.last
+		s.state.Did = append(s.state.Did, Did{ID: id, At: time.Now().UnixMilli(), What: what, State: "doing"})
+		for i := 0; len(s.state.Did) > most && i < len(s.state.Did); {
+			if state := s.state.Did[i].State; state == "tried" || state == "kept" {
+				i++
+				continue
+			}
+			s.state.Did = slices.Delete(s.state.Did, i, i+1)
+		}
+	})
+	return id
+}
+
+// end says how something in the log ended.
+func (s *Service) end(id int, how func(*Did)) {
+	s.change(func() {
+		if did := s.did(id); did != nil {
+			how(did)
+		}
+	})
+}
+
+// How long the agent waits for leave before it is told that nobody answered.
+const patience = 2 * time.Minute
+
+var (
+	errRefused = errors.New("the user didn't allow that site")
+	errNobody  = errors.New("nobody answered. The user has to allow that site in Panesthesia first")
+	errStopped = errors.New("the user stopped the agent")
+)
+
+// leave returns once the agent may open an address. It may if a pane is on that site already, or
+// if the user says so.
+func (s *Service) leave(ctx context.Context, address string) error {
+	site := panes.Site(address)
+	may := func() bool {
+		_, places := s.panes.Each()
+		for _, place := range places {
+			if panes.Site(place.Address) == site {
+				return true
+			}
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.allowed[site]
+	}
+	if may() {
+		return nil
+	}
+	s.asking.Lock()
+	defer s.asking.Unlock()
+	if may() { // It was allowed while this waited its turn.
+		return nil
+	}
+	answer := make(chan bool, 1)
+	want := 0
+	s.change(func() {
+		if ctx.Err() != nil {
+			return // Stopped, and what is asked now would stay on screen.
+		}
+		s.last++
+		want = s.last
+		s.answer = answer
+		s.state.Wants = &Want{ID: want, Site: tidy(site, 200), Address: tidy(address, 500)}
+	})
+	defer s.change(func() {
+		if s.state.Wants != nil && s.state.Wants.ID == want {
+			s.state.Wants = nil
+		}
+	})
+	timeout := time.NewTimer(patience)
+	defer timeout.Stop()
+	select {
+	case <-ctx.Done():
+		return context.Cause(ctx)
+	case <-timeout.C:
+		return errNobody
+	case yes := <-answer:
+		if !yes {
+			return errRefused
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.allowed[site] = true
+	return nil
+}
+
+// tidy makes one line of text from outside that the window can show. Characters that don't show,
+// or that turn the text around them, could make it look like something else.
+func tidy(text string, longest int) string {
+	text = strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r):
+			return ' '
+		case !unicode.IsPrint(r):
+			return -1
+		}
+		return r
+	}, text)
+	text = strings.Join(strings.Fields(text), " ")
+	if letters := []rune(text); len(letters) > longest {
+		text = string(letters[:longest]) + "…"
+	}
+	return text
+}

@@ -810,6 +810,149 @@
     { capture: true, passive: true },
   )
 
+  // What an agent is told of a page: its parts from top to bottom, with where they are. What has
+  // been filled in stays out of it, and only whether anything has is said.
+  const TELLING = /^(h[1-6]|img|video|audio|iframe|canvas|table|form|dialog)$/
+  const SILENT = /^(script|style|template|noscript|link|meta|br)$/
+  const STYLES = {
+    display: 'block', position: 'static', 'box-sizing': '', width: '', height: '', 'min-width': 'auto', 'max-width': 'none', margin: '0px',
+    padding: '0px', border: '', 'overflow-x': 'visible', 'overflow-y': 'visible', flex: '0 1 auto', 'flex-direction': 'row', 'flex-wrap': 'nowrap',
+    'grid-template-columns': 'none', gap: 'normal', 'align-items': 'normal', 'justify-content': 'normal', color: '', 'background-color': 'rgba(0, 0, 0, 0)',
+    'font-family': '', 'font-size': '', 'font-weight': '', 'line-height': '', 'text-align': 'start', 'white-space': 'normal', 'z-index': 'auto', opacity: '1', transform: 'none',
+  }
+  const plain = (text, most) => text.replace(/\s+/g, ' ').trim().slice(0, most)
+
+  function read(selector, room) {
+    const root = document.documentElement
+    const scroller = document.scrollingElement ?? root
+    let from = document.body ? [document.body] : []
+    if (selector) {
+      try {
+        from = [...document.querySelectorAll(selector)]
+      } catch {
+        return { problem: 'selector' }
+      }
+    }
+    const lines = []
+    let left = 0
+    let seen = 0
+    const say = (depth, text) => {
+      room -= text.length + depth + 1
+      if (room > 0) lines.push(' '.repeat(depth) + text)
+      else left++
+    }
+
+    const about = (element, box, over) => {
+      let text = element.localName
+      if (element.id) text += `#${plain(element.id, 60)}`
+      for (const name of [...element.classList].slice(0, 3)) text += `.${plain(name, 60)}`
+      const button = element.localName === 'input' && /^(submit|button|reset)$/.test(element.type)
+      let words = button ? element.value : ''
+      for (const node of element.localName === 'textarea' ? [] : element.childNodes) if (node.nodeType === Node.TEXT_NODE) words += node.data
+      words = plain(words, 300)
+      if (words) text += ` ${JSON.stringify(words)}`
+      for (const name of ['type', 'role', 'aria-label', 'alt', 'placeholder', 'href']) {
+        const value = element.getAttribute(name)
+        if (value) text += ` ${name}=${JSON.stringify(plain(value, 200))}`
+      }
+      if (element.matches('input, textarea') && !button) text += element.type === 'checkbox' || element.type === 'radio' ? (element.checked ? ' checked' : ' unchecked') : element.value ? ' filled' : ' empty'
+      if (element.matches(':disabled')) text += ' disabled'
+      text += ` at ${Math.round(box.left + scrollX)},${Math.round(box.top + scrollY)} ${Math.round(box.width)}x${Math.round(box.height)}`
+      if (over > 0) text += `, sticks out by ${over}`
+      return { text, words }
+    }
+
+    // `reach` is how far its parent sticks out. Nothing in a part that hides or scrolls what
+    // doesn't fit sticks out of the page.
+    const walk = (element, depth, reach) => {
+      if (SILENT.test(element.localName)) return
+      if (++seen > MANY) return void left++
+      const style = getComputedStyle(element)
+      if (style.display === 'none') return
+      const box = element.getBoundingClientRect()
+      if (style.visibility === 'visible' && box.width > 0 && box.height > 0) {
+        const over = Math.round(box.right + scrollX - root.clientWidth)
+        const sticks = over > Math.max(1, reach)
+        const { text, words } = about(element, box, sticks ? over : 0)
+        if (words || sticks || element.matches(ACTING) || LANDMARKS.includes(element.localName) || TELLING.test(element.localName)) {
+          say(depth, text)
+          depth++
+        }
+        if (sticks) reach = over
+      }
+      if (element.localName === 'svg') return
+      if (style.overflowX !== 'visible' && element !== document.body) reach = Infinity
+      const inside = element.localName === 'slot' ? element.assignedElements() : []
+      for (const child of inside.length > 0 ? inside : (element.shadowRoot ?? element).children) walk(child, depth, reach)
+    }
+
+    for (const element of from.slice(0, selector ? 10 : 1)) {
+      if (!selector) {
+        walk(element, 0, 0)
+        continue
+      }
+      const style = getComputedStyle(element)
+      const box = element.getBoundingClientRect()
+      say(0, about(element, box, 0).text)
+      if (style.display === 'none' || style.visibility !== 'visible') say(1, 'hidden')
+      const told = Object.entries(STYLES).map(([name, usual]) => [name, usual, style.getPropertyValue(name)])
+      say(1, told.filter(([, usual, value]) => value && value !== usual).map(([name, , value]) => `${name}: ${plain(value, 120)}`).join('; '))
+      if (style.display !== 'none') for (const child of (element.shadowRoot ?? element).children) walk(child, 1, 0)
+    }
+    return {
+      title: plain(document.title, 200), found: selector ? from.length : 0, lines, left,
+      width: root.clientWidth, wide: scroller.scrollWidth, tall: scroller.scrollHeight, down: Math.round(scrollY),
+    }
+  }
+
+  // Brings the first element that a selector finds into sight.
+  function bring(selector) {
+    let element
+    try {
+      element = document.querySelector(selector)
+    } catch {
+      return { problem: 'selector' }
+    }
+    if (!element || !shown(element)) return { problem: 'missing' }
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    const box = element.getBoundingClientRect()
+    if (box.height > innerHeight || box.top < 0) element.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
+    return {}
+  }
+
+  // The CSS that is being tried. It comes after the page's own, and belongs to one site.
+  let sheets = []
+  function dress(wanted) {
+    const own = wanted.filter(({ site }) => site === location.origin)
+    const made = own.map(({ css }) => {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(css)
+      return sheet
+    })
+    const others = [...document.adoptedStyleSheets].filter((sheet) => !sheets.includes(sheet))
+    document.adoptedStyleSheets = [...others, ...made]
+    sheets = made
+    return own.map(({ id }, at) => ({ id, rules: rulesOf(made[at], true) }))
+  }
+
+  function rulesOf(from, applies) {
+    const all = []
+    for (const rule of from.cssRules) {
+      if (rule instanceof CSSStyleRule) {
+        let count = 0
+        try {
+          count = document.querySelectorAll(rule.selectorText.replace(/::[\w-]+(\([^)]*\))?/g, '')).length
+        } catch {
+          // Its count stays at none.
+        }
+        all.push({ selector: rule.selectorText.slice(0, 200), count, applies })
+      } else if (rule instanceof CSSMediaRule) all.push(...rulesOf(rule, applies && matchMedia(rule.conditionText).matches))
+      else if (rule.cssRules) all.push(...rulesOf(rule, applies))
+    }
+    return all.slice(0, 50)
+  }
+
+
   // A page that is still loading may have it in a moment.
   const patiently = (work) => (...given) => {
     const answer = work(...given)
@@ -829,5 +972,9 @@
     lookForOpened: afresh(lookForOpened),
     describeAsked: afresh(describeAsked),
     choose: afresh(patiently(choose)),
+    read,
+    bring,
+    dress,
+    site: () => location.origin,
   }
 })()

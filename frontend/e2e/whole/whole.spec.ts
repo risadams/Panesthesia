@@ -1,0 +1,88 @@
+// The complete app: the page, the Go behind it and the browser that draws the panes, with nothing
+// stood in for. Only the window is missing. Wails can serve the page to a browser instead, and
+// this builds the app that way.
+import { expect, test } from '@playwright/test'
+import { execFileSync, spawn } from 'node:child_process'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const REPO = fileURLToPath(new URL('../../..', import.meta.url))
+
+/** Serves something on a port that was free, and returns it. */
+async function serve(server = createServer()) {
+  await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready))
+  return (server.address() as AddressInfo).port
+}
+
+test('a page opens in six panes, moves together, and an agent tries CSS in it', async ({ page }, info) => {
+  const pressed: string[] = []
+  const site = createServer((request, response) => {
+    if (request.method === 'POST') pressed.push(request.url ?? '')
+    response.setHeader('Content-Type', 'text/html')
+    response.end(`<!doctype html><title>Bakery</title><meta name="viewport" content="width=device-width">
+      <style>body { margin: 0 } button { width: 200px; height: 100px } .shelf { width: 700px }</style>
+      <button>Buy</button><p class="shelf">Bread</p>
+      <script>const page = Math.random(); document.querySelector('button').onclick = () => fetch('/' + page, { method: 'POST' })</script>`)
+  })
+  const address = `127.0.0.1:${await serve(site)}`
+
+  const free = createServer()
+  const port = await serve(free)
+  await new Promise((closed) => free.close(closed))
+  const program = info.outputPath(process.platform === 'win32' ? 'panesthesia.exe' : 'panesthesia')
+  execFileSync('go', ['build', '-tags', 'server', '-o', program, '.'], { cwd: REPO, stdio: 'inherit' })
+  // Everything it keeps goes with the test, and never near the profile of an app that is installed.
+  const data = info.outputPath('data')
+  const app = spawn(program, {
+    env: { ...process.env, LOCALAPPDATA: data, XDG_DATA_HOME: data, HOME: data, WAILS_SERVER_HOST: '127.0.0.1', WAILS_SERVER_PORT: String(port) },
+    cwd: join(REPO, 'build'),
+  })
+  const over = new Promise((exited) => app.once('exit', exited))
+  try {
+    await expect(async () => void (await page.goto(`http://127.0.0.1:${port}/`))).toPass()
+    await expect(page.getByRole('figure')).toHaveCount(6)
+
+    const field = page.getByLabel('Address')
+    await field.fill(address)
+    await field.press('Enter')
+    await expect(field).toHaveValue(`http://${address}/`)
+
+    // One press, and every pane has it.
+    const pane = page.getByLabel('The page at 1024 by 768')
+    await expect(async () => {
+      await pane.click({ position: { x: 50, y: 25 } })
+      await expect.poll(() => new Set(pressed).size, { timeout: 2000 }).toBe(6)
+    }).toPass()
+
+    // An agent connects with what the window shows, as one written in Node does.
+    await page.getByRole('button', { name: 'Agent' }).click()
+    await page.getByRole('button', { name: 'Let an agent connect' }).click()
+    const command = await page.getByText('claude mcp add').textContent()
+    const [, at, token] = /(http:\S+) --header "Authorization: Bearer ([\w-]+)"/.exec(command ?? '') ?? []
+    const use = async (name: string, given: object) => {
+      const answer = await fetch(at, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: given } }),
+      })
+      return answer.text()
+    }
+    expect(await use('read', { panes: [1] })).toContain('scrolls sideways')
+    expect(await use('restyle', { css: '.shelf { width: auto }', why: 'The shelf fits' })).toContain('.shelf finds 1')
+    expect(await use('read', { panes: [1] })).not.toContain('scrolls sideways')
+    await page.getByRole('button', { name: /^Undo change/ }).click()
+    await expect(page.getByRole('complementary')).toContainText('Undone')
+    expect(await use('read', { panes: [1] })).toContain('scrolls sideways')
+    await page.getByRole('button', { name: 'Stop the agent' }).click()
+    await expect(page.getByRole('button', { name: 'Let an agent connect' })).toBeVisible()
+    await expect(use('panes', {})).rejects.toThrow()
+  } finally {
+    await page.close()
+    app.kill()
+    await over
+    site.close()
+    site.closeAllConnections()
+  }
+})

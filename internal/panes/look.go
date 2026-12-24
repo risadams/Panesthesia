@@ -1,0 +1,179 @@
+package panes
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"math"
+	"net/url"
+	"slices"
+	"time"
+)
+
+// Reading is what a pane's page says about itself. All of it but Pane and Problem is the page's
+// words, or anyone's that it shows.
+type Reading struct {
+	Pane    Pane
+	Address string
+	Problem string // Why it couldn't be read, if it couldn't.
+
+	Title  string   `json:"title"`
+	Lines  []string `json:"lines"` // Its parts from top to bottom, indented by a space for each one they are in.
+	Left   int      `json:"left"`  // How many there was no room for.
+	Found  int      `json:"found"` // How many the selector finds, if one was given.
+	Width  int      `json:"width"` // The room it has, and
+	Wide   int      `json:"wide"`  // how wide it is. More than its room scrolls sideways.
+	Tall   int      `json:"tall"`
+	Down   int      `json:"down"` // How far it is scrolled.
+	Refuse string   `json:"problem"`
+}
+
+var (
+	errSelector = errors.New("that isn't a CSS selector")
+	errMissing  = errors.New("nothing that shows has that selector")
+)
+
+// Address returns a typed address in full, or an error if it is none.
+func Address(typed string) (string, error) { return address(typed) }
+
+// Site returns the site that an address is on: its scheme, host and port.
+func Site(address string) string {
+	parsed, err := url.Parse(address)
+	if err != nil || parsed.Host == "" {
+		return ""
+	}
+	return parsed.Scheme + "://" + parsed.Host
+}
+
+// Each returns the panes as they are now, and where each one is.
+//
+//wails:ignore
+func (s *Service) Each() ([]Pane, map[int]Place) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	places := map[int]Place{}
+	for id, page := range s.pages {
+		page.where.mu.Lock()
+		places[id] = page.where.last
+		page.where.mu.Unlock()
+	}
+	return slices.Clone(s.panes), places
+}
+
+// Settle waits until no pane is loading, or until ctx is done.
+//
+//wails:ignore
+func (s *Service) Settle(ctx context.Context) {
+	for {
+		s.mu.Lock()
+		busy := false
+		for _, page := range s.pages {
+			busy = busy || page.where.loading.Load() || !page.where.known()
+		}
+		s.mu.Unlock()
+		if !busy {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(30 * time.Millisecond):
+		}
+	}
+}
+
+// known reports whether the last Place is up to date.
+func (w *whereabouts) known() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return !w.busy
+}
+
+// Read reads a pane's page, or what a selector finds in it, in at most room characters.
+//
+//wails:ignore
+func (s *Service) Read(ctx context.Context, id int, selector string, room int) (Reading, error) {
+	page, err := s.page(id)
+	if err != nil {
+		return Reading{}, err
+	}
+	var reading Reading
+	if err := page.inWorld(ctx, "read", &reading, selector, room); err != nil {
+		return Reading{}, err
+	}
+	if reading.Refuse != "" {
+		return Reading{}, errSelector
+	}
+	panes, places := s.Each()
+	reading.Pane = panes[slices.IndexFunc(panes, func(pane Pane) bool { return pane.ID == id })]
+	reading.Address = places[id].Address
+	return reading, nil
+}
+
+// Picture returns what a pane shows as a JPEG, with a pixel for each of the page's. If a selector
+// is given, the first thing it finds is scrolled into sight first.
+//
+//wails:ignore
+func (s *Service) Picture(ctx context.Context, id int, selector string) ([]byte, error) {
+	page, err := s.page(id)
+	if err != nil {
+		return nil, err
+	}
+	var brought struct {
+		Problem string `json:"problem"`
+	}
+	// This is also what finds a page that has crashed or waits for an answer, which would never
+	// give its picture.
+	if selector == "" {
+		var origin string
+		err = page.inWorld(ctx, "site", &origin)
+	} else {
+		err = page.inWorld(ctx, "bring", &brought, selector)
+	}
+	switch {
+	case err != nil:
+		return nil, err
+	case brought.Problem == "selector":
+		return nil, errSelector
+	case brought.Problem != "":
+		return nil, errMissing
+	}
+	page.mu.Lock()
+	pane := page.pane
+	page.mu.Unlock()
+	return page.capture(ctx, pane, 1, map[string]any{"format": "jpeg", "quality": 80})
+}
+
+// capture draws what a pane shows, at scale times its size. The page can't tell.
+func (p *page) capture(ctx context.Context, pane Pane, scale float64, as map[string]any) ([]byte, error) {
+	var metrics struct {
+		View struct {
+			X     float64 `json:"pageX"`
+			Y     float64 `json:"pageY"`
+			Scale float64 `json:"scale"`
+		} `json:"cssVisualViewport"`
+	}
+	if err := p.Call(ctx, "Page.getLayoutMetrics", nil, &metrics); err != nil {
+		return nil, err
+	}
+	shrunk := metrics.View.Scale
+	if shrunk <= 0 || math.IsNaN(shrunk) {
+		shrunk = 1
+	}
+	as["clip"] = map[string]any{
+		"x": metrics.View.X, "y": metrics.View.Y, "width": float64(pane.Width) / shrunk, "height": float64(pane.Height) / shrunk,
+		"scale": scale * shrunk,
+	}
+	var picture struct {
+		Data string `json:"data"`
+	}
+	if err := p.Call(ctx, "Page.captureScreenshot", as, &picture); err != nil {
+		return nil, err
+	}
+	data, err := base64.StdEncoding.DecodeString(picture.Data)
+	if err != nil {
+		return nil, fmt.Errorf("reading a picture: %w", err)
+	}
+	return data, nil
+}

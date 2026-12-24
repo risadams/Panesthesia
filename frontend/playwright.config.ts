@@ -24,6 +24,7 @@ const workers = process.env.CI ? undefined : Math.max(1, Math.min(2, Math.floor(
 
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: 'whole/**', // playwright.whole.config.ts runs that.
   fullyParallel: true,
   workers,
   forbidOnly: !!process.env.CI,

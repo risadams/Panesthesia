@@ -13,6 +13,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/risadams/panesthesia/internal/about"
+	"github.com/risadams/panesthesia/internal/agent"
 	"github.com/risadams/panesthesia/internal/chromium"
 	"github.com/risadams/panesthesia/internal/datafolder"
 	"github.com/risadams/panesthesia/internal/panes"
@@ -38,6 +39,7 @@ func init() {
 	application.RegisterEvent[panes.Question]("questioned")
 	application.RegisterEvent[panes.Place]("went")
 	application.RegisterEvent[bool]("stopped")
+	application.RegisterEvent[agent.State]("agent")
 }
 
 func main() {
@@ -48,6 +50,16 @@ func main() {
 	var window *application.WebviewWindow
 
 	var app *application.App
+	shown := panes.NewService(chromium.Find, filepath.Join(folder, "browser"), panes.Tell{
+		Copied:      func(text string) { app.Clipboard.SetText(text) },
+		Asked:       func(ask panes.Ask) { app.Event.Emit("asked", ask) },
+		Questioned:  func(question panes.Question) { app.Event.Emit("questioned", question) },
+		ChooseFiles: func(files panes.Files) ([]string, error) { return chooseFiles(app, window, files) },
+		Went:        func(place panes.Place) { app.Event.Emit("went", place) },
+		Stopped:     func() { app.Event.Emit("stopped", true) },
+		Tipped:      func(tip panes.Tip) { app.Event.Emit("tipped", tip) },
+		Followed:    func(note panes.Note) { app.Event.Emit("followed", note) },
+	})
 	app = application.New(application.Options{
 		Name:        about.Name,
 		Description: "A desktop browser that shows a site at every size at once.",
@@ -56,18 +68,10 @@ func main() {
 			application.NewService(&about.Service{}),
 			// The page collects the panes' pictures from /frames.
 			application.NewServiceWithOptions(
-				panes.NewService(chromium.Find, filepath.Join(folder, "browser"), panes.Tell{
-					Copied:      func(text string) { app.Clipboard.SetText(text) },
-					Asked:       func(ask panes.Ask) { app.Event.Emit("asked", ask) },
-					Questioned:  func(question panes.Question) { app.Event.Emit("questioned", question) },
-					ChooseFiles: func(files panes.Files) ([]string, error) { return chooseFiles(app, window, files) },
-					Went:        func(place panes.Place) { app.Event.Emit("went", place) },
-					Stopped:     func() { app.Event.Emit("stopped", true) },
-					Tipped:      func(tip panes.Tip) { app.Event.Emit("tipped", tip) },
-					Followed:    func(note panes.Note) { app.Event.Emit("followed", note) },
-				}),
+				shown,
 				application.ServiceOptions{Route: "/frames"},
 			),
+			application.NewService(agent.NewService(shown, func(state agent.State) { app.Event.Emit("agent", state) })),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
