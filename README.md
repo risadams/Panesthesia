@@ -33,6 +33,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 - **Each pane is its own device.** Its size, touch screen, colour scheme, motion and browser name are set separately.
 - **What a page opens outside itself,** such as drop-downs, date pickers, questions and signing in. Back, forward and reload work as in any browser.
 - **Sample files, never yours.** When a page asks for a file, you choose a sample that the app makes: one that is fine, three at once, one of the wrong type, an empty one, a large one or one with an awkward name. Every pane gets the same. To drop one on a page, press Ctrl K and type "drop".
+- **Local sites over https.** If a site on this computer or your own network has a certificate that isn't trusted, the app asks whether you trust it. For any other site it stays closed.
 - **Find a tool.** Ctrl K, then type what you want to do. While you type in a page that key is the page's, and Ctrl Shift P works anywhere. On a Mac it's Command in place of Ctrl.
 - **An agent in the panes.** Press Agent, then Let an agent connect, and run the command it shows in your project's folder. Claude Code can then read every pane, take pictures, check the page, see the console and what was fetched, and try CSS that you keep or undo. It asks you before it presses or types on a site, and you can take that back.
 

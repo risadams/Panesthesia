@@ -748,7 +748,8 @@ export interface Question {
 
     /**
      * "alert", "confirm" or "prompt" as a page's script asks them, "leave" before leaving a page
-     * that has something unsaved, "sign-in" for a name and a password, and "files". Empty for none.
+     * that has something unsaved, "sign-in" for a name and a password, "files", and "certificate"
+     * before going on to a site nearby whose certificate isn't trusted. Empty for none.
      */
     "kind": string;
 
@@ -758,7 +759,7 @@ export interface Question {
     "site": string;
 
     /**
-     * The page's own words.
+     * The page's own words. For "certificate", the browser's name for what is wrong.
      */
     "message": string;
 

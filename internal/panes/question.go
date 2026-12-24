@@ -17,10 +17,11 @@ import (
 type Question struct {
 	ID int `json:"id"`
 	// "alert", "confirm" or "prompt" as a page's script asks them, "leave" before leaving a page
-	// that has something unsaved, "sign-in" for a name and a password, and "files". Empty for none.
+	// that has something unsaved, "sign-in" for a name and a password, "files", and "certificate"
+	// before going on to a site nearby whose certificate isn't trusted. Empty for none.
 	Kind    string `json:"kind"`
 	Site    string `json:"site"`    // Who asks, such as "localhost:5173".
-	Message string `json:"message"` // The page's own words.
+	Message string `json:"message"` // The page's own words. For "certificate", the browser's name for what is wrong.
 	Value   string `json:"value"`   // What a prompt begins with.
 	Again   bool   `json:"again"`   // Whether the last answer was wrong, for "sign-in".
 	Files   *Wants `json:"files"`   // For "files", what it wants.
@@ -152,7 +153,7 @@ func (s *Service) Answer(_ context.Context, id int, answer Answer) error {
 		done.had[id] = true
 		followed = followed || s.sync.synced(id)
 	}
-	if followed {
+	if followed && open.Kind != "certificate" { // What is said of a site holds for them all already.
 		for id := range awake {
 			if !done.had[id] && (everyone || s.sync.synced(id)) {
 				done.owed[id] = true
@@ -254,6 +255,9 @@ func (s *Service) listen(ctx context.Context, p *page) error {
 		_ = json.Unmarshal(params, &begun)
 		go s.takeNote(Note{p.id, "download", plainName(begun.Name)})
 	})
+	if err := doubt(ctx, p.Page, func(event int, name string, at *url.URL) { s.doubted(p, event, name, at) }); err != nil {
+		return err
+	}
 	return p.Call(ctx, "Page.setInterceptFileChooserDialog", map[string]any{"enabled": true}, nil)
 }
 

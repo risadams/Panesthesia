@@ -222,6 +222,7 @@ var reasons = map[string]string{
 	"missing": "it isn't there, or there is no telling which one it is", "hidden": "it is there, and doesn't show", "covered": "something covers it",
 	"crowded": "something else is too near for a finger", "frame": "it is in a frame of another site", "busy": "the page was too busy",
 	"asking": "the page waits for an answer", "away": "it can't be brought into sight", "download": "it would download a file", "window": "it would open a window",
+	"picker": "it asks for files where they are, which panes don't give", "undropped": "nothing there takes a dropped file",
 }
 
 func (s *Service) scroll(ctx context.Context, in scrollIn) (*mcp.CallToolResult, any, error) {

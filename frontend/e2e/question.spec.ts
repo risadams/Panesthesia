@@ -64,3 +64,18 @@ test('an alert has one answer, whichever way it is closed', async ({ page, open 
   await page.keyboard.press('Escape')
   await expect.poll(() => backend.calls.findLast(([name]) => name === 'panes.Answer')).toEqual(['panes.Answer', 7, { ok: true, text: '', password: '' }])
 })
+
+test('a certificate that nobody trusts is asked about, and Enter alone trusts nothing', async ({ page, open }) => {
+  const backend = await open(answers)
+  const given = () => backend.calls.filter(([name]) => name === 'panes.Answer').map(([, ...rest]) => rest)
+  const doubted = { ...asked, kind: 'certificate', site: 'localhost:8443', message: 'ERR_CERT_AUTHORITY_INVALID' }
+  await say(page, 'questioned', doubted)
+  const dialog = page.getByRole('dialog', { name: 'Trust localhost:8443?' })
+  await expect(dialog).toContainText('as is usual for one that was made for testing')
+  await page.keyboard.press('Enter')
+  await expect.poll(given).toEqual([[7, { ok: false, text: '', password: '' }]])
+  await say(page, 'questioned', { ...doubted, id: 8, message: 'ERR_CERT_WEAK_KEY' })
+  await expect(dialog).toContainText('Something is wrong with its certificate (ERR_CERT_WEAK_KEY).')
+  await dialog.getByRole('button', { name: 'Trust it' }).click()
+  await expect.poll(() => given().at(-1)).toEqual([8, { ok: true, text: '', password: '' }])
+})

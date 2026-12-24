@@ -127,7 +127,8 @@ func (s *Service) Remove(ctx context.Context, id int) error {
 	s.network.forget(id)
 	s.fetching()
 	s.sync.leave(page)
-	s.withdraw(page, "alert", "confirm", "prompt", "leave", "sign-in", "files")
+	s.withdraw(page, "alert", "confirm", "prompt", "leave", "sign-in", "files", "certificate")
+	s.certificates.undoubted(page)
 	return page.Close(ctx)
 }
 
