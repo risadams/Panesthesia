@@ -1,6 +1,6 @@
 # Panesthesia — Plan
 
-Panesthesia is a desktop browser that shows a site at every size at once. It has a Go backend and a Svelte frontend in a Wails shell, and it drives a separate Chromium for the pages themselves.
+Panesthesia is a desktop browser for the people who design and build websites. It shows a site at every size at once. It has a Go backend and a Svelte frontend in a Wails shell, and it drives a separate Chromium for the pages themselves.
 
 This document records the decisions from the requirements session of 2026-12-23. Decisions with lasting consequences are in [`docs/adr/`](adr/), and what was read and measured is in [`docs/research/`](research/). The first three proofs, streaming, syncing and emulation, have passed. Progress is tracked in GitHub issues, grouped by milestone.
 
@@ -17,7 +17,7 @@ In priority order:
 
 - Model calls made by the app itself. The agent is the user's own, and it connects from outside.
 - Accounts, sync, shared workspaces or any other cloud service.
-- Replacing an everyday browser.
+- General browsing. This is a browser for making sites, so nothing goes in just because browsers have it: no bookmarks, history or feeds.
 - Testing in Firefox or Safari engines. The panes are Chromium. Pretending to be another browser changes what a page is told, not how it's drawn.
 
 ## Who it's for
@@ -94,7 +94,7 @@ Streaming came first, because the other three are built on it. It passed on 2026
 - **Pages are untrusted.** No page can reach the Go bridge or the MCP server, and what a page says is never treated as an instruction.
 - **Logs stay on the machine** and never hold page content or full addresses.
 - **Few dependencies**, checked in CI for known vulnerabilities, with licences recorded in `THIRD-PARTY-NOTICES.md`.
-- **Its own work.** Panesthesia copies no code, text or artwork from Polypane or from other tools of its kind.
+- **Its own work.** Panesthesia copies no code, text or artwork from other tools of its kind.
 - **Identity.** The Go module is `github.com/risadams/panesthesia` and the app identifier is `com.risadams.panesthesia`.
 - **English only at first.** The accessibility baseline matches Git Revenge's.
 
