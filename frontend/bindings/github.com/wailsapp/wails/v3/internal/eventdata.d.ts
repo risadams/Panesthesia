@@ -19,6 +19,7 @@ declare module "@wailsio/runtime" {
             "asked": panes$0.Ask;
             "fitted": panes$0.Fits;
             "followed": panes$0.Note;
+            "logged": number;
             "questioned": panes$0.Question;
             "stopped": boolean;
             "tipped": panes$0.Tip;

@@ -139,8 +139,16 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 			s.say(func() { s.tell.Tipped(Tip{Pane: p.id}) })
 		}
 	})
+	// The page has gone, and what it said goes with it.
+	p.On("Runtime.executionContextsCleared", func(json.RawMessage) {
+		s.console.forget(p.id)
+		s.logged()
+	})
 	// Without this none of these events are sent.
 	if err := p.Call(ctx, "Runtime.enable", nil, nil); err != nil {
+		return err
+	}
+	if err := p.Call(ctx, "Log.enable", nil, nil); err != nil {
 		return err
 	}
 	if err := p.Call(ctx, "Runtime.addBinding", map[string]any{"name": "report", "executionContextName": world}, nil); err != nil {

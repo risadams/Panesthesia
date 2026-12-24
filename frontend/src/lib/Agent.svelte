@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
+  import Bench from './Bench.svelte'
   import { Clipboard } from '@wailsio/runtime'
   import { Service as Agent, type State } from '../../bindings/github.com/risadams/panesthesia/internal/agent'
 
@@ -23,12 +23,7 @@
   }
 </script>
 
-<section class="bench" aria-label="Agent">
-  <header>
-    <h2>Agent</h2>
-    <span class="quiet">Nothing it does here changes a file</span>
-    <button class="icon" aria-label="Close" title="Close" onclick={close}><Icon name="fold" /></button>
-  </header>
+<Bench title="Agent" about="Nothing it does here changes a file" {close}>
   <div class="columns">
     <div>
       {#if agent.on}
@@ -81,31 +76,9 @@
       {/if}
     </div>
   </div>
-</section>
+</Bench>
 
 <style>
-  .bench {
-    display: flex;
-    flex-direction: column;
-    height: min(380px, 45dvh);
-    border-block-start: 1px solid var(--edge);
-    background: var(--warm);
-  }
-
-  header {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 16px;
-    height: 48px;
-    padding-inline: 20px 12px;
-    border-block-end: 1px solid var(--line);
-  }
-
-  header button {
-    margin-inline-start: auto;
-  }
-
   .quiet {
     color: var(--quiet);
   }

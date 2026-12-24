@@ -1,0 +1,94 @@
+import { say } from './backend'
+import { expect, test } from './support'
+
+const plain = { touch: false, scheme: '', motion: '', agent: '' }
+const panes = [
+  { ...plain, id: 1, width: 390, height: 844 },
+  { ...plain, id: 2, width: 1280, height: 800 },
+  { ...plain, id: 3, width: 1920, height: 1080 },
+]
+const every = (times = 1) => panes.map(({ id }) => ({ pane: id, times }))
+const line = (id: number, kind: string, text: string, said: object[], where = '') => ({ id, kind, text, said, where, address: where && `http://localhost:5173/js/${where}` })
+const lines = [
+  line(1, 'log', 'three loaves', every(2), 'shop.js:1'),
+  line(2, 'warning', 'the shelf is <b>wide</b>', [{ pane: 1, times: 4 }], 'shop.js:7'),
+  line(3, 'error', 'Uncaught ReferenceError: basket is not defined', every().slice(1), 'shop.js:14'),
+]
+const answers = { 'panes.Panes': panes, 'panes.Show': null, 'panes.Input': null, 'panes.Console': lines, 'panes.Run': null, 'panes.ClearConsole': null }
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/frames?*', () => undefined) // Left waiting, as Go leaves it.
+})
+
+test('what the pages say is one list, with who said it', async ({ page, open }) => {
+  await open(answers)
+  await page.getByRole('button', { name: 'Debug, 1 error' }).click()
+  const log = page.getByRole('log')
+  const all = log.locator('.line')
+  await expect(all).toHaveCount(3)
+  await expect(all.nth(0)).toContainText('three loaves')
+  await expect(all.nth(0)).toContainText('Every pane ×2')
+  // A page's words are only words.
+  await expect(all.nth(1)).toContainText('the shelf is <b>wide</b>')
+  await expect(all.nth(1).getByRole('button')).toHaveText(['390 ×4'])
+  await expect(all.nth(2).getByRole('button')).toHaveText(['1280', '1920'])
+  await expect(all.nth(2).getByText('shop.js:14')).toHaveAttribute('title', 'http://localhost:5173/js/shop.js:14')
+  await all.nth(2).getByRole('button', { name: 'Pick Wide' }).click()
+  await expect(page.getByRole('figure').nth(2)).toHaveClass(/picked/)
+  await page.getByRole('button', { name: 'Errors' }).click()
+  await expect(all).toHaveCount(1)
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(log).toHaveCount(0)
+})
+
+test('it is asked for again when it changes, and only while it shows', async ({ page, open }) => {
+  let now: object[] = []
+  const backend = await open({ ...answers, 'panes.Console': () => now })
+  const asked = () => backend.calls.filter(([name]) => name === 'panes.Console').length
+  await expect.poll(asked).toBe(1)
+  await say(page, 'logged', 2)
+  await expect(page.getByRole('button', { name: 'Debug, 2 errors' })).toBeVisible()
+  expect(asked()).toBe(1)
+  await page.getByRole('button', { name: /^Debug/ }).click()
+  await expect(page.getByText('The pages have said nothing yet.')).toBeVisible()
+  now = Array.from({ length: 80 }, (_, i) => line(i + 1, 'log', `line ${i}`, every()))
+  await say(page, 'logged', 0)
+  // The newest is in sight, unless someone has scrolled up to read.
+  await expect(page.getByText('line 79')).toBeInViewport()
+  await page.getByRole('log').evaluate((log) => (log.scrollTop = 0))
+  now = [...now, line(81, 'log', 'line 80', every())]
+  await say(page, 'logged', 0)
+  await expect(page.getByText('line 80')).toBeAttached()
+  await expect(page.getByText('line 0')).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Debug', exact: true })).toBeVisible()
+})
+
+test('a script is run in every pane, and the ones before are an arrow away', async ({ page, open }) => {
+  const backend = await open(answers)
+  await page.getByRole('button', { name: /^Debug/ }).click()
+  const field = page.getByLabel('Script')
+  for (const script of ['document.title', 'innerWidth']) {
+    await field.fill(script)
+    await field.press('Enter')
+    await expect(field).toHaveValue('')
+  }
+  await field.press('ArrowUp')
+  await expect(field).toHaveValue('innerWidth')
+  await field.press('ArrowUp')
+  await expect(field).toHaveValue('document.title')
+  await page.getByRole('button', { name: 'Run in every pane' }).click()
+  await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Run').map(([, script]) => script)).toEqual(['document.title', 'innerWidth', 'document.title'])
+  await field.press('ArrowUp')
+  await field.press('ArrowDown')
+  await expect(field).toHaveValue('')
+  await page.getByRole('button', { name: 'Clear' }).click()
+  await expect.poll(() => backend.calls.at(-1)?.[0]).toBe('panes.ClearConsole')
+})
+
+test('only one bench is open at a time', async ({ page, open }) => {
+  await open(answers)
+  await page.getByRole('button', { name: /^Debug/ }).click()
+  await page.getByRole('button', { name: 'Agent', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Agent' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Console' })).toHaveCount(0)
+})

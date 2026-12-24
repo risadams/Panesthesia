@@ -195,8 +195,9 @@ func (p *page) size(ctx context.Context, pane Pane) error {
 }
 
 // tellFrames has every frame from another site told what the page is. Each runs apart from the
-// page and would otherwise be told the truth. A frame waits until that is done.
-func (p *page) tellFrames(ctx context.Context) error {
+// page and would otherwise be told the truth. What it says is heard as well. A frame waits until that
+// is done.
+func (p *page) tellFrames(ctx context.Context, hear func(frame *chromium.Page)) error {
 	p.told.frames = map[string]*chromium.Page{}
 	var watch func(of *chromium.Page)
 	watch = func(of *chromium.Page) {
@@ -216,7 +217,10 @@ func (p *page) tellFrames(ctx context.Context) error {
 			}
 			p.told.mu.Unlock()
 			watch(frame)
+			hear(frame)
 			_ = frame.Send(attach.method, attach.params)
+			_ = frame.Send("Runtime.enable", nil)
+			_ = frame.Send("Log.enable", nil)
 			for _, setting := range settings {
 				_ = frame.Send(setting.method, setting.params)
 			}

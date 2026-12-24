@@ -26,7 +26,7 @@ describe.each([
 ])('the %s colours', (_, all) => {
   // Rose and teal text is only for paper.
   it.each([
-    ['paper', ['ink', 'quiet', 'wrong', 'rose', 'teal']],
+    ['paper', ['ink', 'quiet', 'wrong', 'waiting', 'rose', 'teal']],
     ['warm', ['ink', 'quiet', 'wrong']],
     ['deep', ['ink', 'quiet', 'wrong']],
   ])('can be read on %s', (ground, texts) => {

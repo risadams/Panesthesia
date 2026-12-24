@@ -117,6 +117,8 @@ func (s *Service) Remove(ctx context.Context, id int) error {
 
 	page.settler.stop()
 	s.frames.drop(id)
+	s.console.forget(id)
+	s.logged()
 	s.sync.leave(page)
 	s.withdraw(page, "alert", "confirm", "prompt", "leave", "sign-in", "files")
 	return page.Close(ctx)

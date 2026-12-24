@@ -11,11 +11,13 @@ export type {
     Ask,
     Event,
     Fits,
+    Line,
     Note,
     Option,
     Pane,
     Place,
     Question,
+    Said,
     Tip,
     Turn
 } from "./models.js";
