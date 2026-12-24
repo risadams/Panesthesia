@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -54,10 +56,11 @@ type Changed struct {
 	Missing  []int    `json:"missing"` // The panes whose pages don't have the rule, of those that are awake.
 }
 
-// edits is what was changed. Nothing is written to a file: it is put into the pages, and again
-// each time one is loaded.
+// edits is what was changed. Nothing is written to a file of the site: it is put into the pages, and
+// again each time one is loaded, in this launch and the next.
 type edits struct {
-	one sync.Mutex // Held while a rule is changed or put back.
+	path string     // Of the file that keeps them.
+	one  sync.Mutex // Held while a rule is changed or put back.
 
 	mu   sync.Mutex
 	last int
@@ -70,6 +73,47 @@ type edit struct {
 	from, to string
 	now      []Declaration
 	missing  map[int]bool
+	carried  bool // It is from an earlier launch, and no page has been seen with its rule since.
+}
+
+// keptEdit is one as it is kept.
+type keptEdit struct {
+	Rule Ruled         `json:"rule"`
+	From string        `json:"from"`
+	To   string        `json:"to"`
+	Now  []Declaration `json:"now"`
+}
+
+const mostEdits = 300
+
+// read has what was changed be what an earlier launch left.
+func (e *edits) read() {
+	written, err := os.ReadFile(e.path)
+	var all []keptEdit
+	if err != nil || json.Unmarshal(written, &all) != nil {
+		return
+	}
+	for _, one := range all {
+		// What says where a rule is has to say all of it, or it could be found anywhere.
+		if one.Rule.Where.Site == "" || strings.TrimSpace(one.Rule.Where.Head) == "" || one.From == one.To {
+			continue
+		}
+		e.last++
+		e.all = append(e.all, edit{id: e.last, rule: one.Rule, from: one.From, to: one.To, now: one.Now, missing: map[int]bool{}, carried: true})
+	}
+}
+
+// keep writes them down. Of very many, the latest are kept. one is held.
+func (e *edits) keep() {
+	e.mu.Lock()
+	all := []keptEdit{}
+	for _, one := range e.all[max(0, len(e.all)-mostEdits):] {
+		all = append(all, keptEdit{one.rule, one.from, one.to, one.now})
+	}
+	e.mu.Unlock()
+	if err := writeWhole(e.path, all); err != nil {
+		log.Print("keeping the changes to the CSS failed")
+	}
 }
 
 var (
@@ -428,9 +472,10 @@ func (s *Service) Edit(ctx context.Context, id int, where Where, change Change) 
 		s.edits.all = slices.Delete(s.edits.all, at, at+1) // It is what it was.
 	}
 	s.edits.mu.Unlock()
+	s.edits.keep()
 	s.each(func(p *page) {
 		_ = p.withSheets(ctx, func(sheets []sheet) error {
-			there := p.swapIn(ctx, sheets, where, to, []string{from})
+			there, _ := p.swapIn(ctx, sheets, where, to, []string{from})
 			s.edits.mark(where, p.id, there)
 			return nil
 		})
@@ -517,12 +562,11 @@ func (p *page) rewrite(ctx context.Context, sheet string, at span, body string) 
 }
 
 // swapIn gives the rule another body in this pane, if it has the rule with one of those it may have
-// now. It reports whether the rule has it afterwards.
-func (p *page) swapIn(ctx context.Context, sheets []sheet, where Where, to string, may []string) bool {
+// now. It reports whether the rule has it afterwards, and whether it had it already.
+func (p *page) swapIn(ctx context.Context, sheets []sheet, where Where, to string, may []string) (done, had bool) {
 	if Site(p.where.address()) != where.Site {
-		return false
+		return false, false
 	}
-	done := false
 	for _, sheet := range sheets {
 		if sheet.Origin != "regular" || bare(sheet.Address) != where.Sheet {
 			continue
@@ -541,10 +585,12 @@ func (p *page) swapIn(ctx context.Context, sheets []sheet, where Where, to strin
 			if _, err := p.rewrite(ctx, sheet.ID, after(at, now), to); err != nil {
 				continue
 			}
+		} else {
+			had = true
 		}
 		done = true // A page can have the same file twice.
 	}
-	return done
+	return done, had
 }
 
 // find looks for a rule with one of the bodies in a stylesheet, and returns where its body starts
@@ -597,17 +643,43 @@ func (s *Service) reedit(ctx context.Context, p *page) {
 	if len(all) == 0 {
 		return
 	}
-	news := false
+	news, caught := false, false
 	_ = p.withSheets(ctx, func(sheets []sheet) error {
 		for _, one := range all {
-			there := p.swapIn(ctx, sheets, one.rule.Where, one.to, []string{one.from})
+			there, had := p.swapIn(ctx, sheets, one.rule.Where, one.to, []string{one.from})
+			if there && s.edits.arrive(one.rule.Where, had) {
+				news = true
+				caught = caught || had
+			}
 			news = s.edits.mark(one.rule.Where, p.id, there) || news
 		}
 		return nil
 	})
+	if caught {
+		s.edits.one.Lock()
+		s.edits.keep()
+		s.edits.one.Unlock()
+	}
 	if news {
 		s.changed()
 	}
+}
+
+// arrive notes that a page has a rule that an earlier launch changed, and reports whether it is the first
+// to. If the page came with the change, the site's own file has it by now, and it is no longer one.
+func (e *edits) arrive(where Where, had bool) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	at := slices.IndexFunc(e.all, func(one edit) bool { return one.rule.Where == where && one.carried })
+	if at < 0 {
+		return false
+	}
+	if had {
+		e.all = slices.Delete(slices.Clone(e.all), at, at+1)
+	} else {
+		e.all[at].carried = false
+	}
+	return true
 }
 
 // mark notes whether a pane's page has a rule that was changed, and reports whether that is news.
@@ -631,20 +703,30 @@ func (e *edits) mark(where Where, pane int, there bool) bool {
 
 // changed tells the window that there is something new to what was changed.
 func (s *Service) changed() {
-	s.edits.mu.Lock()
-	rules := len(s.edits.all)
-	s.edits.mu.Unlock()
+	rules := len(s.Changes())
 	s.say(func() { s.tell.Changed(rules) })
 }
 
-// Changes returns what was changed, oldest first.
+// here returns the sites that the panes are on.
+func (s *Service) here() map[string]bool {
+	sites := map[string]bool{}
+	for _, page := range s.awake() {
+		sites[Site(page.where.address())] = true
+	}
+	return sites
+}
+
+// Changes returns what was changed of the sites that the panes are on, oldest first.
 func (s *Service) Changes() []Changed {
-	awake := s.awake()
+	awake, here := s.awake(), s.here()
 	ids := s.ids()
 	s.edits.mu.Lock()
 	defer s.edits.mu.Unlock()
 	all := []Changed{}
 	for _, one := range s.edits.all {
+		if !here[one.rule.Where.Site] {
+			continue
+		}
 		changed := Changed{
 			ID: one.id, File: one.rule.File, Line: one.rule.Line, Around: one.rule.Around, Selector: one.rule.Selector,
 			Now: without(one.now, one.rule.Declarations), Gone: without(one.rule.Declarations, one.now), Missing: []int{},
@@ -670,14 +752,15 @@ func without(some, others []Declaration) []string {
 	return left
 }
 
-// Revert puts a rule back as it was in the site's own CSS. 0 does it to all of them.
+// Revert puts a rule back as it was in the site's own CSS. 0 does it to all that Changes returns.
 func (s *Service) Revert(ctx context.Context, id int) error {
 	s.edits.one.Lock()
 	defer s.edits.one.Unlock()
+	here := s.here()
 	s.edits.mu.Lock()
 	var gone []edit
 	s.edits.all = slices.DeleteFunc(slices.Clone(s.edits.all), func(one edit) bool {
-		if id == 0 || one.id == id {
+		if id == 0 && here[one.rule.Where.Site] || one.id == id {
 			gone = append(gone, one)
 			return true
 		}
@@ -687,6 +770,7 @@ func (s *Service) Revert(ctx context.Context, id int) error {
 	if len(gone) == 0 && id != 0 {
 		return errNoStyle
 	}
+	s.edits.keep()
 	ctx, cancel := context.WithTimeout(ctx, patient)
 	defer cancel()
 	s.each(func(p *page) {

@@ -3,6 +3,8 @@ package panes
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -181,5 +183,72 @@ func TestARuleIsFoundInAFile(t *testing.T) {
 		if line, column := lineAndColumn(text, at); place(text, line, column) != at {
 			t.Errorf("%d is %d:%d, which is %d", at, line, column, place(text, line, column))
 		}
+	}
+}
+
+func TestChangesStayAfterARestart(t *testing.T) {
+	ctx, s, _ := running(t)
+	var file atomic.Value
+	file.Store(".shelf { color: red }\n.till { color: red }\n.door { color: red }")
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		if r.URL.Path == "/shop.css" {
+			w.Header().Set("Content-Type", "text/css; charset=utf-8")
+			_, _ = w.Write([]byte(file.Load().(string)))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/shop.css"><div class="shelf">Bread</div><div class="till">Till</div><div class="door">Door</div>`))
+	}))
+	defer site.Close()
+	open := func(s *Service) {
+		t.Helper()
+		if _, err := s.Open(ctx, site.URL); err != nil {
+			t.Fatal(err)
+		}
+		s.Settle(ctx)
+	}
+	open(s)
+	for i, name := range []string{"shelf", "till", "door"} {
+		if _, err := s.Point(ctx, 4, 100, float64(15+i*18), true); err != nil {
+			t.Fatal(err)
+		}
+		rules, err := s.Rules(ctx, 4)
+		if err != nil || len(rules) != 1 || rules[0].Selector != "."+name {
+			t.Fatalf("%s has %+v, %v", name, rules, err)
+		}
+		if err := s.Edit(ctx, 4, rules[0].Where, Change{Line: 0, Text: "color: blue"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.ServiceShutdown(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Meanwhile one of them was put in the file, and another rule was rewritten there.
+	file.Store("/* new */ .shelf { color: red }\n.till { color: blue; }\n.door { color: green }")
+	next := NewService(s.find, filepath.Dir(s.kept.path), s.tell)
+	t.Cleanup(func() { _ = next.ServiceShutdown() })
+	if _, err := next.Panes(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := next.Changes(); len(got) != 0 {
+		t.Errorf("on no site there are %+v", got)
+	}
+	open(next)
+	for _, pane := range reference {
+		eventually(ctx, t, "it is changed again", func() bool {
+			return ask(ctx, t, next, pane.ID, "[...document.querySelectorAll('div')].map(one => getComputedStyle(one).color).join()") == `"rgb(0, 0, 255),rgb(0, 0, 255),rgb(0, 128, 0)"`
+		})
+	}
+	eventually(ctx, t, "what the file has is no change", func() bool {
+		got := next.Changes()
+		return len(got) == 2 && got[0].Selector == ".shelf" && len(got[0].Missing) == 0 && got[1].Selector == ".door" && len(got[1].Missing) == len(reference)
+	})
+	if err := next.Revert(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if written, err := os.ReadFile(next.edits.path); err != nil || string(written) != "[]" {
+		t.Errorf("%s is kept, %v", written, err)
 	}
 }
