@@ -63,6 +63,13 @@ export function Panes(): $CancellablePromise<$models.Pane[] | null> {
 }
 
 /**
+ * Places returns where the panes are, for a window that wasn't there yet when they said so.
+ */
+export function Places(): $CancellablePromise<$models.Place[] | null> {
+    return $Call.ByID(3559340015);
+}
+
+/**
  * Show says how large a pane is on the screen, in the screen's own pixels, and how many of those
  * make one of the window's. Zero stops its pictures, for a pane that is out of sight.
  */

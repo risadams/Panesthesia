@@ -130,7 +130,7 @@ test('opens an address, and says why one failed', async ({ page, open }) => {
   await address.fill('example.com')
   await address.press('Enter')
   await expect(address).toHaveValue('https://example.com')
-  expect(backend.calls.at(-1)).toEqual(['panes.Open', 'example.com'])
+  expect(backend.calls).toContainEqual(['panes.Open', 'example.com'])
 
   works = false
   await page.getByRole('button', { name: 'Open' }).click()

@@ -19,6 +19,7 @@ type Place struct {
 	Back    bool   `json:"back"` // Whether there is somewhere to go back to.
 	Forward bool   `json:"forward"`
 	Crashed bool   `json:"crashed"` // Whether its page has crashed. Loading it again helps.
+	Turn    int    `json:"turn"`    // Counts up with each change, so that old news is known for what it is.
 }
 
 // whereabouts keeps track of one pane's Place.
@@ -54,6 +55,22 @@ func (h history) at(i int) string {
 		return ""
 	}
 	return h.Entries[i].URL
+}
+
+// Places returns where the panes are, for a window that wasn't there yet when they said so.
+func (s *Service) Places() []Place {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all := []Place{}
+	for id, page := range s.pages {
+		page.where.mu.Lock()
+		place := page.where.last
+		page.where.mu.Unlock()
+		if place.Pane == id { // Nothing is known of it before that.
+			all = append(all, place)
+		}
+	}
+	return all
 }
 
 // watch follows where a pane goes, whoever takes it there.
@@ -113,6 +130,7 @@ func (s *Service) locate(p *page) {
 				// It is where it was, and asking a page that has crashed can take for ever.
 				if now := w.last; !now.Crashed {
 					now.Crashed, now.Loading = true, false
+					now.Turn++
 					w.last = now
 					s.say(func() { s.tell.Went(now) })
 				}
@@ -135,7 +153,11 @@ func (s *Service) locate(p *page) {
 				Loading: w.loading.Load(),
 			}
 			w.mu.Lock()
+			now.Turn = w.last.Turn
 			news := now != w.last
+			if news {
+				now.Turn++
+			}
 			w.last = now
 			w.mu.Unlock()
 			if news {

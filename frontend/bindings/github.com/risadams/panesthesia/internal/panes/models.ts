@@ -197,6 +197,11 @@ export interface Place {
      * Whether its page has crashed. Loading it again helps.
      */
     "crashed": boolean;
+
+    /**
+     * Counts up with each change, so that old news is known for what it is.
+     */
+    "turn": number;
 }
 
 /**

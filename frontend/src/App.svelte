@@ -25,13 +25,17 @@
   let field = $state<HTMLInputElement>()
   // Nothing takes away what is being typed. Once it is asked for, it stays until the pane goes there.
   let entry = $state<'none' | 'typing' | 'asked'>('none')
-  $effect(() =>
-    Events.On('went', ({ data }) => {
-      // The first that is heard of may be a pane that has already got there.
-      if (entry === 'asked' && data.pane === (place?.pane ?? data.pane) && data.address !== (place?.address ?? '')) entry = 'none'
-      places[data.pane] = data
-    }),
-  )
+  function went(data: Place) {
+    if (data.turn < (places[data.pane]?.turn ?? 0)) return // It crossed with something newer.
+    // The first that is heard of may be a pane that has already got there.
+    if (entry === 'asked' && data.pane === (place?.pane ?? data.pane) && data.address !== (place?.address ?? '')) entry = 'none'
+    places[data.pane] = data
+  }
+  $effect(() => Events.On('went', ({ data }) => went(data)))
+  /** Finds out where the panes are, in case they said so before anyone was listening. */
+  async function locate() {
+    for (const place of (await Panes.Places()) ?? []) went(place)
+  }
   $effect(() => {
     if (place?.address && entry === 'none') address = place.address
   })
@@ -73,6 +77,7 @@
   /** The panes, to be changed in place. */
   async function load() {
     const all = $state((await Panes.Panes()) ?? [])
+    void locate()
     return all
   }
 
@@ -166,6 +171,7 @@
     try {
       const full = await Panes.Open(wanted)
       if (address === wanted) address = full
+      await locate()
     } catch (error) {
       problem = reason(error)
     }

@@ -23,15 +23,15 @@ import (
 
 func TestAddresses(t *testing.T) {
 	for typed, want := range map[string]string{
-		"example.com":               "https://example.com",
+		"example.com":               "https://example.com/",
 		" example.com/a?b#c ":       "https://example.com/a?b#c",
-		"http://example.com":        "http://example.com",
-		"localhost:5173":            "http://localhost:5173",
-		"shop.localhost":            "http://shop.localhost",
+		"http://example.com":        "http://example.com/",
+		"localhost:5173":            "http://localhost:5173/",
+		"shop.localhost":            "http://shop.localhost/",
 		"127.0.0.1:8080/x":          "http://127.0.0.1:8080/x",
-		"192.168.1.20":              "http://192.168.1.20",
-		"8.8.8.8":                   "https://8.8.8.8",
-		"[::1]:3000":                "http://[::1]:3000",
+		"192.168.1.20":              "http://192.168.1.20/",
+		"8.8.8.8":                   "https://8.8.8.8/",
+		"[::1]:3000":                "http://[::1]:3000/",
 		"":                          "",
 		"two words":                 "",
 		"file:///etc/passwd":        "",

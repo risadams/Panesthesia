@@ -9,7 +9,7 @@ const answers = {
   'panes.Go': null,
   'panes.Open': (address: string) => `http://${address}/`,
 }
-const place = { pane: 1, address: 'http://localhost:5173/', loading: false, back: false, forward: false, crashed: false }
+const place = { pane: 1, address: 'http://localhost:5173/', loading: false, back: false, forward: false, crashed: false, turn: 1 }
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/frames?*', () => undefined) // Left waiting, as Go leaves it.
@@ -47,6 +47,15 @@ test("the address becomes the page's own, even if that is the first thing the pa
   await expect(page.getByLabel('Address')).toHaveValue('http://localhost:5173')
   await say(page, 'went', place)
   await expect(page.getByLabel('Address')).toHaveValue('http://localhost:5173/')
+})
+
+test('a window that missed what the panes said asks them', async ({ page, open }) => {
+  await open({ ...answers, 'panes.Places': [{ ...place, back: true }] })
+  await expect(page.getByLabel('Address')).toHaveValue('http://localhost:5173/')
+  await expect(page.getByRole('button', { name: 'Back' })).toBeEnabled()
+  await say(page, 'went', { ...place, address: 'http://localhost:5173/new', turn: 3 })
+  await say(page, 'went', { ...place, address: 'http://localhost:5173/old', turn: 2 })
+  await expect(page.getByLabel('Address')).toHaveValue('http://localhost:5173/new')
 })
 
 test('back, forward, reload and stop, with buttons and keys', async ({ page, open }) => {

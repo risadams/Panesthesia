@@ -49,6 +49,7 @@ func TestBackForwardAndReload(t *testing.T) {
 			var got Place
 			eventually(ctx, t, "every pane is at "+path, func() bool {
 				got = w.at(pane.ID)
+				got.Turn = 0
 				return got == Place{Pane: pane.ID, Address: site + path, Back: back, Forward: forward}
 			})
 			ready(ctx, t, s, pane.ID, strings.Split(path, "#")[0])
@@ -99,6 +100,23 @@ func TestBackForwardAndReload(t *testing.T) {
 	if s.Go(ctx, "sideways") == nil {
 		t.Error("it can't go sideways")
 	}
+}
+
+func TestPlacesAreWhatWasSaid(t *testing.T) {
+	ctx, s, site := running(t)
+	w := travellerOf(s)
+	if _, err := s.Open(ctx, site+"/text"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(ctx, t, "every pane has loaded", func() bool {
+		all := s.Places()
+		for _, place := range all {
+			if place.Loading || place.Address != site+"/text" || place != w.at(place.Pane) || place.Turn == 0 {
+				return false
+			}
+		}
+		return len(all) == len(reference)
+	})
 }
 
 func TestAnAddressWhereNothingAnswers(t *testing.T) {
