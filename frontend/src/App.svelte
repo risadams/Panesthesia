@@ -16,6 +16,7 @@
   import Inspector from './lib/Inspector.svelte'
   import Network from './lib/Network.svelte'
   import Speed from './lib/Speed.svelte'
+  import Stored from './lib/Stored.svelte'
   import Tree from './lib/Tree.svelte'
   import type { Tabs } from './lib/Bench.svelte'
   import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
@@ -268,10 +269,10 @@
 
   let agent = $state.raw<State>()
   /** What the bench at the bottom shows, if it is open. */
-  let bench = $state<'Console' | 'Network' | 'Speed' | 'agent'>()
+  let bench = $state<'Console' | 'Network' | 'Speed' | 'Stored' | 'agent'>()
   const flip = (which: typeof bench) => (bench = bench === which ? undefined : which)
   // Debug opens the one that was open last.
-  const DEBUG = ['Console', 'Network', 'Speed'] as const
+  const DEBUG = ['Console', 'Network', 'Speed', 'Stored'] as const
   let debug = $state<(typeof DEBUG)[number]>('Console')
   const debugs = $derived(bench !== undefined && bench !== 'agent')
   const tabs: Tabs = {
@@ -325,7 +326,7 @@
     localStorage.setItem(LAYERS, on ? 'open' : 'closed')
   }
 
-  const treed = $derived(shown.find(({ id }) => id === used) ?? shown[0])
+  const usual = $derived(shown.find(({ id }) => id === used) ?? shown[0])
   let picks = $state(0)
 
   type Aimed = { pane: number; pick: boolean; layer?: number; x?: number; y?: number } | undefined
@@ -468,8 +469,8 @@
     all.push({ name: together ? 'Stop moving together' : 'Move together', words: 'sync scroll', go: () => (together = !together) })
     all.push({ name: lists ? 'Hide the list of panes' : 'List the panes', words: 'show side', go: () => (lists = !lists) })
     if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect(true)) })
-    const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load' }
-    for (const name of DEBUG) all.push({ name: bench === name ? `Hide ${name.toLowerCase()}` : `Show ${name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
+    const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load', Stored: 'debug cookies local session storage indexeddb clear' }
+    for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
     if (agent) {
       all.push({ name: bench === 'agent' ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => flip('agent') })
       if (agent.on) all.push({ name: 'Stop the agent', words: 'claude mcp', go: () => attempt(AgentService.Stop()) })
@@ -610,8 +611,8 @@
     {#if lists}
       <PaneList {panes} {used} {focus} state={standing} {pick} {focusOn} remove={(id) => void remove(id)} />
     {/if}
-    {#if inspects && layered && treed}
-      <Tree pane={treed} {picks} point={(layer) => point(treed.id, layer ? { layer, pick: false } : undefined)} pick={(layer) => point(treed.id, { layer, pick: true })} close={() => layer(false)} />
+    {#if inspects && layered && usual}
+      <Tree pane={usual} {picks} point={(layer) => point(usual.id, layer ? { layer, pick: false } : undefined)} pick={(layer) => point(usual.id, { layer, pick: true })} close={() => layer(false)} />
     {/if}
     <div class="stage">
       <div class="toolbar" role="toolbar" aria-label="Canvas">
@@ -724,6 +725,8 @@
     <Network {panes} {tabs} {pick} close={() => (bench = undefined)} />
   {:else if bench === 'Speed'}
     <Speed {panes} {tabs} {pick} close={() => (bench = undefined)} />
+  {:else if bench === 'Stored'}
+    <Stored pane={usual} {tabs} {attempt} close={() => (bench = undefined)} />
   {:else if agent && bench === 'agent'}
     <Agent {agent} {attempt} close={() => (bench = undefined)} />
   {/if}

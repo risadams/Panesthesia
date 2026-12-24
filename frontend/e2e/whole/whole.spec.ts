@@ -108,6 +108,10 @@ test('a page opens in six panes, moves together, and an agent tries CSS in it', 
     await page.getByRole('button', { name: 'Reload' }).click()
     await expect(page.getByRole('region', { name: 'How fast the page was' }).getByRole('row').filter({ hasText: 'Largest item' }).getByRole('cell')).toHaveText(Array(6).fill(/^[\d.]+ m?s$/))
 
+    // Nothing is stored by this one.
+    await page.getByRole('button', { name: 'Stored', exact: true }).click()
+    await expect(page.getByText('There are no cookies')).toBeVisible()
+
     // An agent connects with what the window shows, as one written in Node does.
     await page.getByRole('button', { name: 'Agent', exact: true }).click()
     await page.getByRole('button', { name: 'Let an agent connect' }).click()

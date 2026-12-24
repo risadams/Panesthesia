@@ -250,6 +250,40 @@ export interface Fits {
 }
 
 /**
+ * Item is one thing of it. All of it is the site's words, and it can hold what signs someone in, so
+ * it is only for the window.
+ */
+export interface Item {
+    /**
+     * "cookie", "local" or "session".
+     */
+    "kind": string;
+    "name": string;
+
+    /**
+     * As far as there is room for it.
+     */
+    "value": string;
+
+    /**
+     * How many characters it has.
+     */
+    "size": number;
+    "domain": string;
+    "path": string;
+
+    /**
+     * In seconds since 1970. Zero if it goes with the browser.
+     */
+    "expires": number;
+
+    /**
+     * Such as "HttpOnly".
+     */
+    "flags": string[] | null;
+}
+
+/**
  * Layer is one element of it.
  */
 export interface Layer {
@@ -591,6 +625,25 @@ export interface Speed {
 }
 
 /**
+ * Stored is what a site keeps in the browser. The panes share all of it but for what a page keeps
+ * for as long as it is open.
+ */
+export interface Stored {
+    "site": string;
+    "items": Item[] | null;
+
+    /**
+     * How many there was no room for.
+     */
+    "left": number;
+
+    /**
+     * What is kept in other ways, which can't be listed.
+     */
+    "sizes": Usage[] | null;
+}
+
+/**
  * Style is a CSS property and its value.
  */
 export interface Style {
@@ -623,6 +676,18 @@ export interface Turn {
      * The names of the files that say so, or "the page" for the page's own.
      */
     "files": string[] | null;
+}
+
+/**
+ * Usage is how much is kept in one way.
+ */
+export interface Usage {
+    "name": string;
+
+    /**
+     * In bytes.
+     */
+    "size": number;
 }
 
 /**
