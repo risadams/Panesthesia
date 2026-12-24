@@ -1174,6 +1174,32 @@
     return answer
   }
 
+  /** What the page says about itself to whoever shows a link to it. */
+  function head() {
+    const LONGEST = 2000
+    const metas = new Map()
+    for (const meta of document.querySelectorAll('meta[content]')) {
+      // Both ways of naming one are in use for all of them.
+      const name = (meta.getAttribute('property') || meta.getAttribute('name') || '').trim().toLowerCase()
+      if (/^(description|robots|theme-color|og:(title|description|image|image:alt|url|site_name|type)|twitter:(card|title|description|image|image:alt))$/.test(name) && !metas.has(name)) metas.set(name, meta.content.trim().slice(0, LONGEST))
+    }
+    let picture = ''
+    try {
+      const wanted = metas.get('og:image') || metas.get('twitter:image')
+      if (wanted) picture = new URL(wanted, document.baseURI).href
+    } catch {
+      // It isn't an address.
+    }
+    return {
+      address: location.href,
+      title: document.title.trim().slice(0, LONGEST),
+      lang: document.documentElement.lang.trim().slice(0, 100),
+      canonical: document.querySelector('link[rel~="canonical" i]')?.getAttribute('href')?.trim().slice(0, LONGEST) ?? '',
+      metas: [...metas].map(([name, content]) => ({ name, content })),
+      picture,
+    }
+  }
+
   globalThis.panesthesia = {
     describe: afresh(describe),
     find: afresh(patiently(find)),
@@ -1193,6 +1219,7 @@
     speed,
     stored,
     unstore,
+    head,
     pointAt: afresh(pointAt),
     pointLayer: afresh(pointLayer),
     layers: afresh(layers),

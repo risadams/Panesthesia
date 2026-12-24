@@ -250,6 +250,42 @@ export interface Fits {
 }
 
 /**
+ * Found is what is behind the addresses that a page's head names.
+ */
+export interface Found {
+    "picture": Linked;
+
+    /**
+     * "open", "closed", "none" or "unknown", for whether the page may be found.
+     */
+    "robots": string;
+}
+
+/**
+ * Head is what a page says about itself to whoever shows a link to it. All of it is the page's words.
+ */
+export interface Head {
+    "address": string;
+    "title": string;
+    "lang": string;
+
+    /**
+     * As it is written, so it can be relative.
+     */
+    "canonical": string;
+
+    /**
+     * Those that matter for a link. The first of each name counts.
+     */
+    "metas": Meta[] | null;
+
+    /**
+     * The address of its picture, made whole, or empty if there is none that could be fetched.
+     */
+    "picture": string;
+}
+
+/**
  * Item is one thing of it. All of it is the site's words, and it can hold what signs someone in, so
  * it is only for the window.
  */
@@ -353,6 +389,42 @@ export interface Line {
      * By whom. The same words from several panes are one line.
      */
     "said": Said[] | null;
+}
+
+/**
+ * Linked is the picture for a link to a page. The window shows its own copy, from /frames?card= and
+ * the number.
+ */
+export interface Linked {
+    /**
+     * Zero if there is none.
+     */
+    "number": number;
+
+    /**
+     * "missing", "status", "large" or "unreadable".
+     */
+    "problem": string;
+
+    /**
+     * What the server answered.
+     */
+    "status": number;
+    "width": number;
+    "height": number;
+
+    /**
+     * In bytes, as it was fetched.
+     */
+    "size": number;
+}
+
+/**
+ * Meta is one <meta> tag.
+ */
+export interface Meta {
+    "name": string;
+    "content": string;
 }
 
 /**

@@ -32,6 +32,14 @@ export function Answer(id: number, answer: $models.Answer): $CancellablePromise<
 }
 
 /**
+ * Behind has the browser fetch the picture for a link to a pane's page, and the site's robots.txt. They
+ * are fetched as a stranger would, without the site's cookies.
+ */
+export function Behind(id: number): $CancellablePromise<$models.Found> {
+    return $Call.ByID(660058187, id);
+}
+
+/**
  * Change sets what a pane emulates. A page learns some of it only as it loads, so if that
  * changed it is loaded again.
  */
@@ -105,6 +113,13 @@ export function Focus(id: number, width: number, height: number): $CancellablePr
  */
 export function Go(where: string): $CancellablePromise<void> {
     return $Call.ByID(3888634189, where);
+}
+
+/**
+ * Head returns what a pane's page says about itself. Nothing is fetched for it.
+ */
+export function Head(id: number): $CancellablePromise<$models.Head> {
+    return $Call.ByID(2936758253, id);
 }
 
 /**

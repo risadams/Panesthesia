@@ -59,6 +59,7 @@ type Service struct {
 	picked    picked
 	edits     edits
 	tools     tools
+	card      card
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
 	sayMu sync.Mutex
@@ -172,8 +173,14 @@ func NewService(find func() (chromium.Installed, error), folder string, tell Tel
 	return s
 }
 
-// ServeHTTP serves the panes' pictures.
-func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.frames.ServeHTTP(w, r) }
+// ServeHTTP serves the panes' pictures, and the one that a link to a page shows.
+func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if number := r.URL.Query().Get("card"); number != "" {
+		s.card.serve(w, number)
+		return
+	}
+	s.frames.ServeHTTP(w, r)
+}
 
 // Panes returns the panes, and starts the browser if it isn't running.
 func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
