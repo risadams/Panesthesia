@@ -76,6 +76,20 @@ test('the pages are looked at again once they change, and not all the time', asy
   expect(looks() - before).toBeLessThanOrEqual(2)
 })
 
+test('the pages can be seen as others do, and the window says so until they no longer are', async ({ page, open }) => {
+  const backend = await open({ ...answers, 'panes.See': null })
+  const seen = () => backend.calls.filter(([name]) => name === 'panes.See').map(([, sight]) => sight)
+  await expect.poll(seen).toEqual(['']) // The window may be a new one.
+  await flip(page)
+  await page.getByRole('combobox', { name: 'See the pages' }).selectOption({ label: 'Without green' })
+  await expect.poll(seen).toEqual(['', 'green'])
+  await expect(page.getByRole('status').last()).toContainText('The pages are seen without green.')
+  await flip(page)
+  await page.getByRole('button', { name: 'Seen without green. Go back' }).click()
+  await expect.poll(seen).toEqual(['', 'green', ''])
+  await expect(page.getByRole('button', { name: /^Seen/ })).toHaveCount(0)
+})
+
 test('a pane without a page has nothing to look at', async ({ page, open }) => {
   await open({ ...answers, 'panes.Check': [checked(1, { problem: 'missing' }), checked(2, { problem: 'missing' })] })
   await flip(page)

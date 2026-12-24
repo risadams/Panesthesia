@@ -4,7 +4,7 @@
   import { untrack } from 'svelte'
   import { Service as Panes, type Checked, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import Bench from './Bench.svelte'
-  import { faults, unknowns, type Fault } from './check'
+  import { faults, SIGHTS, unknowns, type Fault } from './check'
   import { nameOf } from './devices'
   import { newestOnly } from './input'
 
@@ -17,10 +17,13 @@
     at: string
     /** Picks an element, and has every pane scroll to it. */
     show: (pane: number, layer: number) => void
+    /** How the pages are seen. */
+    sight: string
+    see: (sight: string) => void
     close: () => void
   }
 
-  const { panes, pane, at, show, close }: Props = $props()
+  const { panes, pane, at, show, sight, see, close }: Props = $props()
 
   // A page that never holds still is looked at this often at most.
   const REST = 1500
@@ -58,6 +61,12 @@
 
 <Bench title="Check" about="What the page gets wrong, as far as can be told without a person" {close}>
   {#snippet controls()}
+    <label title={SIGHTS[sight].about}>
+      See the pages
+      <select value={sight} onchange={({ currentTarget }) => see(currentTarget.value)}>
+        {#each Object.entries(SIGHTS) as [key, { name }] (key)}<option value={key}>{name}</option>{/each}
+      </select>
+    </label>
     <button disabled={looking || panes.length === 0} onclick={() => look(undefined)}>Look again</button>
   {/snippet}
   {#if !all}
@@ -110,6 +119,13 @@
 </Bench>
 
 <style>
+  label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-weight: 500;
+  }
+
   .empty {
     flex: 1;
     padding: 12px 20px;

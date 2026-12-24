@@ -60,6 +60,7 @@ type Service struct {
 	edits     edits
 	tools     tools
 	card      card
+	sight     atomic.Pointer[setting] // How the pages are seen, if that isn't as they are.
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
 	sayMu sync.Mutex
@@ -275,6 +276,11 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	}
 	if err := made.emulate(ctx, pane, browser); err != nil {
 		return nil, err
+	}
+	if seen := s.sight.Load(); seen != nil {
+		if err := made.see(ctx, *seen); err != nil {
+			return nil, err
+		}
 	}
 	// Every pane's page is told that it has focus. Without it there is no caret, and a page that
 	// asks is told that nobody is there.
