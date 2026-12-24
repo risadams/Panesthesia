@@ -102,6 +102,7 @@ type page struct {
 	asleep        atomic.Bool
 	missed        missed // Only for whoever holds Service.arranging.
 	gone          atomic.Bool
+	tool          *tool // Set if it is the browser's own DevTools, and no pane.
 
 	// What it was given while following another pane. Only the one that repeats uses these.
 	pressed  bool
@@ -309,10 +310,8 @@ func (s *Service) draw(made *page) {
 		show: func(picture []byte) {
 			if !made.gone.Load() {
 				s.frames.put(made.id, picture)
-				if made.id != 0 { // The browser's tools aren't a pane.
-					s.reshape(made)
-					s.remark(made, false)
-				}
+				s.reshape(made)
+				s.remark(made, false)
 			}
 		},
 		still: made.still,
@@ -322,7 +321,9 @@ func (s *Service) draw(made *page) {
 			Data []byte `json:"data"` // Written as base64, which is how Go reads bytes.
 			ID   int    `json:"sessionId"`
 			Of   struct {
-				Scale float64 `json:"pageScaleFactor"`
+				Scale  float64 `json:"pageScaleFactor"`
+				Width  float64 `json:"deviceWidth"` // Of what is drawn.
+				Height float64 `json:"deviceHeight"`
 			} `json:"metadata"`
 		}
 		if json.Unmarshal(params, &picture) != nil {
@@ -330,6 +331,15 @@ func (s *Service) draw(made *page) {
 		}
 		// The browser sends no more than a couple of pictures ahead of these.
 		_ = made.Send("Page.screencastFrameAck", map[string]any{"sessionId": picture.ID})
+		if !made.fits(picture.Of.Width, picture.Of.Height) {
+			return
+		}
+		if made.tool != nil {
+			if made.sharp(picture.Data) && !made.gone.Load() {
+				s.frames.put(made.id, picture.Data)
+			}
+			return
+		}
 		made.told.scale.Store(math.Float64bits(picture.Of.Scale))
 		made.settler.stream(picture.Data)
 	})
@@ -438,10 +448,12 @@ func (p *page) stream(ctx context.Context) error {
 	normal := func(pixels, most int) int {
 		return min(max(1, int(math.Round(float64(pixels)/max(1, p.density)))), most)
 	}
-	width, height := normal(p.width, p.pane.Width), normal(p.height, p.pane.Height)
+	how := map[string]any{"format": "jpeg", "quality": 85, "maxWidth": normal(p.width, p.pane.Width), "maxHeight": normal(p.height, p.pane.Height)}
+	if p.tool != nil {
+		how = map[string]any{"format": "png", "maxWidth": p.pane.Width, "maxHeight": p.pane.Height}
+	}
 	for {
-		err := p.Call(ctx, "Page.startScreencast",
-			map[string]any{"format": "jpeg", "quality": 85, "maxWidth": width, "maxHeight": height}, nil)
+		err := p.Call(ctx, "Page.startScreencast", how, nil)
 		// For a moment while a page is opening, the browser has nothing to capture and says no.
 		var refusal *chromium.Error
 		if !errors.As(err, &refusal) {
@@ -461,7 +473,7 @@ func (p *page) still(ctx context.Context) ([]byte, error) {
 	p.mu.Lock()
 	width, pane, streaming := p.width, p.pane, p.streaming
 	p.mu.Unlock()
-	if !streaming {
+	if !streaming || p.tool != nil { // Every picture of the browser's tools is sharp.
 		return nil, nil
 	}
 	return p.capture(ctx, pane, float64(width)/float64(pane.Width), map[string]any{

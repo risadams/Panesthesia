@@ -262,10 +262,22 @@ func (b *Browser) OpenTools(ctx context.Context, of *Page) (*Page, error) {
 	var made struct {
 		Target string `json:"targetId"`
 	}
-	if err := b.Call(ctx, "Target.openDevTools", map[string]any{"targetId": of.target}, &made); err != nil {
-		return nil, err
+	for {
+		if err := b.Call(ctx, "Target.openDevTools", map[string]any{"targetId": of.target}, &made); err != nil {
+			return nil, err
+		}
+		page, err := b.attach(ctx, made.Target)
+		// Right after they were closed, the browser still hands out those that are about to go.
+		var refusal *Error
+		if !errors.As(err, &refusal) {
+			return page, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
-	return b.attach(ctx, made.Target)
 }
 
 func (b *Browser) attach(ctx context.Context, target string) (*Page, error) {

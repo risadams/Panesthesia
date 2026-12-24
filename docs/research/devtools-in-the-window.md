@@ -35,3 +35,5 @@ Panesthesia's own tools look at every pane at once. For the rest, such as breakp
 - **Their links would open a page that nobody sees.** They go to the system's own browser.
 - **A page that is stopped at a breakpoint answers nothing.** Panesthesia is told when that happens, so that nothing waits for it.
 - **It rests on parts of DevTools that aren't meant for others,** and a browser update can move them. If DevTools can't be made ready, the window says that they didn't open.
+- **They come with a window of their own size,** which nobody sees. The browser's stream was drawn at that size, and so was the stream of the page they are for, while the pages themselves had the right one. Every picture now says how large it is, and the browser is told the size again when that is wrong ([#98](https://github.com/risadams/Panesthesia/issues/98)).
+- **The stream doesn't know a dense screen.** DevTools are laid out for the screen's own pixels and zoomed with their own zoom, which keeps them sharp while the pointer moves.

@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"image"
+	_ "image/jpeg" // The panes are streamed as that.
 	"image/png"
+	"math"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -163,5 +166,135 @@ func TestAPaneIsPausedInDevTools(t *testing.T) {
 	}
 	if got := ask(ctx, t, s, 1, "1 + 1"); got != "2" || page.stopped.Load() {
 		t.Errorf("once they are closed it answers %q", got)
+	}
+}
+
+// Pictures of DevTools have to be right while the pointer moves, and not only once it is still.
+func TestDevToolsStaySharpUnderThePointer(t *testing.T) {
+	ctx, s, site := running(t)
+	if _, err := s.Open(ctx, site+fixtures.Pickers); err != nil {
+		t.Fatal(err)
+	}
+	s.Settle(ctx)
+	// The size is the same all along at first, as it is in the window, so nothing puts it right by chance.
+	for round, one := range []struct {
+		width, height int // In the window's pixels.
+		density       float64
+	}{{1400, 380, 1}, {1400, 380, 1}, {1400, 380, 1.25}, {1200, 500, 1.5}, {1000, 300, 2}, {1400, 380, 1.2}, {1400, 380, 1}} {
+		if round == 1 { // Closed, and opened again at once.
+			if err := s.CloseTools(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.Tools(ctx, 1, one.width, one.height, false); err != nil {
+			t.Fatal(err)
+		}
+		width, height := int(math.Round(float64(one.width)*one.density)), int(math.Round(float64(one.height)*one.density))
+		if err := s.ShowTools(ctx, width, height, one.density); err != nil {
+			t.Fatal(err)
+		}
+		s.frames.mu.Lock()
+		before := s.frames.last
+		s.frames.mu.Unlock()
+		inTools(ctx, t, s, "(window.moved = [], window.listens ??= (addEventListener('mousemove', (event) => moved.push([event.clientX, event.clientY]), true), 1))")
+		pictures := map[uint32]string{}
+		for i := range 80 {
+			if err := s.UseTools(ctx, []Event{{Kind: "move", X: float64(20 + i*17%600), Y: float64(60 + i*7%200)}}); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(15 * time.Millisecond)
+			s.frames.mu.Lock()
+			newest := s.frames.newest[0]
+			s.frames.mu.Unlock()
+			if newest.number > before {
+				drawn, kind, err := image.DecodeConfig(bytes.NewReader(newest.data))
+				pictures[newest.number] = fmt.Sprintf("%s %d by %d %v", kind, drawn.Width, drawn.Height, err)
+			}
+		}
+		want := fmt.Sprintf("png %d by %d <nil>", width, height)
+		for _, got := range pictures {
+			if got != want {
+				t.Errorf("at %v a picture is %s, not %s", one.density, got, want)
+			}
+		}
+		if len(pictures) < 3 {
+			t.Errorf("at %v there were %d pictures", one.density, len(pictures))
+		}
+		// The pointer is where it is in the window, whatever the zoom came to.
+		if err := s.UseTools(ctx, []Event{{Kind: "move", X: 300, Y: 150}}); err != nil {
+			t.Fatal(err)
+		}
+		var across, down float64
+		eventually(ctx, t, "it is over the same", func() bool {
+			_, _ = fmt.Sscanf(inTools(ctx, t, s, "[moved.at(-1)[0] / innerWidth, moved.at(-1)[1] / innerHeight].join(' ')"), "%g %g", &across, &down)
+			return math.Abs(across-300/float64(one.width)) < 0.01 && math.Abs(down-150/float64(one.height)) < 0.01
+		})
+	}
+}
+
+// The browser gives the page that DevTools are for another size as they open, and the page never knows.
+// It would then be drawn too large, with its far corner cut off.
+func TestThePaneThatDevToolsAreForStaysAsItIs(t *testing.T) {
+	ctx, s, site := running(t)
+	if _, err := s.Open(ctx, site+fixtures.Pickers); err != nil {
+		t.Fatal(err)
+	}
+	s.Settle(ctx)
+	for _, pane := range []Pane{reference[3], reference[0]} { // With a mouse, and with a finger.
+		if err := s.Show(ctx, pane.ID, pane.Width/4, pane.Height/4, 1); err != nil {
+			t.Fatal(err)
+		}
+		ask(ctx, t, s, pane.ID, `(() => {
+			const corner = document.createElement('div'); corner.id = 'corner'
+			corner.style = 'position: fixed; right: 0; bottom: 0; width: 80px; height: 80px; background: black; z-index: 9'
+			document.body.append(corner)
+		})()`)
+		for _, open := range []bool{true, false} {
+			if open {
+				if err := s.Tools(ctx, pane.ID, 1400, 380, false); err != nil {
+					t.Fatal(err)
+				}
+				if err := s.ShowTools(ctx, 1400, 380, 1); err != nil {
+					t.Fatal(err)
+				}
+				// They take room in the window, so the panes are shown smaller.
+				if err := s.Show(ctx, pane.ID, pane.Width/5, pane.Height/5, 1); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := s.CloseTools(ctx); err != nil {
+				t.Fatal(err)
+			}
+			looked, cut := 0, 0
+			var last uint32
+			for i := range 60 {
+				if open { // What the pointer is on is marked in the page.
+					if err := s.UseTools(ctx, []Event{{Kind: "move", X: 120, Y: float64(40 + i*11%120)}}); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					ask(ctx, t, s, pane.ID, fmt.Sprintf("document.body.style.background = 'rgb(%d, 200, 200)'", 100+i))
+				}
+				time.Sleep(20 * time.Millisecond)
+				s.frames.mu.Lock()
+				newest := s.frames.newest[pane.ID]
+				s.frames.mu.Unlock()
+				if i < 5 || newest.number == last { // Those before may be from before.
+					continue
+				}
+				last = newest.number
+				drawn, _, err := image.Decode(bytes.NewReader(newest.data))
+				if err != nil {
+					t.Fatal(err)
+				}
+				looked++
+				at := drawn.Bounds().Max
+				if red, _, _, _ := drawn.At(at.X-8, at.Y-8).RGBA(); red > 0x4000 {
+					cut++
+				}
+			}
+			if looked < 3 || cut > 0 {
+				t.Errorf("with DevTools open %v, %d of %d pictures of pane %d lack its corner", open, cut, looked, pane.ID)
+			}
+		}
 	}
 }
