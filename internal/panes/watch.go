@@ -120,6 +120,11 @@ func (s *Service) Watch(ctx context.Context) (Watched, error) {
 
 // Unwatch ends it.
 func (s *Service) Unwatch() {
+	s.unwatch()
+	s.keep()
+}
+
+func (s *Service) unwatch() {
 	s.folder.mu.Lock()
 	defer s.folder.mu.Unlock()
 	if s.folder.stop != nil {
@@ -137,7 +142,8 @@ func (s *Service) watchFolder(ctx context.Context, folder string) (Watched, erro
 	if err != nil {
 		return s.Watched(), err
 	}
-	s.Unwatch()
+	s.unwatch()
+	defer s.keep()
 	going, stop := context.WithCancel(context.Background())
 	s.folder.mu.Lock()
 	defer s.folder.mu.Unlock()

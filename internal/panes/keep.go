@@ -1,7 +1,10 @@
 package panes
 
 import (
+	"cmp"
+	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -14,17 +17,22 @@ import (
 // many times a second.
 const soon = 500 * time.Millisecond
 
-// kept is the file that holds the panes between two launches: their sizes, settings and order, and
-// nothing of what was open in them.
+// kept is the file that holds the panes between two launches: their sizes, settings and order, the
+// address that was open and the folder that was watched.
 type kept struct {
 	path string
 
-	mu    sync.Mutex  // Held while the file is written.
-	timer *time.Timer // Set while there is something to write.
+	mu      sync.Mutex  // Held while the file is written.
+	timer   *time.Timer // Set while there is something to write.
+	address string      // The last that was open, in this launch or the one before.
+	folder  string      // The one that the last launch watched, until Resume.
+	resumed bool
 }
 
 type keptPanes struct {
-	Panes []Pane `json:"panes"`
+	Panes   []Pane `json:"panes"`
+	Address string `json:"address"`
+	Folder  string `json:"folder"`
 }
 
 // read returns the panes of the last launch, numbered from 1. If there are none to be had, or the
@@ -38,6 +46,7 @@ func (k *kept) read() ([]Pane, bool) {
 	if json.Unmarshal(written, &was) != nil || was.Panes == nil {
 		return nil, false
 	}
+	k.address, k.folder = openable(was.Address), was.Folder
 	panes := []Pane{}
 	for _, pane := range was.Panes {
 		if pane.check() == nil {
@@ -46,6 +55,47 @@ func (k *kept) read() ([]Pane, bool) {
 		}
 	}
 	return panes, len(panes) > 0 || len(was.Panes) == 0
+}
+
+// openable returns the address of a page as it is kept, or nothing if it isn't one to go back to. A name
+// and a password in it aren't kept.
+func openable(address string) string {
+	parsed := web(address)
+	if parsed == nil {
+		return ""
+	}
+	parsed.User = nil
+	return parsed.String()
+}
+
+// Resume opens the page that was open in the last launch, and watches the folder that was watched. It
+// returns the address, which is empty if there was none. It does so once: a window that loads again
+// finds everything as it is.
+func (s *Service) Resume(ctx context.Context) (string, error) {
+	s.kept.mu.Lock()
+	first, address, folder := !s.kept.resumed, s.kept.address, s.kept.folder
+	s.kept.resumed = true
+	s.kept.mu.Unlock()
+	if !first {
+		return "", nil
+	}
+	watched := make(chan error, 1)
+	go func() { // It may be on another computer, and the page doesn't wait for that.
+		var err error
+		if folder != "" {
+			_, err = s.watchFolder(ctx, folder)
+		}
+		watched <- err
+	}()
+	var err error
+	if address != "" {
+		_, err = s.Open(ctx, address)
+	}
+	missing := <-watched
+	if err != nil && missing != nil {
+		return address, fmt.Errorf("%w. Also, %w", err, missing)
+	}
+	return address, cmp.Or(err, missing)
 }
 
 // writeWhole puts something in a file whole, or leaves the file as it was.
@@ -74,6 +124,7 @@ func (s *Service) keep() {
 
 // keepNow writes the panes down if that is still to be done.
 func (s *Service) keepNow() {
+	address, folder := openable(s.common()), s.Watched().Folder
 	s.kept.mu.Lock()
 	defer s.kept.mu.Unlock()
 	if s.kept.timer == nil {
@@ -87,7 +138,13 @@ func (s *Service) keepNow() {
 	if panes == nil {
 		panes = []Pane{} // None at all is worth keeping too.
 	}
-	if err := writeWhole(s.kept.path, keptPanes{panes}); err != nil {
+	if address != "" {
+		s.kept.address = address
+	}
+	if s.kept.resumed || folder != "" {
+		s.kept.folder = folder
+	}
+	if err := writeWhole(s.kept.path, keptPanes{panes, s.kept.address, s.kept.folder}); err != nil {
 		log.Printf("keeping the panes for the next launch: %v", err)
 	}
 }

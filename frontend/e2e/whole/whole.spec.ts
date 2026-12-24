@@ -157,7 +157,7 @@ test('a page opens in six panes, moves together, and an agent tries CSS in it', 
       await expect.poll(() => new Set(pressed).size, { timeout: 2000 }).toBe(6)
     }).toPass()
 
-    // The next launch has the same panes, with nothing open in them. They are written down a moment
+    // The next launch has the same panes, with the page open in them. They are written down a moment
     // after they change, and this quits without a warning.
     const kept = [data, join(data, 'Library', 'Application Support')].map((folder) => join(folder, 'com.risadams.panesthesia', 'panes.json'))
     await expect.poll(() => kept.filter((file) => existsSync(file)).map((file) => readFileSync(file, 'utf8').match(/(?<="width": )\d+/g))).toEqual([['390', '430', '768', '1280', '1920', '1440']])
@@ -168,7 +168,12 @@ test('a page opens in six panes, moves together, and an agent tries CSS in it', 
     await expect(page.getByRole('figure')).toHaveCount(6)
     await expect(added).toBeVisible()
     await expect(page.getByLabel('The page at 1024 by 768')).toHaveCount(0)
-    await expect(field).toHaveValue('')
+    await expect(field).toHaveValue(`http://${address}/`)
+    pressed.length = 0
+    await expect(async () => {
+      await added.click({ position: { x: 20, y: 10 } })
+      await expect.poll(() => new Set(pressed).size, { timeout: 2000 }).toBe(6)
+    }).toPass()
   } finally {
     await page.close()
     await quit()

@@ -8,14 +8,18 @@ package main
 import (
 	"embed"
 	"log"
+	"path/filepath"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/risadams/panesthesia/internal/about"
 	"github.com/risadams/panesthesia/internal/agent"
 	"github.com/risadams/panesthesia/internal/chromium"
 	"github.com/risadams/panesthesia/internal/datafolder"
 	"github.com/risadams/panesthesia/internal/panes"
+	"github.com/risadams/panesthesia/internal/windowplace"
 )
 
 // The built frontend. The folder must exist before this package compiles: `wails3 build`
@@ -123,16 +127,70 @@ func main() {
 		},
 	})
 
-	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
+	options := application.WebviewWindowOptions{
 		Title:  about.Name,
-		Width:  1280,
-		Height: 800,
+		Width:  usualWidth,
+		Height: usualHeight,
 		URL:    "/",
+	}
+	kept := filepath.Join(folder, "window.json")
+	was, known := windowplace.Read(kept)
+	if known {
+		options.InitialPosition = application.WindowXY
+		options.X, options.Y, options.Width, options.Height = was.X, was.Y, was.Width, was.Height
+	}
+	window = app.Window.NewWithOptions(options)
+	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		if known {
+			settle(app, window, was)
+		}
+		follow(window, windowplace.NewKeeper(kept, was, func() (windowplace.Place, bool) { return placeOf(window) }))
 	})
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+const usualWidth, usualHeight = 1280, 800
+
+// settle does to a window that opens where it was what can't be done until it's there: it comes back
+// to a screen if it was on one that has gone, and is maximised if it was.
+func settle(app *application.App, window *application.WebviewWindow, was windowplace.Place) {
+	for range 100 {
+		if window.Bounds().Width > 0 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	var screens []windowplace.Rect
+	for _, screen := range app.Screen.GetAll() {
+		screens = append(screens, windowplace.Rect(screen.WorkArea))
+	}
+	// With no screens to be had there is nothing to go by, and the system knows better.
+	if first := app.Screen.GetPrimary(); first != nil && len(screens) > 0 && !windowplace.Reachable(was.Rect, screens) {
+		window.SetBounds(application.Rect(windowplace.Middle(windowplace.Rect(first.WorkArea), usualWidth, usualHeight)))
+	}
+	if was.Maximised {
+		window.Maximise()
+	}
+}
+
+// follow has the window's place kept whenever it changes.
+func follow(window *application.WebviewWindow, keeper *windowplace.Keeper) {
+	for _, change := range []events.WindowEventType{events.Common.WindowDidMove, events.Common.WindowDidResize} {
+		window.OnWindowEvent(change, func(*application.WindowEvent) { keeper.Moved() })
+	}
+	keeper.Moved()
+}
+
+// placeOf returns where the window is, or false if that isn't a place to come back to.
+func placeOf(window *application.WebviewWindow) (windowplace.Place, bool) {
+	bounds := windowplace.Rect(window.Bounds())
+	if bounds.Width == 0 || window.IsMinimised() || window.IsFullscreen() {
+		return windowplace.Place{}, false
+	}
+	return windowplace.Place{Rect: bounds, Maximised: window.IsMaximised()}, true
 }
 
 // chooseWhere asks where a file with the name given goes, or which folder several go in if it is empty.

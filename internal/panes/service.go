@@ -493,7 +493,7 @@ func (p *page) still(ctx context.Context) ([]byte, error) {
 // ServiceShutdown stops the browser when the app quits.
 func (s *Service) ServiceShutdown() error {
 	s.keepNow()
-	s.Unwatch()
+	s.unwatch()
 	s.mu.Lock()
 	browser := s.browser
 	s.browser = nil
