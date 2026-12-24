@@ -188,9 +188,9 @@ func (s *Service) Quiet(ctx context.Context) map[int]string {
 	s.sync.mu.Lock()
 	defer s.sync.mu.Unlock()
 	apart := map[int]string{}
-	for id, problem := range s.sync.notes {
-		if problem != "" {
-			apart[id] = problem
+	for id, note := range s.sync.notes {
+		if note.Problem != "" {
+			apart[id] = note.Problem
 		}
 	}
 	return apart

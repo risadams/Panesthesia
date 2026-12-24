@@ -239,6 +239,8 @@ func (s *Service) equip(ctx context.Context, p, of *page) error {
 	})
 	for _, setting := range []setting{
 		{"Page.enable", nil},
+		// Nothing hears of it, so nobody is asked, and DevTools get no files either.
+		{"Page.setInterceptFileChooserDialog", map[string]any{"enabled": true}},
 		{"Inspector.enable", nil},
 		{"Runtime.enable", nil},
 		{"Runtime.addBinding", map[string]any{"name": "report", "executionContextName": world}},

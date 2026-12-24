@@ -3,7 +3,7 @@
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
   import { reason } from './lib/reason'
@@ -362,9 +362,9 @@
   // What is done in one pane is done in all of them, but for those that are on their own.
   let together = $state(true)
   const alone = new SvelteSet<number>()
-  let notes = $state<Record<number, string>>({})
+  let notes = $state<Record<number, Note>>({})
 
-  $effect(() => Events.On('followed', ({ data }) => void (notes[data.pane] = data.problem)))
+  $effect(() => Events.On('followed', ({ data }) => void (notes[data.pane] = data)))
 
   // What the pane that is used would open outside its page. Only one does at a time.
   let ask = $state.raw<Ask>()
@@ -425,7 +425,15 @@
   }
   function aim(on: boolean) {
     aiming = on
+    dropping = false
     pointed = undefined
+  }
+
+  // Whether the next press says where a sample file is dropped, and picks nothing.
+  let dropping = $state(false)
+  function drop() {
+    aim(true)
+    dropping = true
   }
 
   // The tree of the page's elements goes with the inspector, unless it was closed.
@@ -463,7 +471,12 @@
     if (latest?.pick && !at?.pick && !aiming && !(at && 'layer' in at)) return // The press was the last of it.
     latest = at && { pane, ...at }
     if (!at) pointed = undefined
+    const drops = dropping && at?.pick
     if (at?.pick) aim(false)
+    if (drops && 'x' in at) {
+      latest = undefined
+      return attempt(Panes.Drop(pane, at.x, at.y))
+    }
     pointing(latest)
   }
 
@@ -656,6 +669,7 @@
     all.push(atRight() ? { name: 'Pin the tray to the bottom', words: 'dock devtools console tools side panel layout', go: () => pin('bottom') } : { name: 'Pin the tray to the right', words: 'dock devtools console tools side panel layout', go: () => pin('right') })
     all.push({ name: lists ? 'Hide the list of panes' : 'List the panes', words: 'show side', go: () => (lists = !lists) })
     if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect(true)) })
+    if (place?.address) all.push({ name: 'Drop a sample file on the page', words: 'upload drag attach form test picture pdf', go: drop })
     const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load', Stored: 'debug cookies local session storage indexeddb clear' }
     for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
     all.push({ name: `${checks ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => flip('check') })
@@ -841,8 +855,15 @@
     {#if question}
       {@const { id } = question}
       {#key id}
-        <Questions {question} answer={(answer) => void Panes.Answer(id, answer)} />
+        <Questions {question} answer={(answer) => Panes.Answer(id, answer)} />
       {/key}
+    {/if}
+
+    {#if dropping}
+      <section class="notice" role="status">
+        <p>Press where the sample file is to be dropped.</p>
+        <button onclick={() => aim(false)}>Cancel</button>
+      </section>
     {/if}
 
     {#if agent?.wants}

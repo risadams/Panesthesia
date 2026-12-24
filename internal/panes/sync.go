@@ -21,9 +21,11 @@ type Note struct {
 	// site, which can't be looked into, and "busy" if the other pane's page was too busy to say
 	// what it was. "asking" is for a page that waits for an answer.
 	//
-	// Two have nothing to do with following: "download" and "window", for what a pane doesn't do.
-	// Empty once the pane follows again.
+	// Some have nothing to do with following: "download", "window" and "picker" for what a pane doesn't
+	// do, and "undropped" if a sample was dropped where the page takes none. Empty once the pane follows
+	// again.
 	Problem string `json:"problem"`
+	Name    string `json:"name"` // For "download", what the file would have been called.
 }
 
 // action is something done in one pane that the others are to repeat.
@@ -48,7 +50,7 @@ type following struct {
 	focused json.RawMessage // What had focus when it last was.
 	waiting []action
 	busy    bool
-	notes   map[int]string
+	notes   map[int]Note
 
 	pointer *action     // The leader's pointer, when no button is held.
 	again   *time.Timer // Finds the pointer's place again after a scroll.
@@ -129,16 +131,18 @@ func (s *Service) Together(ids []int) {
 	}
 }
 
-func (s *Service) note(id int, problem string) {
+func (s *Service) note(id int, problem string) { s.takeNote(Note{Pane: id, Problem: problem}) }
+
+func (s *Service) takeNote(note Note) {
 	s.sync.mu.Lock()
-	changed := s.sync.notes[id] != problem
+	changed := s.sync.notes[note.Pane] != note && (note.Problem != "" || s.sync.notes[note.Pane].Problem != "")
 	if s.sync.notes == nil {
-		s.sync.notes = map[int]string{}
+		s.sync.notes = map[int]Note{}
 	}
-	s.sync.notes[id] = problem
+	s.sync.notes[note.Pane] = note
 	s.sync.mu.Unlock()
 	if changed {
-		s.tell.Followed(Note{id, problem})
+		s.tell.Followed(note)
 	}
 }
 
@@ -146,9 +150,9 @@ func (s *Service) note(id int, problem string) {
 // something else is begun in it.
 func (s *Service) unnote(id int, begun bool) {
 	s.sync.mu.Lock()
-	now := s.sync.notes[id]
+	now := s.sync.notes[id].Problem
 	s.sync.mu.Unlock()
-	if own := now == "window" || now == "download"; !own || begun {
+	if !slices.Contains([]string{"window", "download", "picker", "undropped"}, now) || begun {
 		s.note(id, "")
 	}
 }

@@ -1,16 +1,19 @@
 <!-- What a page waits for an answer to. The words may be the page's, so it always says whose they are. -->
 <script lang="ts">
-  import type { Answer, Question } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import type { Answer, Question, Sample } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { reason } from './reason'
+  import Samples from './Samples.svelte'
 
   interface Props {
     question: Question
-    answer: (answer: Answer) => void
+    /** Gives it. It fails if there is no such sample, and then it is asked still. */
+    answer: (answer: Answer) => Promise<void>
   }
 
   const { question, answer }: Props = $props()
 
   // Once it is answered, the next may be a moment away.
-  const { kind, site, message, value, again } = $derived(question)
+  const { kind, site, message, value, again, files } = $derived(question)
   const who = $derived(site || 'This page')
   const words = $derived(
     {
@@ -18,6 +21,7 @@
       confirm: { title: `${who} asks`, yes: 'OK', no: 'Cancel' },
       prompt: { title: `${who} asks`, yes: 'OK', no: 'Cancel' },
       leave: { title: `Leave ${who}?`, yes: 'Leave', no: 'Stay' },
+      files: { title: files?.drop ? `Drop a sample on ${who}` : `${who} asks for ${files?.folder ? 'a folder' : files?.several ? 'files' : 'a file'}`, yes: files?.drop ? 'Drop it' : 'Give it', no: 'Cancel' },
       'sign-in': { title: `Sign in to ${who}`, yes: 'Sign in', no: 'Cancel' },
     }[kind] ?? { title: `${who} asks`, yes: 'OK', no: 'Cancel' },
   )
@@ -25,12 +29,21 @@
   // svelte-ignore state_referenced_locally
   let text = $state(kind === 'prompt' ? value : '')
   let password = $state('')
-  let answered = false
+  // svelte-ignore state_referenced_locally
+  let sample = $state.raw<Sample>({ kind: 'right', ending: files?.types?.[0]?.ending ?? '', size: 0 })
+  let failed = $state('')
+  let answered = $state(false)
 
-  function reply(ok: boolean) {
+  async function reply(ok: boolean) {
     if (answered) return
     answered = true
-    answer(ok ? { ok, text, password } : { ok, text: '', password: '' })
+    failed = ''
+    try {
+      await answer(ok ? { ok, text, password, ...(files && { sample }) } : { ok, text: '', password: '' })
+    } catch (error) {
+      failed = reason(error)
+      answered = false
+    }
   }
 
   function show(dialog: HTMLDialogElement) {
@@ -42,13 +55,13 @@
 
   function submit(event: SubmitEvent) {
     event.preventDefault()
-    reply(true)
+    void reply(true)
   }
 
   // Escape is no, but an alert has only the one answer.
   function cancel(event: Event) {
     event.preventDefault()
-    reply(kind === 'alert')
+    void reply(kind === 'alert')
   }
 </script>
 
@@ -63,6 +76,9 @@
       <!-- svelte-ignore a11y_autofocus -->
       <label>Name <input bind:value={text} autocomplete="off" spellcheck="false" autocapitalize="off" autofocus /></label>
       <label>Password <input type="password" bind:value={password} autocomplete="off" /></label>
+    {:else if files}
+      <Samples wants={files} bind:sample />
+      {#if failed}<p role="alert">{failed}</p>{/if}
     {:else}
       <p class="page">{message}</p>
       {#if kind === 'prompt'}
@@ -74,7 +90,7 @@
     <footer>
       {#if words.no}<button type="button" onclick={() => reply(false)}>{words.no}</button>{/if}
       <!-- svelte-ignore a11y_autofocus -->
-      <button class="main" autofocus={kind !== 'prompt' && kind !== 'sign-in'}>{words.yes}</button>
+      <button class="main" disabled={answered && kind === 'files'} autofocus={kind !== 'prompt' && kind !== 'sign-in'}>{words.yes}</button>
     </footer>
   </form>
 </dialog>

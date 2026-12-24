@@ -106,6 +106,14 @@ export function Console(): $CancellablePromise<$models.Line[] | null> {
 }
 
 /**
+ * Drop asks for samples, and drops them on what is at a point of a pane, and on the same in those that
+ * follow it. A page may have a place for that instead of a field, or as well.
+ */
+export function Drop(id: number, x: number, y: number): $CancellablePromise<void> {
+    return $Call.ByID(1837349742, id, x, y);
+}
+
+/**
  * Edit changes a rule for what is picked, in every pane whose page has it.
  */
 export function Edit(id: number, where: $models.Where, change: $models.Change): $CancellablePromise<void> {

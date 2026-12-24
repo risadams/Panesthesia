@@ -12,6 +12,11 @@ export interface Answer {
      */
     "text": string;
     "password": string;
+
+    /**
+     * For "files".
+     */
+    "sample"?: Sample;
 }
 
 /**
@@ -619,10 +624,16 @@ export interface Note {
      * site, which can't be looked into, and "busy" if the other pane's page was too busy to say
      * what it was. "asking" is for a page that waits for an answer.
      * 
-     * Two have nothing to do with following: "download" and "window", for what a pane doesn't do.
-     * Empty once the pane follows again.
+     * Some have nothing to do with following: "download", "window" and "picker" for what a pane doesn't
+     * do, and "undropped" if a sample was dropped where the page takes none. Empty once the pane follows
+     * again.
      */
     "problem": string;
+
+    /**
+     * For "download", what the file would have been called.
+     */
+    "name": string;
 }
 
 /**
@@ -737,7 +748,7 @@ export interface Question {
 
     /**
      * "alert", "confirm" or "prompt" as a page's script asks them, "leave" before leaving a page
-     * that has something unsaved, and "sign-in" for a name and a password. Empty for none.
+     * that has something unsaved, "sign-in" for a name and a password, and "files". Empty for none.
      */
     "kind": string;
 
@@ -760,6 +771,11 @@ export interface Question {
      * Whether the last answer was wrong, for "sign-in".
      */
     "again": boolean;
+
+    /**
+     * For "files", what it wants.
+     */
+    "files": Wants | null;
 
     /**
      * Those that ask.
@@ -828,6 +844,46 @@ export interface Ruled {
 export interface Said {
     "pane": number;
     "times": number;
+}
+
+/**
+ * Sample is what someone chose to give a page.
+ */
+export interface Sample {
+    /**
+     * "right", "several", "wrong", "empty", "large" or "awkward".
+     */
+    "kind": string;
+
+    /**
+     * Its type.
+     */
+    "ending": string;
+
+    /**
+     * How large a large one is, in megabytes.
+     */
+    "size": number;
+}
+
+/**
+ * SampleType is a type of file that there can be a sample of.
+ */
+export interface SampleType {
+    /**
+     * Without the dot, as "png".
+     */
+    "ending": string;
+
+    /**
+     * As "PNG picture".
+     */
+    "name": string;
+
+    /**
+     * Whether a program that reads such files can read it. Otherwise only the name is right.
+     */
+    "real": boolean;
 }
 
 /**
@@ -1003,6 +1059,36 @@ export interface Usage {
      * In bytes.
      */
     "size": number;
+}
+
+/**
+ * Wants is what a page asks for when it wants files.
+ */
+export interface Wants {
+    /**
+     * Those that it can be given. The first is the likeliest.
+     */
+    "types": SampleType[] | null;
+
+    /**
+     * The ending of a type that it says it doesn't take. Empty if it takes any.
+     */
+    "wrong": string;
+
+    /**
+     * Whether it takes more than one.
+     */
+    "several": boolean;
+
+    /**
+     * Whether it wants a whole folder.
+     */
+    "folder": boolean;
+
+    /**
+     * Whether they are dropped on the page, and nothing is known of what it takes.
+     */
+    "drop": boolean;
 }
 
 /**

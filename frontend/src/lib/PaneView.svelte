@@ -1,6 +1,6 @@
 <script lang="ts">
   import { devicePixelRatio } from 'svelte/reactivity/window'
-  import { Service as Panes, type Ask, type Pane, type Marks as MarksOf, type Shape, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Pane, type Marks as MarksOf, type Note, type Shape, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import type { Picture } from './frames'
   import { across, ROOMY } from './layout'
   import { nameOf } from './devices'
@@ -35,7 +35,7 @@
     /** Whether this one is, when they are. */
     synced: boolean
     /** Why the pane didn't do what was done in another, if it didn't. */
-    note?: string
+    note?: Note
     /** Where the pane is, if it isn't where the address says. */
     elsewhere: string
     crashed: boolean
@@ -80,13 +80,15 @@
     frame: "Can't follow into this frame",
     busy: 'The other page was too busy',
     asking: 'Waiting for an answer',
-    download: "Panes don't keep downloads",
+    undropped: 'Nothing here takes a dropped file',
+    picker: "Panes don't open or save files this way",
     window: "Panes can't show the window this opens",
   }
 
   const status = $derived.by(() => {
     if (crashed) return 'This page crashed. Reload to try again'
-    if (note) return NOTES[note] ?? 'Not followed here'
+    if (note?.problem === 'download') return `Not downloaded: ${note.name || 'a file'}`
+    if (note?.problem) return NOTES[note.problem] ?? 'Not followed here'
     return elsewhere && `At ${elsewhere}`
   })
 

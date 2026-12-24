@@ -111,11 +111,11 @@ func (s *Service) Watched() Watched {
 // Watch asks for the folder a site is made in, and loads the panes again whenever something in it
 // changes. If none is chosen, everything stays as it was.
 func (s *Service) Watch(ctx context.Context) (Watched, error) {
-	chosen, err := s.tell.ChooseFiles(Files{Folder: true})
-	if err != nil || len(chosen) == 0 {
+	chosen, err := s.tell.ChooseFolder()
+	if err != nil || chosen == "" {
 		return s.Watched(), err
 	}
-	return s.watchFolder(ctx, chosen[0])
+	return s.watchFolder(ctx, chosen)
 }
 
 // Unwatch ends it.

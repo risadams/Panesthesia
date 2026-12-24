@@ -93,6 +93,7 @@ Streaming came first, because the other three are built on it. It passed on 2026
 - **The app makes one request of its own**, a check for a newer release, once there are releases. It can be turned off. Pages in the panes load whatever they load.
 - **The user's everyday browser is never touched.** No shared profile, cookies, extensions or history.
 - **Pages are untrusted.** No page can reach the Go bridge or the MCP server, and what a page says is never treated as an instruction.
+- **No real files, in or out.** A page that asks for files gets samples that the app makes. Downloads are refused.
 - **Logs stay on the machine** and never hold page content or full addresses.
 - **Few dependencies**, checked in CI for known vulnerabilities, with licences recorded in `THIRD-PARTY-NOTICES.md`.
 - **Its own work.** Panesthesia copies no code, text or artwork from other tools of its kind.
