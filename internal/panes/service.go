@@ -75,6 +75,8 @@ type page struct {
 	settler *settler
 	told    told
 	drawing drawing
+	fitting fitting
+	reading sync.Mutex // Held while its stylesheets are read.
 
 	mu            sync.Mutex // Held while the pane or its capture changes, so that two changes never mix.
 	pane          Pane
@@ -121,6 +123,8 @@ type Tell struct {
 	Stopped func()
 	// Tipped is called when what the pointer is on has other words to say for itself, or none.
 	Tipped func(Tip)
+	// Fitted is called when a pane's page begins or stops scrolling sideways.
+	Fitted func(Fits)
 	// Followed is called when what a pane has to say about following another changes.
 	Followed func(Note)
 }
@@ -206,6 +210,11 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 			}
 		},
 		still: made.still,
+		rested: func() {
+			ctx, cancel := context.WithTimeout(context.Background(), describing)
+			defer cancel()
+			s.measured(ctx, made)
+		},
 	}
 	opened.On("Page.screencastFrame", func(params json.RawMessage) {
 		var picture struct {

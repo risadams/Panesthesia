@@ -905,6 +905,16 @@
     }
   }
 
+  // How wide the page is, if it scrolls sideways, and the room it has.
+  function sideways() {
+    const root = document.documentElement
+    const wide = (document.scrollingElement ?? root).scrollWidth
+    // What the body says of this counts for the page, unless the page says something itself.
+    const [said, body] = [root, document.body].map((element) => (element ? getComputedStyle(element).overflowX : 'visible'))
+    const stays = /hidden|clip/.test(said === 'visible' ? body : said)
+    return { room: root.clientWidth, wide: stays || wide <= root.clientWidth + 1 ? 0 : wide }
+  }
+
   // Brings the first element that a selector finds into sight.
   function bring(selector) {
     let element
@@ -975,6 +985,7 @@
     read,
     bring,
     dress,
+    sideways,
     site: () => location.origin,
   }
 })()

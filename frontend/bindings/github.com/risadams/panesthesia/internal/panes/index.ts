@@ -10,10 +10,12 @@ export type {
     Answer,
     Ask,
     Event,
+    Fits,
     Note,
     Option,
     Pane,
     Place,
     Question,
-    Tip
+    Tip,
+    Turn
 } from "./models.js";

@@ -26,6 +26,8 @@
     /** Where the pane is, if it isn't where the address says. */
     elsewhere: string
     crashed: boolean
+    /** How wide the page is, if it scrolls sideways. */
+    wide: number
     /** Whether it is the one that was used last. */
     picked: boolean
     /** Says that the pane is being used. */
@@ -37,14 +39,14 @@
     /** The tooltip of what the pointer is on. */
     tip: string
     /** Asks for the pane to be something else. It is once `pane` says so. */
-    change: (wanted: Pane) => Promise<void>
+    change: (part: Partial<Pane>) => Promise<void>
     /** Whether it has the canvas to itself. */
     alone: boolean
     focus: () => void
     remove: () => void
   }
 
-  let { pane, zoom, pictures, together, synced = $bindable(), note, elsewhere, crashed, picked, use, ask, answered, tip, change, alone, focus, remove }: Props = $props()
+  let { pane, zoom, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -190,7 +192,7 @@
   }
 </script>
 
-<figure id="pane-{pane.id}" class:alone class:picked class:crashed style:width={alone ? undefined : `${Math.max(across(pane, zoom), pixels.width / density)}px`}>
+<figure id="pane-{pane.id}" class:alone class:picked class:crashed class:wide={wide > 0} style:width={alone ? undefined : `${Math.max(across(pane, zoom), pixels.width / density)}px`}>
   {#if !alone}
     <figcaption>
       <strong title={name}>{name}</strong>
@@ -202,7 +204,7 @@
             aria-label="Dark page in the {pane.width} by {pane.height} pane"
             title="Ask the page for its dark colours"
             aria-pressed={pane.scheme === 'dark'}
-            onclick={() => change({ ...pane, scheme: pane.scheme === 'dark' ? '' : 'dark' })}><Icon name="night" size={14} /></button
+            onclick={() => change({ scheme: pane.scheme === 'dark' ? '' : 'dark' })}><Icon name="night" size={14} /></button
           >
         {/if}
         <PaneSettings {pane} {change} {together} bind:synced />
@@ -245,6 +247,7 @@
     {/if}
     <span class="status" role="status">{status}</span>
   </div>
+  {#if wide > 0 && !alone}<p class="note" title="The page is {wide} wide">Scrolls sideways</p>{/if}
 </figure>
 
 <style>
@@ -338,9 +341,21 @@
     outline: 0;
   }
 
-  .crashed .glass {
+  .crashed .glass,
+  .wide:not(.alone) .glass,
+  .wide:not(.alone) .glass:focus-within {
     outline: 3px dashed var(--wrong);
-    outline-offset: -3px;
+  }
+
+  /* In the room there is below every pane (BELOW, in lib/layout.ts). */
+  .note {
+    position: absolute;
+    inset-block-start: 100%;
+    color: var(--wrong);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    white-space: nowrap;
   }
 
   /* Takes the typing, and is never seen: what is typed shows in the picture. */

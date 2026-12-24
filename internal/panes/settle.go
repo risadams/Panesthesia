@@ -41,6 +41,8 @@ type settler struct {
 	show func(picture []byte)
 	// still takes the sharp picture. It returns nothing if there is none to take.
 	still func(ctx context.Context) ([]byte, error)
+	// rested is called each time the pane has come to rest. It may take a while.
+	rested func()
 
 	taking sync.Mutex // Held while a sharp picture is taken, so there is one at a time.
 
@@ -130,6 +132,9 @@ func (s *settler) settle(round int) {
 	defer cancel()
 	picture, err := s.still(ctx)
 	fresh := s.finish(round, picture, err)
+	if fresh && s.rested != nil {
+		s.rested()
+	}
 	time.Sleep(echo)
 	s.listen(round, fresh)
 }

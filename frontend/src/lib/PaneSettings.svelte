@@ -7,7 +7,7 @@
     /** Whether it does what the others do, and whether any do. */
     synced: boolean
     together: boolean
-    change: (wanted: Pane) => Promise<void>
+    change: (part: Partial<Pane>) => Promise<void>
   }
 
   let { pane, synced = $bindable(), together, change }: Props = $props()
@@ -23,7 +23,7 @@
     const field = event.currentTarget as HTMLInputElement
     if (!field.checkValidity()) return void field.reportValidity()
     const value = { checkbox: field.checked, number: field.valueAsNumber }[field.type] ?? field.value
-    await change({ ...pane, [key]: value })
+    await change({ [key]: value })
     // If it couldn't be changed, the field says what still is.
     if (field.type === 'checkbox') field.checked = Boolean(pane[key])
     else field.value = String(pane[key])
@@ -66,7 +66,7 @@
       Height
       <input type="number" min={LEAST} max={MOST} required value={pane.height} onchange={(event) => set(event, 'height')} />
     </label>
-    <button type="button" onclick={() => void change({ ...pane, width: pane.height, height: pane.width })}>Turn on its side</button>
+    <button type="button" onclick={() => void change({ width: pane.height, height: pane.width })}>Turn on its side</button>
     <label class="check">
       <input type="checkbox" checked={pane.touch} onchange={(event) => set(event, 'touch')} />
       Touch screen

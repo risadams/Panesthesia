@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // Place is where a pane is.
@@ -93,7 +94,15 @@ func (s *Service) watch(ctx context.Context, p *page) error {
 	}
 	for event, change := range map[string]func(){
 		"Page.frameStartedLoading": func() { p.where.loading.Store(true) },
-		"Page.frameStoppedLoading": func() { p.where.loading.Store(false) },
+		"Page.frameStoppedLoading": func() {
+			p.where.loading.Store(false)
+			// One that is out of sight never comes to rest, because nothing is drawn of it.
+			time.AfterFunc(calm, func() {
+				ctx, cancel := context.WithTimeout(context.Background(), describing)
+				defer cancel()
+				s.measured(ctx, p)
+			})
+		},
 		"Page.frameNavigated": func() {
 			p.where.crashed.Store(false)
 			p.interrupted()
