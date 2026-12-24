@@ -61,6 +61,25 @@ test.describe('with an engine that opens pickers', () => {
     expect(JSON.stringify(backend.calls)).not.toContain('choose')
   })
 
+  test('a drop-down closed as soon as it opens gives the typing back too', async ({ page, open }) => {
+    await open(answers)
+    await page.evaluate(() => {
+      // Closes each one before anything can look.
+      const show = HTMLSelectElement.prototype.showPicker
+      HTMLSelectElement.prototype.showPicker = function () {
+        show.call(this)
+        const { display } = this.style
+        this.style.display = 'none'
+        void this.offsetWidth
+        this.style.display = display
+      }
+    })
+    await canvas(page).click()
+    await say(page, 'asked', countries)
+    await expect(page.getByRole('combobox', { name: 'Choose' })).toBeHidden()
+    await expect(field(page)).toBeFocused()
+  })
+
   test('a calendar opens with the limits the page gives', async ({ page, open }) => {
     await open(answers)
     await canvas(page).click()
