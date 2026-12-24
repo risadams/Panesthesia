@@ -42,6 +42,7 @@ export type {
     Ruled,
     Said,
     Saved,
+    Set,
     Shape,
     Speed,
     Stored,

@@ -813,6 +813,28 @@ export interface Saved {
 }
 
 /**
+ * Set is panes that were given a name, to be had again.
+ */
+export interface Set {
+    "name": string;
+
+    /**
+     * Numbered from 1, whatever they were.
+     */
+    "panes": Pane[] | null;
+
+    /**
+     * Whether they are in one row.
+     */
+    "row": boolean;
+
+    /**
+     * What was open in them, if that was to be saved as well.
+     */
+    "address": string;
+}
+
+/**
  * Shape is what an element is in one pane.
  */
 export interface Shape {

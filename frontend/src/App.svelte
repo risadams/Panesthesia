@@ -3,9 +3,10 @@
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Pane, type Place, type Question, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Pane, type Place, type Question, type Set as Saved, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
+  import { reason } from './lib/reason'
   import AddMenu from './lib/AddMenu.svelte'
   import Agent from './lib/Agent.svelte'
   import { MARKS, SIGHTS } from './lib/check'
@@ -18,6 +19,7 @@
   import { newestOnly } from './lib/input'
   import Inspector from './lib/Inspector.svelte'
   import Network from './lib/Network.svelte'
+  import Sets from './lib/Sets.svelte'
   import Share from './lib/Share.svelte'
   import Speed from './lib/Speed.svelte'
   import Stored from './lib/Stored.svelte'
@@ -109,6 +111,7 @@
       void Panes.See(sight)
       void Panes.Mark(drawn)
       void recall()
+      Panes.Sets().then((all) => (sets = all ?? []), () => undefined) // Whoever saves or uses one is told why not.
       await Panes.Focus(0, 0, 0) // A window that is loaded again has forgotten which pane had it.
       browser = 'ready'
       void locate()
@@ -254,6 +257,28 @@
   const zoom = $derived(alight?.zoom ?? chosen ?? fit(lying, room, row))
   const packed = $derived(pack(lying, zoom, Math.min(inside, canvas.width) - 2 * EDGE, row))
   const margin = $derived(Math.max(0, Math.floor((inside - 2 * EDGE - packed.width) / 8) * 4))
+
+  // Panes that were saved under a name.
+  let sets = $state.raw<Saved[]>([])
+  let lastSet = $state('')
+  let choosing = $state(false)
+  async function useSet(name: string) {
+    choosing = false
+    problem = ''
+    const set = sets.find((one) => one.name === name)
+    focus = undefined
+    try {
+      panes = (await Panes.UseSet(name)) ?? []
+      if (set) row = set.row
+      chosen = undefined
+      lastSet = name
+      say(`The panes are those of ${name}.`)
+    } catch (error) {
+      problem = reason(error)
+      panes = (await Panes.Panes().catch(() => undefined)) ?? panes // Some may be another by now.
+    }
+    if (!panes.some(({ id }) => id === used)) used = undefined
+  }
 
   let adding = $state(false)
   let lists = $state(false)
@@ -475,11 +500,6 @@
   }
 
   // Go's errors are written to be read. They start in lower case, as Go's do.
-  function reason(error: unknown) {
-    const message = error instanceof Error ? error.message : String(error)
-    return `${message.charAt(0).toUpperCase()}${message.slice(1)}${/ (Is|Are|Does|Do) [^.]*$/.test(message) ? '?' : '.'}`
-  }
-
   // Every key goes to the page being typed in, Tab included, but for a few that a browser keeps for
   // itself. F6 is the way out, as it is between the parts of a browser's own window.
   const mac = onMac()
@@ -526,6 +546,8 @@
       for (const { width } of turns) all.push({ name: `Add a pane from ${width}`, at: 'where the site changes', words: 'breakpoint new', go: () => void add(ownSize(width, 900)) })
       for (const { group, all: devices } of DEVICES)
         for (const { name, pane } of devices) all.push({ name: `Add ${name}`, at: `${pane.width} × ${pane.height}`, words: `${group} new pane device`, go: () => void add(pane) })
+      for (const { name, panes: those } of sets) all.push({ name: `Use the set ${name}`, at: (those ?? []).map(({ width }) => width).join(', '), words: 'saved workspace panes', go: () => void useSet(name) })
+      if (!focus) all.push({ name: 'Save or change sets of panes', words: 'workspace name rename remove keep', go: () => (choosing = true) })
       if (panes.length > 0) {
         all.push({ name: 'Every pane dark', words: 'night theme colour color scheme', go: () => everyPane({ scheme: 'dark' }) })
         all.push({ name: 'Every pane light', words: 'day theme colour color scheme', go: () => everyPane({ scheme: 'light' }) })
@@ -724,8 +746,13 @@
         {:else}
           <button aria-expanded={adding} disabled={browser !== 'ready'} onclick={() => {
               adding = !adding
+              choosing = false
               void look()
             }}><Icon name="plus" size={16} />Add a pane</button>
+          <button aria-expanded={choosing} disabled={browser !== 'ready'} onclick={() => {
+              choosing = !choosing
+              adding = false
+            }}>Sets</button>
           <div class="group" role="group" aria-label="Layout">
             <button aria-pressed={!row} onclick={() => (row = false)}>Wrap</button>
             <button aria-pressed={row} onclick={() => (row = true)}>Row</button>
@@ -746,6 +773,23 @@
           open={settled !== '' || turns.length > 0}
           keepOne={used && panes.length > 1 ? keepOne : undefined}
           close={() => (adding = false)}
+        />
+      {/if}
+      {#if choosing && !focus}
+        <Sets
+          {sets}
+          changed={(all) => (sets = all)}
+          last={lastSet}
+          {row}
+          at={place?.address ?? ''}
+          count={panes.length}
+          use={(name) => void useSet(name)}
+          saved={(name) => {
+            lastSet = name.trim()
+            choosing = false
+            say(`Saved as ${name.trim()}.`)
+          }}
+          close={() => (choosing = false)}
         />
       {/if}
       <main class:focused={focus} bind:offsetWidth={() => canvas.width, (width) => (canvas.width = width)} bind:offsetHeight={() => canvas.height, (height) => (canvas.height = height)} bind:clientWidth={inside}>
