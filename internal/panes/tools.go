@@ -1,11 +1,12 @@
 package panes
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
+	"image/png"
 	"net/url"
 	"sync"
 	"time"
@@ -24,6 +25,79 @@ type tools struct {
 	mu   sync.Mutex
 	page *page
 	of   int // The pane they are for.
+}
+
+// tool is what a page has besides if it is DevTools. They are small text that the pointer is always
+// over, so nothing softer than the screen will do, moving or not. They are laid out for the screen's own
+// pixels and zoomed by as much, and the stream is all that is shown of them, as PNG. That is no larger
+// than a JPEG of them, and there is no sharp picture to wait for.
+type tool struct {
+	mu      sync.Mutex
+	density float64 // What they were last zoomed for. Zero before that.
+	zoom    float64 // What that came to. A browser only has some.
+}
+
+// scale is how many of their pixels make one of the window's.
+func (t *tool) scale() float64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.density == 0 {
+		return 1
+	}
+	return t.density / t.zoom
+}
+
+// sharp says whether a picture has every pixel that DevTools are to be drawn with.
+func (p *page) sharp(picture []byte) bool {
+	p.drawing.mu.Lock()
+	size := p.drawing.size.params
+	p.drawing.mu.Unlock()
+	of, err := png.DecodeConfig(bytes.NewReader(picture))
+	return err == nil && size["width"] == of.Width && size["height"] == of.Height
+}
+
+// zoomTools zooms DevTools by the step that is nearest to the one given, and returns which that is.
+const zoomTools = `(async (wanted) => {
+	const host = InspectorFrontendHost
+	const step = async (how) => {
+		const before = host.zoomFactor()
+		host[how]()
+		for (let i = 0; i < 50 && host.zoomFactor() === before; i++) await new Promise((done) => setTimeout(done, 10))
+		return host.zoomFactor() !== before
+	}
+	const off = () => Math.abs(host.zoomFactor() - wanted)
+	for (const [how, back] of [['zoomIn', 'zoomOut'], ['zoomOut', 'zoomIn']]) {
+		while (off() > 0.01 && (host.zoomFactor() < wanted) === (how === 'zoomIn')) {
+			const before = off()
+			if (!(await step(how))) break
+			if (off() < before) continue
+			await step(back)
+			break
+		}
+	}
+	return host.zoomFactor()
+})(%v)`
+
+func (p *page) zoom(ctx context.Context, density float64) error {
+	p.tool.mu.Lock()
+	same := p.tool.density == density
+	p.tool.mu.Unlock()
+	if same {
+		return nil
+	}
+	var now struct {
+		Result struct{ Value float64 }
+	}
+	if err := p.Call(ctx, "Runtime.evaluate", map[string]any{"expression": fmt.Sprintf(zoomTools, density), "awaitPromise": true, "returnByValue": true}, &now); err != nil {
+		return err
+	}
+	if now.Result.Value <= 0 {
+		return errors.New("the browser's tools can't be zoomed")
+	}
+	p.tool.mu.Lock()
+	defer p.tool.mu.Unlock()
+	p.tool.density, p.tool.zoom = density, now.Result.Value
+	return nil
 }
 
 func (t *tools) now() (*page, int) {
@@ -81,10 +155,7 @@ func (s *Service) Tools(ctx context.Context, id, width, height int, dark bool) e
 		pane.Scheme = "dark"
 	}
 	if page, now := s.tools.now(); page != nil && now == id {
-		if err := page.measure(ctx, pane); err != nil {
-			return err
-		}
-		return page.colours(ctx, pane)
+		return page.colours(ctx, pane) // ShowTools sees to their size.
 	}
 	if err := s.closeTools(ctx); err != nil {
 		return err
@@ -99,7 +170,7 @@ func (s *Service) Tools(ctx context.Context, id, width, height int, dark bool) e
 	if err != nil {
 		return err
 	}
-	made := &page{Page: opened, pane: pane, keysDown: map[string]bool{}}
+	made := &page{Page: opened, pane: pane, tool: &tool{}, keysDown: map[string]bool{}}
 	s.draw(made)
 	if err := s.equip(ctx, made, of); err != nil {
 		return errors.Join(err, made.Close(ctx))
@@ -148,6 +219,10 @@ func (s *Service) equip(ctx context.Context, p, of *page) error {
 			s.say(func() { s.tell.Copied(report.Copied) })
 		}
 		if report.Asked != nil {
+			scale := p.tool.scale()
+			for _, at := range []*float64{&report.Asked.X, &report.Asked.Y, &report.Asked.Width, &report.Asked.Height} {
+				*at /= scale
+			}
 			s.say(func() { s.tell.Asked(*report.Asked) })
 		}
 		if report.Tipped {
@@ -247,18 +322,20 @@ func (s *Service) closeTools(ctx context.Context) error {
 	return page.Close(ctx)
 }
 
-// ShowTools says how large DevTools are on the screen, as Show does for a pane. They are as large as
-// that, so nothing in them is shrunk.
+// ShowTools says how large DevTools are on the screen, as Show does for a pane. They are drawn with as
+// many pixels as that.
 func (s *Service) ShowTools(ctx context.Context, width, height int, density float64) error {
 	page, _ := s.tools.now()
 	if page == nil {
 		return errNoTools
 	}
 	if width > 0 && height > 0 && density > 0 {
-		css := func(pixels int) int { return min(max(int(math.Round(float64(pixels)/density)), least), most) }
 		pane := page.shown()
-		pane.Width, pane.Height = css(width), css(height)
+		pane.Width, pane.Height = min(max(width, least), most), min(max(height, least), most)
 		if err := page.measure(ctx, pane); err != nil {
+			return err
+		}
+		if err := page.zoom(ctx, density); err != nil {
 			return err
 		}
 	}
@@ -278,8 +355,9 @@ func (s *Service) UseTools(ctx context.Context, events []Event) error {
 	if page == nil {
 		return errNoTools
 	}
-	page.settler.touch()
+	scale := page.tool.scale()
 	for _, event := range events {
+		event.X, event.Y = event.X*scale, event.Y*scale
 		if event.Kind == "choose" {
 			s.choose(ctx, page, event.Text)
 			continue

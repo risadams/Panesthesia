@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"image"
+	_ "image/jpeg" // The panes are streamed as that.
 	"image/png"
+	"math"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -164,4 +167,114 @@ func TestAPaneIsPausedInDevTools(t *testing.T) {
 	if got := ask(ctx, t, s, 1, "1 + 1"); got != "2" || page.stopped.Load() {
 		t.Errorf("once they are closed it answers %q", got)
 	}
+}
+
+// Pictures of DevTools have to be right while the pointer moves, and not only once it is still.
+func TestDevToolsStaySharpUnderThePointer(t *testing.T) {
+	ctx, s, site := running(t)
+	if _, err := s.Open(ctx, site+fixtures.Pickers); err != nil {
+		t.Fatal(err)
+	}
+	s.Settle(ctx)
+	// The size is the same all along at first, as it is in the window, so nothing puts it right by chance.
+	for round, one := range []struct {
+		width, height int // In the window's pixels.
+		density       float64
+	}{{1400, 380, 1}, {1400, 380, 1}, {1400, 380, 1.25}, {1200, 500, 1.5}, {1000, 300, 2}, {1400, 380, 1.2}, {1400, 380, 1}} {
+		if round == 1 { // Closed, and opened again at once.
+			if err := s.CloseTools(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.Tools(ctx, 1, one.width, one.height, false); err != nil {
+			t.Fatal(err)
+		}
+		width, height := int(math.Round(float64(one.width)*one.density)), int(math.Round(float64(one.height)*one.density))
+		if err := s.ShowTools(ctx, width, height, one.density); err != nil {
+			t.Fatal(err)
+		}
+		s.frames.mu.Lock()
+		before := s.frames.last
+		s.frames.mu.Unlock()
+		inTools(ctx, t, s, "(window.moved = [], window.listens ??= (addEventListener('mousemove', (event) => moved.push([event.clientX, event.clientY]), true), 1))")
+		pictures := map[uint32]string{}
+		for i := range 80 {
+			if err := s.UseTools(ctx, []Event{{Kind: "move", X: float64(20 + i*17%600), Y: float64(60 + i*7%200)}}); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(15 * time.Millisecond)
+			s.frames.mu.Lock()
+			newest := s.frames.newest[0]
+			s.frames.mu.Unlock()
+			if newest.number > before {
+				drawn, kind, err := image.DecodeConfig(bytes.NewReader(newest.data))
+				pictures[newest.number] = fmt.Sprintf("%s %d by %d %v", kind, drawn.Width, drawn.Height, err)
+			}
+		}
+		want := fmt.Sprintf("png %d by %d <nil>", width, height)
+		for _, got := range pictures {
+			if got != want {
+				t.Errorf("at %v a picture is %s, not %s", one.density, got, want)
+			}
+		}
+		if len(pictures) < 3 {
+			t.Errorf("at %v there were %d pictures", one.density, len(pictures))
+		}
+		// The pointer is where it is in the window, whatever the zoom came to.
+		if err := s.UseTools(ctx, []Event{{Kind: "move", X: 300, Y: 150}}); err != nil {
+			t.Fatal(err)
+		}
+		var across, down float64
+		eventually(ctx, t, "it is over the same", func() bool {
+			_, _ = fmt.Sscanf(inTools(ctx, t, s, "[moved.at(-1)[0] / innerWidth, moved.at(-1)[1] / innerHeight].join(' ')"), "%g %g", &across, &down)
+			return math.Abs(across-300/float64(one.width)) < 0.01 && math.Abs(down-150/float64(one.height)) < 0.01
+		})
+	}
+}
+
+// A browser that draws a pane at another size than it was told is told again. Here it is made to.
+func TestAPaneOfAnotherSizeIsPutRight(t *testing.T) {
+	ctx, s, site := running(t)
+	if _, err := s.Open(ctx, site+fixtures.Pickers); err != nil {
+		t.Fatal(err)
+	}
+	s.Settle(ctx)
+	pane := reference[3]
+	if err := s.Show(ctx, pane.ID, pane.Width/4, pane.Height/4, 1); err != nil {
+		t.Fatal(err)
+	}
+	ask(ctx, t, s, pane.ID, `(() => {
+		const corner = document.createElement('div')
+		corner.style = 'position: fixed; right: 0; bottom: 0; width: 80px; height: 80px; background: black; z-index: 9'
+		document.body.append(corner)
+	})()`)
+	hasCorner := func() bool {
+		s.frames.mu.Lock()
+		data := s.frames.newest[pane.ID].data
+		s.frames.mu.Unlock()
+		drawn, _, err := image.Decode(bytes.NewReader(data))
+		if err != nil {
+			return false
+		}
+		at := drawn.Bounds().Max
+		red, _, _, _ := drawn.At(at.X-8, at.Y-8).RGBA()
+		return red < 0x4000
+	}
+	eventually(ctx, t, "the pane has its corner", hasCorner)
+	page, err := s.page(pane.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrong := map[string]any{"width": 624, "height": 601, "deviceScaleFactor": 1, "mobile": false}
+	if err := page.Call(ctx, "Emulation.setDeviceMetricsOverride", wrong, nil); err != nil {
+		t.Fatal(err)
+	}
+	changes := 0
+	eventually(ctx, t, "the page has its size again", func() bool {
+		// It is seen from the next picture, and a page that stays as it is may not bring one.
+		changes++
+		ask(ctx, t, s, pane.ID, fmt.Sprintf("document.body.style.background = 'rgb(%d, 200, 200)'", 100+changes%100))
+		return ask(ctx, t, s, pane.ID, "innerWidth + ' ' + innerHeight") == fmt.Sprintf(`"%d %d"`, pane.Width, pane.Height)
+	})
+	eventually(ctx, t, "the pane has its corner again", hasCorner)
 }

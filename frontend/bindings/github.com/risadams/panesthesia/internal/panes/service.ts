@@ -270,8 +270,8 @@ export function Show(id: number, width: number, height: number, density: number)
 }
 
 /**
- * ShowTools says how large DevTools are on the screen, as Show does for a pane. They are as large as
- * that, so nothing in them is shrunk.
+ * ShowTools says how large DevTools are on the screen, as Show does for a pane. They are drawn with as
+ * many pixels as that.
  */
 export function ShowTools(width: number, height: number, density: number): $CancellablePromise<void> {
     return $Call.ByID(759329589, width, height, density);
