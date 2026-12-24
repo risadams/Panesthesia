@@ -229,6 +229,15 @@ export function SavePages(id: number): $CancellablePromise<$models.Saved> {
 }
 
 /**
+ * See has every pane show its page as someone else would see it: without red, green, blue or any
+ * colour, out of focus, or in bright sun. The pages aren't changed and don't know. Empty is as
+ * they are.
+ */
+export function See(sight: string): $CancellablePromise<void> {
+    return $Call.ByID(4068061802, sight);
+}
+
+/**
  * Show says how large a pane is on the screen, in the screen's own pixels, and how many of those
  * make one of the window's. Zero stops its pictures, for a pane that is out of sight.
  */

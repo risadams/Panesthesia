@@ -1,5 +1,16 @@
 import type { Checked, Finding } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
 
+/** The ways to see the pages, by Go's names for them (internal/panes/sight.go). */
+export const SIGHTS: Record<string, { name: string; about: string; words: string }> = {
+  '': { name: 'As they are', about: '', words: 'normal reset' },
+  red: { name: 'Without red', about: 'About 1 man in 100 sees like this', words: 'protanopia' },
+  green: { name: 'Without green', about: 'About 1 man in 100 sees like this, and 5 more see green less well', words: 'deuteranopia' },
+  blue: { name: 'Without blue', about: 'Very few people see like this', words: 'tritanopia' },
+  grey: { name: 'Without colour', about: 'Very few people see like this. It also shows what only colour tells', words: 'achromatopsia greyscale grayscale' },
+  blur: { name: 'Blurred', about: 'As without the glasses that someone needs', words: 'blurry low vision' },
+  sun: { name: 'In bright sun', about: 'As on a phone outdoors', words: 'contrast washed out' },
+}
+
 /** One thing that is wrong, and everywhere it is. */
 export interface Fault {
   key: string

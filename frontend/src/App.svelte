@@ -8,6 +8,7 @@
   import { followPictures, type Picture } from './lib/frames'
   import AddMenu from './lib/AddMenu.svelte'
   import Agent from './lib/Agent.svelte'
+  import { SIGHTS } from './lib/check'
   import Check from './lib/Check.svelte'
   import Console from './lib/Console.svelte'
   import { DEVICES, nameOf, ownSize, type Wanted } from './lib/devices'
@@ -105,6 +106,7 @@
     try {
       panes = (await Panes.Panes()) ?? []
       void Panes.Unpick()
+      void Panes.See(sight)
       void recall()
       await Panes.Focus(0, 0, 0) // A window that is loaded again has forgotten which pane had it.
       browser = 'ready'
@@ -372,6 +374,20 @@
     }
   })
 
+  // How the pages are seen, which stays when the bench is closed.
+  let sight = $state('')
+  async function see(wanted: string) {
+    const before = sight
+    sight = wanted
+    try {
+      await Panes.See(wanted)
+      say(wanted ? `The pages are seen ${SIGHTS[wanted].name.toLowerCase()}. ${SIGHTS[wanted].about}.` : 'The pages are seen as they are.')
+    } catch (error) {
+      sight = before
+      throw error
+    }
+  }
+
   // What the pages say in the console. Only how many errors there are is told, and the rest is asked
   // for while it shows.
   let errors = $state(0)
@@ -515,6 +531,11 @@
     const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load', Stored: 'debug cookies local session storage indexeddb clear' }
     for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
     all.push({ name: `${checks ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => flip('check') })
+    if (browser === 'ready') {
+      for (const [key, { name, words }] of Object.entries(SIGHTS)) {
+        if (key !== sight) all.push({ name: `See the pages ${name.toLowerCase()}`, words: `${words} colour color blind blindness vision sight simulate`, go: () => attempt(see(key)) })
+      }
+    }
     all.push({ name: `${bench === 'share' ? 'Hide' : 'Show'} how a link looks`, words: 'share social preview card og open graph twitter title description tags seo robots', go: () => flip('share') })
     if (place?.address && usual) {
       const { id } = usual
@@ -790,6 +811,8 @@
         pick(id)
         point(id, { layer, pick: true })
       }}
+      {sight}
+      see={(wanted) => attempt(see(wanted))}
       close={() => (bench = undefined)}
     />
   {:else if bench === 'share'}
@@ -814,6 +837,7 @@
       <button onclick={() => (bench = 'agent')}>Agent: {agent.agent || 'waiting'}</button>
       {#if bench !== 'agent'}<button onclick={() => attempt(AgentService.Stop())}>Stop the agent</button>{/if}
     {/if}
+    {#if sight}<button onclick={() => attempt(see(''))}>Seen {SIGHTS[sight].name.toLowerCase()}. Go back</button>{/if}
     {#if crashed.length > 0}
       <button class="wrong" onclick={() => pick(crashed[0].id)}>{crashed.length === 1 ? 'A page crashed' : `${crashed.length} pages crashed`}</button>
     {/if}

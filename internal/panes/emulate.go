@@ -23,6 +23,7 @@ const (
 type told struct {
 	mu       sync.Mutex // Never held during a Call, because what the browser reports needs it.
 	settings []setting
+	sight    setting                   // How the page is seen, or empty.
 	frames   map[string]*chromium.Page // Frames from other sites, by session. Each is told by itself.
 
 	touch atomic.Bool
@@ -213,6 +214,9 @@ func (p *page) tellFrames(ctx context.Context, hear func(frame *chromium.Page)) 
 			p.told.mu.Lock()
 			p.told.frames[made.Session] = frame
 			settings := p.told.settings
+			if p.told.sight.method != "" {
+				settings = append([]setting{p.told.sight}, settings...)
+			}
 			if p.told.touch.Load() {
 				settings = append([]setting{touching(true)}, settings...)
 			}

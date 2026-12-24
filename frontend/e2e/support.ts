@@ -87,6 +87,7 @@ export const test = base.extend<Fixtures>({
         'panes.Fitting': [],
         'panes.Console': [],
         'panes.Unpick': null,
+        'panes.See': null,
         'panes.Requests': [],
         'panes.Speeds': [],
         'panes.Stored': { site: '', items: [], left: 0, sizes: [] },
