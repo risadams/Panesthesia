@@ -8,10 +8,11 @@ import { defineConfig } from '@playwright/test'
 // every test runs on both engines (ADR 0006). Playwright's WebKit isn't WKWebView or WebKitGTK:
 // this checks what the engines do with the page, not how each platform draws it.
 //
-// On Windows the Chromium tests use Edge, which every Windows machine has. Anywhere else, and in
-// CI, they use Playwright's own Chromium (`npx playwright install chromium`). WebKit is always
-// Playwright's (`npx playwright install webkit`). Set PLAYWRIGHT_CHANNEL to use something else.
-const channel = process.env.PLAYWRIGHT_CHANNEL ?? (process.env.CI || process.platform !== 'win32' ? undefined : 'msedge')
+// On Windows the Chromium tests use Chrome. They don't use Edge, because it signs a new profile in
+// with the account that Windows uses. Anywhere else, and in CI, they use Playwright's own Chromium
+// (`npx playwright install chromium`). WebKit is always Playwright's (`npx playwright install
+// webkit`). Set PLAYWRIGHT_CHANNEL to use something else.
+const channel = process.env.PLAYWRIGHT_CHANNEL ?? (process.env.CI || process.platform !== 'win32' ? undefined : 'chrome')
 
 const address = 'http://127.0.0.1:4183'
 
