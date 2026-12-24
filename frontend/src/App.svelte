@@ -2,10 +2,11 @@
   import { Events } from '@wailsio/runtime'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Pane, type Question, type Tip } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Pane, type Place, type Question, type Tip } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { followPictures, type Picture } from './lib/frames'
   import PaneView from './lib/PaneView.svelte'
   import Questions from './lib/Questions.svelte'
+  import { onMac, shortcut } from './lib/shortcuts'
 
   const version = About.Version()
 
@@ -13,7 +14,57 @@
   let address = $state('')
   let zoom = $state(0.5)
   let problem = $state('')
-  let opening = $state(false)
+
+  // Where the panes are, and which of them was used last. The address is that one's.
+  let places = $state<Record<number, Place>>({})
+  let used = $state<number>()
+  const place = $derived<Place | undefined>(places[used ?? 0] ?? Object.values(places)[0])
+  let field = $state<HTMLInputElement>()
+  // Nothing takes away what is being typed. Once it is asked for, it stays until the pane goes there.
+  let entry = $state<'none' | 'typing' | 'asked'>('none')
+  $effect(() =>
+    Events.On('went', ({ data }) => {
+      if (entry === 'asked' && data.pane === place?.pane && data.address !== place.address) entry = 'none'
+      places[data.pane] = data
+    }),
+  )
+  $effect(() => {
+    if (place?.address && entry === 'none') address = place.address
+  })
+
+  /** Where a pane is, if that isn't where the address says. */
+  function elsewhere(id: number) {
+    const page = (address: string) => address.split('#')[0]
+    const own = places[id]?.address
+    if (!own || !place?.address || page(own) === page(place.address)) return ''
+    return own.replace(/^https?:\/\//, '')
+  }
+
+  let stopped = $state(false)
+  $effect(() => Events.On('stopped', () => void (stopped = true)))
+
+  async function restart(all: Promise<Pane[]>) {
+    stopped = false
+    const was = place?.address
+    places = {}
+    question = ask = undefined
+    panes = all
+    try {
+      await all
+      if (was) await Panes.Open(was)
+    } catch (error) {
+      problem = reason(error)
+    }
+  }
+
+  async function go(where: string) {
+    problem = ''
+    try {
+      await Panes.Go(where)
+    } catch (error) {
+      problem = reason(error)
+    }
+  }
 
   /** The panes, to be changed in place. */
   async function load() {
@@ -73,14 +124,18 @@
   // Go's errors are written to be read. They start in lower case, as Go's do.
   function reason(error: unknown) {
     const message = error instanceof Error ? error.message : String(error)
-    return `${message.charAt(0).toUpperCase()}${message.slice(1)}.`
+    return `${message.charAt(0).toUpperCase()}${message.slice(1)}${/ (Is|Are|Does|Do) [^.]*$/.test(message) ? '?' : '.'}`
   }
 
-  // Every key goes to the page being typed in, Tab included. F6 is the way out, as it is between the
-  // parts of a browser's own window.
-  function move(event: KeyboardEvent) {
-    if (event.key !== 'F6') return
+  // Every key goes to the page being typed in, Tab included, but for a few that a browser keeps for
+  // itself. F6 is the way out, as it is between the parts of a browser's own window.
+  const mac = onMac()
+  function keys(event: KeyboardEvent) {
+    const does = shortcut(event, mac)
+    if (!does || does === 'system') return
     event.preventDefault()
+    if (does === 'address') return field?.select()
+    if (does !== 'parts') return event.repeat ? undefined : void go(does)
     const stops = [...document.querySelectorAll<HTMLElement>('[data-stop]')]
     const at = stops.indexOf(document.activeElement as HTMLElement)
     stops.at((at + (event.shiftKey ? -1 : 1)) % stops.length)?.focus()
@@ -89,24 +144,39 @@
   async function open(event: SubmitEvent) {
     event.preventDefault()
     problem = ''
-    opening = true
+    const wanted = address
+    entry = 'asked'
     try {
-      address = await Panes.Open(address)
+      const full = await Panes.Open(wanted)
+      if (address === wanted) address = full
     } catch (error) {
       problem = reason(error)
-    } finally {
-      opening = false
     }
+  }
+
+  // The side buttons that some mice have.
+  function side(event: MouseEvent) {
+    const where = { 3: 'back', 4: 'forward' }[event.button]
+    if (!where) return
+    event.preventDefault()
+    if (event.type === 'mouseup') void go(where)
   }
 </script>
 
-<svelte:window onkeydown={move} />
+<svelte:window onkeydown={keys} onmousedown={side} onmouseup={side} />
 
 <header>
   <h1>Panesthesia</h1>
   <form onsubmit={open}>
-    <label>Address <input data-stop bind:value={address} placeholder="localhost:5173" autocomplete="off" spellcheck="false" required /></label>
-    <button disabled={opening}>Open</button>
+    <button type="button" aria-label="Back" title="Back" disabled={!place?.back} onclick={() => go('back')}>←</button>
+    <button type="button" aria-label="Forward" title="Forward" disabled={!place?.forward} onclick={() => go('forward')}>→</button>
+    {#if place?.loading}
+      <button type="button" aria-label="Stop" title="Stop loading" onclick={() => go('stop')}>×</button>
+    {:else}
+      <button type="button" aria-label="Reload" title="Reload" disabled={!place?.address} onclick={() => go('reload')}>⟳</button>
+    {/if}
+    <label>Address <input data-stop bind:this={field} bind:value={address} oninput={() => (entry = 'typing')} onblur={() => (entry = entry === 'typing' ? 'none' : entry)} placeholder="localhost:5173" autocomplete="off" spellcheck="false" required /></label>
+    <button>Open</button>
     <label>
       Zoom
       <select bind:value={zoom}>
@@ -131,6 +201,10 @@
   {/key}
 {/if}
 
+{#if stopped}
+  <p role="alert">The browser that draws the panes has stopped. <button onclick={() => restart(load())}>Start it again</button></p>
+{/if}
+
 {#if problem}
   <p role="alert">{problem}</p>
 {/if}
@@ -147,6 +221,9 @@
         {together}
         note={notes[pane.id]}
         ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
+        elsewhere={elsewhere(pane.id)}
+        crashed={places[pane.id]?.crashed ?? false}
+        use={() => (used = pane.id)}
         answered={() => (ask = undefined)}
         tip={tip?.pane === pane.id ? tip.text : ''}
         change={(wanted) => change(all, wanted)}
@@ -156,5 +233,5 @@
   </main>
 {:catch error}
   <p role="alert">{reason(error)}</p>
-  <button onclick={() => (panes = load())}>Try again</button>
+  <button onclick={() => restart(load())}>Try again</button>
 {/await}

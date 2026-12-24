@@ -15,7 +15,9 @@ declare module "@wailsio/runtime" {
             "asked": panes$0.Ask;
             "followed": panes$0.Note;
             "questioned": panes$0.Question;
+            "stopped": boolean;
             "tipped": panes$0.Tip;
+            "went": panes$0.Place;
         }
     }
 }

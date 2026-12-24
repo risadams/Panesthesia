@@ -1,0 +1,87 @@
+import { say } from './backend'
+import { expect, test } from './support'
+
+const pane = { id: 1, width: 390, height: 300, touch: false, scheme: '', motion: '', agent: '' }
+const answers = {
+  'panes.Panes': [pane, { ...pane, id: 2, width: 800 }],
+  'panes.Show': null,
+  'panes.Input': null,
+  'panes.Go': null,
+  'panes.Open': (address: string) => `http://${address}/`,
+}
+const place = { pane: 1, address: 'http://localhost:5173/', loading: false, back: false, forward: false, crashed: false }
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/frames?*', () => undefined) // Left waiting, as Go leaves it.
+})
+
+test('the address follows the pane that is used, but never what is being typed', async ({ page, open }) => {
+  await open(answers)
+  const address = page.getByLabel('Address')
+  const status = page.getByRole('figure').nth(1).getByRole('status')
+  await say(page, 'went', place)
+  await say(page, 'went', { ...place, pane: 2 })
+  await expect(address).toHaveValue('http://localhost:5173/')
+  await say(page, 'went', { ...place, address: 'http://localhost:5173/about' })
+  await expect(address).toHaveValue('http://localhost:5173/about')
+  await expect(status).toHaveText('At localhost:5173/')
+  await page.getByLabel('The page at 800 by 300').click()
+  await expect(address).toHaveValue('http://localhost:5173/')
+  await expect(status).toHaveText('')
+
+  await address.fill('example.com')
+  await say(page, 'went', { ...place, pane: 2, address: 'http://localhost:5173/other' })
+  await expect(address).toHaveValue('example.com')
+  await address.press('Enter')
+  await expect(address).toHaveValue('http://example.com/')
+  await say(page, 'went', { ...place, pane: 2, address: 'http://localhost:5173/other', loading: true })
+  await expect(address).toHaveValue('http://example.com/')
+  await say(page, 'went', { ...place, pane: 2, address: 'https://www.example.com/' })
+  await expect(address).toHaveValue('https://www.example.com/')
+})
+
+test('back, forward, reload and stop, with buttons and keys', async ({ page, open }) => {
+  const backend = await open(answers)
+  const gone = () => backend.calls.filter(([name]) => name === 'panes.Go').map(([, where]) => where)
+  for (const name of ['Back', 'Forward', 'Reload']) await expect(page.getByRole('button', { name })).toBeDisabled()
+  await say(page, 'went', { ...place, back: true })
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Reload' }).click()
+  await say(page, 'went', { ...place, back: true, loading: true })
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await expect.poll(gone).toEqual(['back', 'reload', 'stop'])
+
+  // They are the window's while a page is typed in as well, and the page never hears of them.
+  await page.getByLabel('Typing for the 390 by 300 pane').focus()
+  const mac = await page.evaluate(() => navigator.platform.startsWith('Mac'))
+  for (const keys of mac ? ['Meta+[', 'Meta+]', 'Meta+r'] : ['Alt+ArrowLeft', 'Alt+ArrowRight', 'Control+r']) await page.keyboard.press(keys)
+  await expect.poll(gone).toEqual(['back', 'reload', 'stop', 'back', 'forward', 'reload'])
+  expect(JSON.stringify(backend.calls)).not.toContain('ArrowLeft')
+  await page.keyboard.press(mac ? 'Meta+l' : 'Control+l')
+  await expect(page.getByLabel('Address')).toBeFocused()
+})
+
+test('a browser that stops can be started again, where it was', async ({ page, open }) => {
+  const backend = await open(answers)
+  await say(page, 'went', place)
+  await say(page, 'stopped', true)
+  await page.getByRole('button', { name: 'Start it again' }).click()
+  await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Open')).toEqual([['panes.Open', 'http://localhost:5173/']])
+  await expect(page.getByRole('alert')).toBeHidden()
+  expect(backend.calls.filter(([name]) => name === 'panes.Panes')).toHaveLength(2)
+  await expect(page.getByLabel('The page at 390 by 300')).toBeVisible()
+})
+
+test('says why a page did not open, and which pane crashed', async ({ page, open }) => {
+  await open({
+    ...answers,
+    'panes.Open': () => {
+      throw new Error('nothing answers at localhost:5173. Is its server running')
+    },
+  })
+  await page.getByLabel('Address').fill('localhost:5173')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('alert')).toContainText('othing answers at localhost:5173. Is its server running?')
+  await say(page, 'went', { ...place, crashed: true })
+  await expect(page.getByRole('figure').first().getByRole('status')).toHaveText('This page crashed. Reload to try again')
+})

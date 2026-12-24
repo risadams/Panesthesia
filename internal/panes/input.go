@@ -52,6 +52,9 @@ func (s *Service) Input(ctx context.Context, id int, events []Event) error {
 	if err != nil {
 		return err
 	}
+	if page.where.crashed.Load() {
+		return nil
+	}
 	page.settler.touch()
 	followed := s.sync.lead(id)
 	shrunk := page.told.shrunk()

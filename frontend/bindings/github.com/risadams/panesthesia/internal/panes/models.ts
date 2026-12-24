@@ -176,6 +176,30 @@ export interface Pane {
 }
 
 /**
+ * Place is where a pane is.
+ */
+export interface Place {
+    "pane": number;
+
+    /**
+     * Empty before anything has been opened.
+     */
+    "address": string;
+    "loading": boolean;
+
+    /**
+     * Whether there is somewhere to go back to.
+     */
+    "back": boolean;
+    "forward": boolean;
+
+    /**
+     * Whether its page has crashed. Loading it again helps.
+     */
+    "crashed": boolean;
+}
+
+/**
  * Question is something that a page waits for an answer to. When several panes ask the same, it is
  * one question, and its answer is for them all.
  */

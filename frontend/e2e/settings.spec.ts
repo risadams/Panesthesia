@@ -52,7 +52,7 @@ test('a pane stays as it was when a change fails', async ({ page, open }) => {
     },
   })
   await page.getByLabel('Settings of the 390 by 300 pane').click()
-  await first(page).getByLabel('Touch screen').uncheck()
+  await first(page).getByLabel('Touch screen').click()
   await expect(page.getByRole('alert')).toContainText("browser isn't running")
   await expect(first(page).getByLabel('Touch screen')).toBeChecked()
 })

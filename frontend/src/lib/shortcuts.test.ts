@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest'
+import { shortcut } from './shortcuts'
+
+const key = (name: string, held = '') =>
+  ({ key: name, altKey: held.includes('a'), ctrlKey: held.includes('c'), metaKey: held.includes('m'), shiftKey: held.includes('s') }) as KeyboardEvent
+
+describe('shortcut', () => {
+  it('knows the keys of a browser on Windows and Linux', () => {
+    const is = (name: string, held?: string) => shortcut(key(name, held), false)
+    expect([is('F6'), is('F6', 's'), is('F5'), is('F5', 'c'), is('r', 'c'), is('R', 'cs'), is('l', 'c'), is('ArrowLeft', 'a'), is('ArrowRight', 'a'), is('F4', 'a')]).toEqual([
+      'parts', 'parts', 'reload', 'fresh', 'reload', 'fresh', 'address', 'back', 'forward', 'system',
+    ])
+    // These are the page's. Control and Alt together type a character on many keyboards.
+    expect([is('r'), is('l', 'ca'), is('ArrowLeft'), is('ArrowLeft', 'c'), is('[', 'm'), is('F4')]).toEqual(Array(6).fill(undefined))
+  })
+
+  it('knows those of a Mac', () => {
+    const is = (name: string, held?: string) => shortcut(key(name, held), true)
+    expect([is('r', 'm'), is('R', 'ms'), is('l', 'm'), is('[', 'm'), is(']', 'm'), is('q', 'm')]).toEqual(['reload', 'fresh', 'address', 'back', 'forward', 'system'])
+    expect([is('ArrowLeft', 'a'), is('r', 'c'), is('c', 'm')]).toEqual([undefined, undefined, undefined])
+  })
+})

@@ -17,6 +17,7 @@ var pageScript string
 var (
 	errNoWorld = errors.New("no page has opened in the pane")
 	errStopped = errors.New("the page waits for an answer")
+	errCrashed = errors.New("the page has crashed")
 )
 
 // inWorld calls a function of page.js in the pane's page, and reads what it returns, or promises,
@@ -27,6 +28,9 @@ func (p *page) inWorld(ctx context.Context, function string, result any, argumen
 	p.worldMu.Unlock()
 	if place == "" {
 		return errNoWorld
+	}
+	if p.where.crashed.Load() {
+		return errCrashed
 	}
 	if p.stopped.Load() {
 		return errStopped

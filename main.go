@@ -36,6 +36,8 @@ func init() {
 	application.RegisterEvent[panes.Ask]("asked")
 	application.RegisterEvent[panes.Tip]("tipped")
 	application.RegisterEvent[panes.Question]("questioned")
+	application.RegisterEvent[panes.Place]("went")
+	application.RegisterEvent[bool]("stopped")
 }
 
 func main() {
@@ -59,6 +61,8 @@ func main() {
 					Asked:       func(ask panes.Ask) { app.Event.Emit("asked", ask) },
 					Questioned:  func(question panes.Question) { app.Event.Emit("questioned", question) },
 					ChooseFiles: func(files panes.Files) ([]string, error) { return chooseFiles(app, window, files) },
+					Went:        func(place panes.Place) { app.Event.Emit("went", place) },
+					Stopped:     func() { app.Event.Emit("stopped", true) },
 					Tipped:      func(tip panes.Tip) { app.Event.Emit("tipped", tip) },
 					Followed:    func(note panes.Note) { app.Event.Emit("followed", note) },
 				}),

@@ -1,0 +1,217 @@
+package panes
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+	"sync"
+	"sync/atomic"
+)
+
+// Place is where a pane is.
+type Place struct {
+	Pane    int    `json:"pane"`
+	Address string `json:"address"` // Empty before anything has been opened.
+	Loading bool   `json:"loading"`
+	Back    bool   `json:"back"` // Whether there is somewhere to go back to.
+	Forward bool   `json:"forward"`
+	Crashed bool   `json:"crashed"` // Whether its page has crashed. Loading it again helps.
+}
+
+// whereabouts keeps track of one pane's Place.
+type whereabouts struct {
+	loading, crashed atomic.Bool
+
+	mu    sync.Mutex
+	last  Place
+	busy  bool // Whether it is being found out,
+	again bool // and has to be once more after that.
+}
+
+// history is where a pane has been.
+type history struct {
+	Current int `json:"currentIndex"`
+	Entries []struct {
+		ID  int    `json:"id"`
+		URL string `json:"url"`
+		By  string `json:"transitionType"`
+	} `json:"entries"`
+}
+
+func (p *page) history(ctx context.Context) (history, error) {
+	var got history
+	err := p.Call(ctx, "Page.getNavigationHistory", nil, &got)
+	return got, err
+}
+
+// at returns the address of an entry, or nothing if there is none. The empty page that every pane
+// begins with is none.
+func (h history) at(i int) string {
+	if i < 0 || i >= len(h.Entries) || h.Entries[i].URL == "about:blank" {
+		return ""
+	}
+	return h.Entries[i].URL
+}
+
+// watch follows where a pane goes, whoever takes it there.
+func (s *Service) watch(ctx context.Context, p *page) error {
+	ofPage := func(params json.RawMessage) bool {
+		var event struct {
+			ID    string `json:"frameId"`
+			Frame struct {
+				ID string `json:"id"`
+			} `json:"frame"`
+		}
+		return json.Unmarshal(params, &event) == nil && (event.ID == p.Frame() || event.Frame.ID == p.Frame())
+	}
+	for event, change := range map[string]func(){
+		"Page.frameStartedLoading":     func() { p.where.loading.Store(true) },
+		"Page.frameStoppedLoading":     func() { p.where.loading.Store(false) },
+		"Page.frameNavigated":          func() { p.where.crashed.Store(false) },
+		"Page.navigatedWithinDocument": func() {},
+	} {
+		p.On(event, func(params json.RawMessage) {
+			if ofPage(params) {
+				change()
+				s.locate(p)
+			}
+		})
+	}
+	p.On("Inspector.targetCrashed", func(json.RawMessage) {
+		p.where.crashed.Store(true)
+		p.where.loading.Store(false)
+		p.stopped.Store(false)
+		s.withdraw(p, "alert", "confirm", "prompt", "leave", "sign-in")
+		s.locate(p)
+	})
+	return p.Call(ctx, "Inspector.enable", nil, nil)
+}
+
+// locate finds out where a pane is, and tells the window if that is news. It returns at once.
+func (s *Service) locate(p *page) {
+	w := &p.where
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.again = true
+	if w.busy {
+		return
+	}
+	w.busy = true
+	go func() {
+		for {
+			w.mu.Lock()
+			if !w.again {
+				w.busy = false
+				w.mu.Unlock()
+				return
+			}
+			w.again = false
+			if w.crashed.Load() {
+				// It is where it was, and asking a page that has crashed can take for ever.
+				if now := w.last; !now.Crashed {
+					now.Crashed, now.Loading = true, false
+					w.last = now
+					s.say(func() { s.tell.Went(now) })
+				}
+				w.mu.Unlock()
+				continue
+			}
+			w.mu.Unlock()
+
+			ctx, cancel := context.WithTimeout(context.Background(), describing)
+			been, err := p.history(ctx)
+			cancel()
+			if err != nil {
+				continue // The browser has gone, or something else has happened.
+			}
+			if w.crashed.Load() {
+				continue // It has since.
+			}
+			now := Place{
+				Pane: p.id, Address: been.at(been.Current), Back: been.at(been.Current-1) != "", Forward: been.at(been.Current+1) != "",
+				Loading: w.loading.Load(),
+			}
+			w.mu.Lock()
+			news := now != w.last
+			w.last = now
+			w.mu.Unlock()
+			if news {
+				s.say(func() { s.tell.Went(now) })
+			}
+		}
+	}()
+}
+
+// Go takes the panes "back" or "forward", or has them "reload", load everything "fresh", or
+// "stop" loading. Those that are synced go together, and one that is on its own goes alone.
+func (s *Service) Go(ctx context.Context, where string) error {
+	s.mu.Lock()
+	pages := s.pages
+	s.mu.Unlock()
+	s.sync.mu.Lock()
+	apart, used := s.sync.apart, s.sync.leader
+	s.sync.mu.Unlock()
+	failures := make(chan error, len(pages))
+	count := 0
+	for id, page := range pages {
+		if apart[used] && id != used || !apart[used] && apart[id] {
+			continue
+		}
+		count++
+		go func() { failures <- page.travel(ctx, where) }()
+	}
+	var failed error
+	for range count {
+		failed = errors.Join(failed, <-failures)
+	}
+	return failed
+}
+
+func (p *page) travel(ctx context.Context, where string) error {
+	step := 0
+	switch where {
+	case "back":
+		step = -1
+	case "forward":
+		step = 1
+	case "reload":
+		return p.reload(ctx, false)
+	case "fresh":
+		return p.reload(ctx, true)
+	case "stop":
+		return p.Call(ctx, "Page.stopLoading", nil, nil)
+	default:
+		return fmt.Errorf("a pane can't go %q", where)
+	}
+	been, err := p.history(ctx)
+	if err != nil || been.at(been.Current+step) == "" {
+		return err
+	}
+	return p.Call(ctx, "Page.navigateToHistoryEntry", map[string]any{"entryId": been.Entries[been.Current+step].ID}, nil)
+}
+
+// failure says why a page didn't open, given the browser's name for it.
+func failure(problem, address string) error {
+	host := address
+	if parsed, err := url.Parse(address); err == nil {
+		host = parsed.Host
+	}
+	switch name := strings.TrimPrefix(problem, "net::"); {
+	case name == "ERR_CONNECTION_REFUSED":
+		return fmt.Errorf("nothing answers at %s. Is its server running", host)
+	case name == "ERR_NAME_NOT_RESOLVED":
+		return fmt.Errorf("there is no site called %s", host)
+	case name == "ERR_INTERNET_DISCONNECTED":
+		return errors.New("this computer isn't connected to the internet")
+	case name == "ERR_CONNECTION_TIMED_OUT" || name == "ERR_TIMED_OUT":
+		return fmt.Errorf("%s took too long to answer", host)
+	case name == "ERR_SSL_PROTOCOL_ERROR":
+		return fmt.Errorf("%s doesn't answer over https. Try http://%s", host, host)
+	case strings.HasPrefix(name, "ERR_CERT_"):
+		return fmt.Errorf("the certificate of %s isn't one that this computer trusts (%s)", host, name)
+	}
+	return fmt.Errorf("the page didn't open (%s)", problem)
+}
