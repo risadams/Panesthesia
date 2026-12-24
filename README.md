@@ -9,6 +9,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 ## What works
 
 - **As many panes as you need,** down to none. Add phones, tablets, desktops or any size of your own, wrapped or in a row, at a zoom that shows them all. Scroll, press, hover or type in one and the others follow, by what is on the page and not by where it is. Any pane can go on its own.
+- **Nothing lost by a slip.** A pane that you removed comes back where it was, with its settings. Ctrl Shift T does it, and so does the strip at the bottom.
 - **The widths that matter.** Each pane has a ruler, at the pane's own scale, which marks where the site's own CSS changes. Press a mark to add a pane there, or drag the ruler's end to resize the pane.
 - **As you left it.** The next launch has the same panes, page, layout, zoom, open tool and watched folder, with the window where it was.
 - **Recent addresses.** The address field offers the last ten you opened. They stay on your computer, and one press clears them.

@@ -2,8 +2,10 @@ package panes
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -236,6 +238,53 @@ func TestWhatThePaneWithFocusDidIsMadeUpFor(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(ctx, t, "and leaves it", func() bool { return ask(ctx, t, s, 2, colour) == `"rgb(0, 0, 0)"` })
+}
+
+func TestAPaneThatWasRemovedComesBack(t *testing.T) {
+	ctx, s, _ := running(t)
+	site := beating(t)
+	if _, err := s.Open(ctx, site+"/shop"); err != nil {
+		t.Fatal(err)
+	}
+	at(ctx, t, s, 1, "/shop")
+	at(ctx, t, s, 2, "/shop")
+	s.mu.Lock()
+	second, last := s.panes[1], s.panes[5]
+	s.mu.Unlock()
+	second.Scheme = "dark"
+	for _, id := range []int{2, 6} {
+		if err := s.Remove(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, step := range []struct {
+		pane       Pane
+		at, id     int
+		where, now string
+		order      []int
+	}{
+		{last, 99, 7, "", "/shop", []int{1, 3, 4, 5, 7}}, // There are fewer by now.
+		{second, 1, 8, site + "/hours", "/hours", []int{1, 8, 3, 4, 5, 7}},
+	} {
+		back, err := s.Restore(ctx, step.pane, step.at, step.where)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if back.ID != step.id || back.Width != step.pane.Width || back.Scheme != step.pane.Scheme {
+			t.Errorf("%+v came back as %+v", step.pane, back)
+		}
+		at(ctx, t, s, back.ID, step.now)
+		if got := s.ids(); !slices.Equal(got, step.order) {
+			t.Errorf("the panes are %v, not %v", got, step.order)
+		}
+	}
+	if got := ask(ctx, t, s, 8, "innerWidth + ' ' + matchMedia('(prefers-color-scheme: dark)').matches"); got != fmt.Sprintf(`"%d true"`, second.Width) {
+		t.Errorf("the second is %s", got)
+	}
+	at(ctx, t, s, 1, "/shop") // One that comes back elsewhere takes nobody along.
+	if _, err := s.Restore(ctx, second, 1, "file:///C:/secret.txt"); err == nil {
+		t.Error("a pane came back to a file")
+	}
 }
 
 func TestAPaneIsAddedAndRemovedWithFocus(t *testing.T) {

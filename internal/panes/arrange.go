@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"time"
 )
@@ -43,6 +44,25 @@ var errNotRunning = errors.New("the browser isn't running")
 // Add opens another pane where the others are, and returns it with its number. Its ID is ignored.
 // While there is focus on one pane, the new one takes it.
 func (s *Service) Add(ctx context.Context, pane Pane) (Pane, error) {
+	return s.put(ctx, pane, math.MaxInt, "")
+}
+
+// Restore opens a pane again that was removed, with a number of its own, where it was among the others:
+// `at` is how many come before it. It goes to the address given, or to where the others are if that is
+// empty.
+func (s *Service) Restore(ctx context.Context, pane Pane, at int, where string) (Pane, error) {
+	if where != "" {
+		full, err := address(where)
+		if err != nil {
+			return Pane{}, err
+		}
+		where = full
+	}
+	return s.put(ctx, pane, at, where)
+}
+
+// put does what Add and Restore say.
+func (s *Service) put(ctx context.Context, pane Pane, at int, address string) (Pane, error) {
 	if err := pane.check(); err != nil {
 		return Pane{}, err
 	}
@@ -63,7 +83,9 @@ func (s *Service) Add(ctx context.Context, pane Pane) (Pane, error) {
 	if err != nil {
 		return Pane{}, fmt.Errorf("opening a pane: %w", err)
 	}
-	address := s.common()
+	if address == "" {
+		address = s.common()
+	}
 	s.styles.share(pane.ID, s.ids(), Site(address))
 	s.mu.Lock()
 	if s.browser != browser {
@@ -74,7 +96,7 @@ func (s *Service) Add(ctx context.Context, pane Pane) (Pane, error) {
 	pages := maps.Clone(s.pages)
 	pages[pane.ID] = opened
 	s.pages = pages
-	s.panes = append(slices.Clone(s.panes), pane)
+	s.panes = slices.Insert(slices.Clone(s.panes), min(max(at, 0), len(s.panes)), pane)
 	s.mu.Unlock()
 	s.keep()
 	if address != "" {
