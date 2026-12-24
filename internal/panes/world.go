@@ -127,6 +127,13 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		p.world = made.Context.ID
 		p.worldMu.Unlock()
 		p.arrived()
+		if s.styles.has(p.id) {
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), describing)
+				defer cancel()
+				_, _ = s.dress(ctx, p, 0)
+			}()
+		}
 		s.asked(p, Ask{}) // What an earlier page asked for is gone with it.
 		if s.sync.leads(p.id) {
 			s.say(func() { s.tell.Tipped(Tip{Pane: p.id}) })

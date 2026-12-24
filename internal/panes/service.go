@@ -51,6 +51,7 @@ type Service struct {
 	sync    following
 
 	questions questions
+	styles    styles
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
 	sayMu sync.Mutex
@@ -86,6 +87,8 @@ type page struct {
 	where   whereabouts
 	stopped atomic.Bool // Whether its page waits for an answer, and does nothing until then.
 	signing signing
+
+	dressing sync.Mutex // Held while it is given CSS that is being tried.
 
 	worldMu sync.Mutex
 	world   string // The browser's name for where page.js runs in the page that is open.
@@ -340,32 +343,10 @@ func (p *page) still(ctx context.Context) ([]byte, error) {
 	if width == 0 {
 		return nil, nil
 	}
-	var metrics struct {
-		View struct {
-			X     float64 `json:"pageX"`
-			Y     float64 `json:"pageY"`
-			Scale float64 `json:"scale"`
-		} `json:"cssVisualViewport"`
-	}
-	if err := p.Call(ctx, "Page.getLayoutMetrics", nil, &metrics); err != nil {
-		return nil, err
-	}
-	shrunk := metrics.View.Scale
-	if shrunk <= 0 {
-		shrunk = 1
-	}
-	var picture struct {
-		Data []byte `json:"data"`
-	}
-	err := p.Call(ctx, "Page.captureScreenshot", map[string]any{
+	return p.capture(ctx, pane, float64(width)/float64(pane.Width), map[string]any{
 		"format":           "png",
 		"optimizeForSpeed": true, // A little larger, and half the time.
-		"clip": map[string]any{
-			"x": metrics.View.X, "y": metrics.View.Y, "width": float64(pane.Width) / shrunk, "height": float64(pane.Height) / shrunk,
-			"scale": float64(width) / float64(pane.Width) * shrunk,
-		},
-	}, &picture)
-	return picture.Data, err
+	})
 }
 
 // ServiceShutdown stops the browser when the app quits.

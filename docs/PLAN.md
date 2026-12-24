@@ -85,7 +85,7 @@ How the steps run:
 | **Emulation** | Size, touch, dark mode, reduced motion and user agent are set separately for each pane | What can't be set for one pane is set for all, and says so |
 | **Agent** | Claude Code opens a page, reads every pane, and tries a CSS change the user can keep or undo | The tools shrink to reading only until it's safe |
 
-Streaming came first, because the other three are built on it. It passed on 2026-12-23 ([the proof](research/streaming-proof.md)), and so did syncing ([the proof](research/syncing-proof.md)) and emulation ([the proof](research/emulation-proof.md)).
+Streaming came first, because the other three are built on it. It passed on 2026-12-23 ([the proof](research/streaming-proof.md)), and so did syncing ([the proof](research/syncing-proof.md)), emulation ([the proof](research/emulation-proof.md)) and the agent ([the proof](research/agent-proof.md)).
 
 ## House rules
 

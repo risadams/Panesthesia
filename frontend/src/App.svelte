@@ -3,7 +3,9 @@
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
   import { Service as Panes, type Ask, type Pane, type Place, type Question, type Tip } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
+  import Agent from './lib/Agent.svelte'
   import PaneView from './lib/PaneView.svelte'
   import Questions from './lib/Questions.svelte'
   import { onMac, shortcut } from './lib/shortcuts'
@@ -24,7 +26,8 @@
   let entry = $state<'none' | 'typing' | 'asked'>('none')
   $effect(() =>
     Events.On('went', ({ data }) => {
-      if (entry === 'asked' && data.pane === place?.pane && data.address !== place.address) entry = 'none'
+      // The first that is heard of may be a pane that has already got there.
+      if (entry === 'asked' && data.pane === (place?.pane ?? data.pane) && data.address !== (place?.address ?? '')) entry = 'none'
       places[data.pane] = data
     }),
   )
@@ -98,6 +101,19 @@
 
   let question = $state.raw<Question>()
   $effect(() => Events.On('questioned', ({ data }) => void (question = data.kind ? data : undefined)))
+
+  let agent = $state.raw<State>()
+  let agentShows = $state(false)
+  $effect(() => {
+    const stop = Events.On('agent', ({ data }) => void (agent = data))
+    void AgentService.State().then((state) => (agent ??= state))
+    return stop
+  })
+
+  function attempt(work: Promise<unknown>) {
+    problem = ''
+    work.catch((error: unknown) => (problem = reason(error)))
+  }
 
   function sync(all: Pane[]) {
     return () => {
@@ -187,6 +203,10 @@
     </label>
     <label><input type="checkbox" bind:checked={together} /> Sync panes</label>
   </form>
+  {#if agent}
+    <button aria-expanded={agentShows} onclick={() => (agentShows = !agentShows)}>Agent{agent.on ? `: ${agent.agent || 'waiting'}` : ''}</button>
+    {#if agent.on && !agentShows}<button onclick={() => attempt(AgentService.Stop())}>Stop the agent</button>{/if}
+  {/if}
   {#await version then value}
     <small>Version {value}</small>
   {:catch}
@@ -199,6 +219,20 @@
   {#key id}
     <Questions {question} answer={(answer) => void Panes.Answer(id, answer)} />
   {/key}
+{/if}
+
+{#if agent?.wants}
+  {@const { id, site, address } = agent.wants}
+  <section role="alert">
+    <p>{agent.agent} wants to open {site} in the panes. It could then read what you see there.</p>
+    <p>{address}</p>
+    <button onclick={() => attempt(AgentService.Allow(id, true))}>Allow</button>
+    <button onclick={() => attempt(AgentService.Allow(id, false))}>Don't allow</button>
+  </section>
+{/if}
+
+{#if agent && agentShows}
+  <Agent {agent} {attempt} close={() => (agentShows = false)} />
 {/if}
 
 {#if stopped}

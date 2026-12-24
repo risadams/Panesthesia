@@ -160,6 +160,11 @@ jobs:
         # runners have no gcc.
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then go test ./...; else go test -race ./...; fi
+      # The runner has Chrome, or Edge, for the panes and to show the page in.
+      - name: The complete app
+        if: runner.os != 'macOS'
+        working-directory: frontend
+        run: npm run test:whole
       # Lint findings are the same on every OS, so one run is enough.
       - if: runner.os == 'Linux'
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0

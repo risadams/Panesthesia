@@ -13,7 +13,8 @@
     "icons": "node scripts/icons.mjs",
     "test": "vitest run",
     "test:browser": "playwright test --project=chromium",
-    "test:browser:webkit": "playwright test --project=webkit"
+    "test:browser:webkit": "playwright test --project=webkit",
+    "test:whole": "playwright test --config playwright.whole.config.ts"
   },
   "dependencies": {
     "@wailsio/runtime": "3.1.0",

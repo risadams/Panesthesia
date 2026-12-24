@@ -40,6 +40,15 @@ test('the address follows the pane that is used, but never what is being typed',
   await expect(address).toHaveValue('https://www.example.com/')
 })
 
+test("the address becomes the page's own, even if that is the first thing the panes say", async ({ page, open }) => {
+  await open({ ...answers, 'panes.Open': (address: string) => `http://${address}` })
+  await page.getByLabel('Address').fill('localhost:5173')
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Address')).toHaveValue('http://localhost:5173')
+  await say(page, 'went', place)
+  await expect(page.getByLabel('Address')).toHaveValue('http://localhost:5173/')
+})
+
 test('back, forward, reload and stop, with buttons and keys', async ({ page, open }) => {
   const backend = await open(answers)
   const gone = () => backend.calls.filter(([name]) => name === 'panes.Go').map(([, where]) => where)

@@ -7,11 +7,15 @@ import type { Events } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import type * as agent$0 from "../../../../risadams/panesthesia/internal/agent/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import type * as panes$0 from "../../../../risadams/panesthesia/internal/panes/models.js";
 
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "agent": agent$0.State;
             "asked": panes$0.Ask;
             "followed": panes$0.Note;
             "questioned": panes$0.Question;
