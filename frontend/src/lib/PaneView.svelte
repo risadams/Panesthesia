@@ -2,7 +2,7 @@
   import { devicePixelRatio } from 'svelte/reactivity/window'
   import { Service as Panes, type Ask, type Pane, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import { painter, type Picture } from './frames'
-  import { across } from './layout'
+  import { across, ROOMY } from './layout'
   import { inputQueue, newestOnly, pointerEvent, type PaneEvent } from './input'
   import { nameOf } from './devices'
   import Icon from './Icon.svelte'
@@ -21,6 +21,8 @@
     /** Where the site that is open changes. */
     turns: Turn[]
     resize: (width: number) => void
+    /** Makes it this much wider than it is, or is about to be. */
+    widen: (by: number) => void
     /** Says when its ruler is taken hold of, and when it is let go of. */
     hold: (on: boolean) => void
     /** Adds a pane of a width. */
@@ -58,7 +60,7 @@
     remove: () => void
   }
 
-  let { pane, zoom, lies, turns, resize, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, alone, focus, remove }: Props = $props()
+  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -205,7 +207,7 @@
   }
 </script>
 
-<figure id="pane-{pane.id}" class:alone class:picked class:crashed class:wide={wide > 0} class:held={lies !== pane.width} style:width={alone ? undefined : `${room}px`}>
+<figure id="pane-{pane.id}" class:alone class:picked class:crashed class:wide={wide > 0} class:held={lies !== pane.width} class:tight={room < ROOMY} style:width={alone ? undefined : `${room}px`}>
   {#if !alone}
     <figcaption>
       <strong title={name}>{name}</strong>
@@ -233,6 +235,7 @@
         scale={pixels.width / density / pane.width}
         {turns}
         {resize}
+        {widen}
         hold={(on) => {
           if (on) use()
           hold(on)
@@ -315,6 +318,18 @@
   .tools {
     display: flex;
     margin-inline-start: auto;
+  }
+
+  /* A narrow pane's buttons lie over its name, and only while they are wanted. */
+  .tight .tools {
+    position: absolute;
+    inset-inline-end: 0;
+    background: var(--paper);
+    box-shadow: -8px 0 8px var(--paper);
+  }
+
+  .tight:not(.picked) figcaption:not(:hover, :focus-within, :has(:global(details[open]))) .tools {
+    opacity: 0;
   }
 
   .tools [aria-pressed='true'] {

@@ -10,9 +10,9 @@ describe('the canvas', () => {
   })
 
   it('wraps panes to the room there is', () => {
-    expect(pack([phone, phone, phone], 0.5, 1000, false)).toEqual({ width: 660, height: 472 })
-    expect(pack([phone, phone, phone], 0.5, 640, false)).toEqual({ width: 432, height: 944 })
-    expect(pack([phone, phone, phone], 0.5, 640, true)).toEqual({ width: 660, height: 472 })
+    expect(pack([phone, phone, phone], 0.5, 1000, false)).toEqual({ width: 648, height: 472 })
+    expect(pack([phone, phone, phone], 0.5, 640, false)).toEqual({ width: 424, height: 944 })
+    expect(pack([phone, phone, phone], 0.5, 640, true)).toEqual({ width: 648, height: 472 })
     expect(pack([], 1, 640, false)).toEqual({ width: 0, height: 0 })
   })
 

@@ -9,6 +9,8 @@
     /** Where the site that is open changes. */
     turns: Turn[]
     resize: (width: number) => void
+    /** Makes it this much wider than it is, or is about to be. */
+    widen: (by: number) => void
     /** Says when its end is taken hold of, and when it is let go of. */
     hold: (on: boolean) => void
     add: (width: number) => void
@@ -16,7 +18,7 @@
     look: () => void
   }
 
-  const { pane, scale, turns, resize, hold, add, look }: Props = $props()
+  const { pane, scale, turns, resize, widen, hold, add, look }: Props = $props()
 
   const passed = $derived(turns.filter(({ width }) => width <= pane.width))
   const step = $derived(steps(scale))
@@ -51,7 +53,7 @@
     const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key]
     if (!step || event.altKey || event.ctrlKey || event.metaKey) return
     event.preventDefault()
-    resize(pane.width + step * (event.shiftKey ? 10 : 1))
+    widen(step * (event.shiftKey ? 10 : 1))
   }
 </script>
 

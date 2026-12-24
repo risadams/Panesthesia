@@ -151,3 +151,17 @@ test("a pane's settings lie over the panes beside it", async ({ page, open }) =>
   })
   expect(covered).toEqual([])
 })
+
+test("a narrow pane's buttons lie over its name while they are wanted", async ({ page, open }) => {
+  await open({ ...answers, 'panes.Panes': Array.from({ length: 6 }, (_, i) => ({ ...phone, id: i + 1 })) })
+  await page.setViewportSize({ width: 1280, height: 420 })
+  const [first, second] = [page.getByRole('figure').nth(0), page.getByRole('figure').nth(1)]
+  const seen = (figure: typeof first) => figure.locator('.tools').evaluate((tools) => getComputedStyle(tools).opacity)
+  await expect.poll(() => seen(second)).toBe('0')
+  await second.locator('figcaption').hover()
+  expect(await seen(second)).toBe('1')
+  await first.getByLabel(/^Focus on/).focus()
+  expect(await seen(first)).toBe('1')
+  await second.getByLabel(/^Remove/).click()
+  await expect(canvases(page)).toHaveCount(5)
+})

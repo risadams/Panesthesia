@@ -135,9 +135,15 @@
     return changing
   }
 
-  const resizing = newestOnly(({ id, width }: { id: number; width: number }) => change(id, { width }))
+  // The width that a pane is being given, which the next press of a key goes on from.
+  let going: { id: number; width: number } | undefined
+  const resizing = newestOnly(async (to: { id: number; width: number }) => {
+    await change(to.id, { width: to.width })
+    if (going === to) going = undefined
+  })
   function resize(id: number, width: number) {
-    resizing({ id, width: Math.min(4000, Math.max(200, width)) })
+    going = { id, width: Math.min(4000, Math.max(200, width)) }
+    resizing(going)
   }
 
   async function add(wanted: Wanted) {
@@ -582,6 +588,7 @@
                 lies={held?.id === pane.id ? held.width : pane.width}
                 {turns}
                 resize={(width) => resize(pane.id, width)}
+                widen={(by) => resize(pane.id, (going?.id === pane.id ? going : pane).width + by)}
                 hold={(on) => (held = on ? { ...pane } : undefined)}
                 add={(width) => void add(ownSize(width, 900))}
                 look={() => void look()}

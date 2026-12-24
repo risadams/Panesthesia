@@ -32,11 +32,19 @@
   }
 
   // The newest is in sight, unless someone has scrolled up to read.
-  let list: HTMLElement
-  let reading = $state(false)
-  $effect(() => {
+  let list: HTMLElement | undefined
+  let tall = $state(0)
+  let reading = false
+  const look = () => {
+    if (list) reading = list.scrollHeight - list.scrollTop - list.clientHeight > 24
+  }
+  $effect.pre(() => {
     void shown
-    if (!reading) list.scrollTop = list.scrollHeight
+    look() // The browser says that it was scrolled a little later, and that may be too late.
+  })
+  $effect(() => {
+    void [shown, tall]
+    if (!reading) list?.scrollTo(0, list.scrollHeight)
   })
 
   let script = $state('')
@@ -47,7 +55,7 @@
     if (!script.trim()) return
     if (been.at(-1) !== script) been.push(script)
     at = been.length
-    reading = false
+    list?.scrollTo(0, list.scrollHeight)
     attempt(Panes.Run(script))
     script = ''
   }
@@ -72,7 +80,7 @@
   {/snippet}
   <!-- It can be scrolled with the keys, so it has to be somewhere they can go. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <div class="lines" role="log" aria-label="What the pages say" tabindex="0" bind:this={list} onscroll={() => (reading = list.scrollHeight - list.scrollTop - list.clientHeight > 24)}>
+  <div class="lines" role="log" aria-label="What the pages say" tabindex="0" bind:this={list} bind:clientHeight={tall} onscroll={look}>
     {#each shown as line (line.id)}
       <div class="line {line.kind}">
         <span class="kind">{KINDS[line.kind] ?? line.kind}</span>

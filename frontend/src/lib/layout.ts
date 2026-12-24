@@ -5,8 +5,9 @@ export const GAP = 24
 /** The room above a pane for its caption and its ruler, and below it for the next one. */
 export const CAPTION = 52
 export const BELOW = 20
-/** The narrowest that a pane's caption can be. */
-export const NARROWEST = 204
+/** The narrowest that a pane's caption can be, and the narrowest with room for its buttons too. */
+export const NARROWEST = 116
+export const ROOMY = 204
 
 export interface Size {
   width: number
