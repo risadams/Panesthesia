@@ -1,6 +1,6 @@
 <script lang="ts">
   import { devicePixelRatio } from 'svelte/reactivity/window'
-  import { Service as Panes, type Ask, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Pane, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import { painter, type Picture } from './frames'
   import { across } from './layout'
   import { inputQueue, newestOnly, pointerEvent, type PaneEvent } from './input'
@@ -8,6 +8,7 @@
   import Icon from './Icon.svelte'
   import PaneSettings from './PaneSettings.svelte'
   import Picker from './Picker.svelte'
+  import Ruler from './Ruler.svelte'
   import Suggestions from './Suggestions.svelte'
   import { takeTyping } from './typing'
 
@@ -15,6 +16,17 @@
     pane: Pane
     /** How large the pane is drawn: 1 is a CSS pixel of the page for each one of the window. */
     zoom: number
+    /** How wide the canvas takes the pane to be, which stays as it was while its ruler is dragged. */
+    lies: number
+    /** Where the site that is open changes. */
+    turns: Turn[]
+    resize: (width: number) => void
+    /** Says when its ruler is taken hold of, and when it is let go of. */
+    hold: (on: boolean) => void
+    /** Adds a pane of a width. */
+    add: (width: number) => void
+    /** Looks again at where the site changes. */
+    look: () => void
     /** Asks for this pane's pictures. What it returns stops them. */
     pictures: (pane: number, show: (picture: Picture) => void) => () => void
     /** Whether the panes are synced at all. */
@@ -46,7 +58,7 @@
     remove: () => void
   }
 
-  let { pane, zoom, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, alone, focus, remove }: Props = $props()
+  let { pane, zoom, lies, turns, resize, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -88,6 +100,7 @@
   const density = $derived(devicePixelRatio.current ?? 1)
   const name = $derived(nameOf(pane))
   const pixels = $derived({ width: Math.round(pane.width * zoom * density), height: Math.round(pane.height * zoom * density) })
+  const room = $derived(Math.max(across({ ...pane, width: lies }, zoom), Math.round(lies * zoom * density) / density))
 
   // The browser makes pictures for the size they are drawn, and none for a pane out of sight.
   const show = $derived.by(() => {
@@ -192,7 +205,7 @@
   }
 </script>
 
-<figure id="pane-{pane.id}" class:alone class:picked class:crashed class:wide={wide > 0} style:width={alone ? undefined : `${Math.max(across(pane, zoom), pixels.width / density)}px`}>
+<figure id="pane-{pane.id}" class:alone class:picked class:crashed class:wide={wide > 0} class:held={lies !== pane.width} style:width={alone ? undefined : `${room}px`}>
   {#if !alone}
     <figcaption>
       <strong title={name}>{name}</strong>
@@ -213,39 +226,55 @@
       </span>
     </figcaption>
   {/if}
-  <div class="glass" style:width="{pixels.width / density}px">
-    <canvas
-      bind:this={canvas}
-      width="1"
-      height="1"
-      style:height="{pixels.height / density}px"
-      aria-label="The page at {pane.width} by {pane.height}"
-      onpointermove={(event) => pass('move', event)}
-      onpointerdown={press}
-      onpointerup={release}
-      onpointercancel={() => (held = false)}
-      title={tip || undefined}
-      onwheel={wheel}
-      oncontextmenu={(event) => event.preventDefault()}
-    ></canvas>
-    <textarea
-      bind:this={field}
-      data-stop
-      style:left="{typing.x}px"
-      style:top="{typing.y}px"
-      aria-label="Typing for the {pane.width} by {pane.height} pane. F6 leaves it."
-      autocomplete="off"
-      autocapitalize="off"
-      spellcheck="false"
-    ></textarea>
-    {#if ask?.kind === 'suggestions'}
-      <Suggestions {ask} {zoom} at={suggested} choose={take} />
-    {:else if ask}
-      {#key ask}
-        <Picker {ask} {zoom} {held} {choose} done={close} />
-      {/key}
+  <div class="frame" style:width="{pixels.width / density}px">
+    {#if !alone}
+      <Ruler
+        {pane}
+        scale={pixels.width / density / pane.width}
+        {turns}
+        {resize}
+        hold={(on) => {
+          if (on) use()
+          hold(on)
+        }}
+        {add}
+        {look}
+      />
     {/if}
-    <span class="status" role="status">{status}</span>
+    <div class="glass">
+      <canvas
+        bind:this={canvas}
+        width="1"
+        height="1"
+        style:height="{pixels.height / density}px"
+        aria-label="The page at {pane.width} by {pane.height}"
+        onpointermove={(event) => pass('move', event)}
+        onpointerdown={press}
+        onpointerup={release}
+        onpointercancel={() => (held = false)}
+        title={tip || undefined}
+        onwheel={wheel}
+        oncontextmenu={(event) => event.preventDefault()}
+      ></canvas>
+      <textarea
+        bind:this={field}
+        data-stop
+        style:left="{typing.x}px"
+        style:top="{typing.y}px"
+        aria-label="Typing for the {pane.width} by {pane.height} pane. F6 leaves it."
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+      ></textarea>
+      {#if ask?.kind === 'suggestions'}
+        <Suggestions {ask} {zoom} at={suggested} choose={take} />
+      {:else if ask}
+        {#key ask}
+          <Picker {ask} {zoom} {held} {choose} done={close} />
+        {/key}
+      {/if}
+      <span class="status" role="status">{status}</span>
+    </div>
   </div>
   {#if wide > 0 && !alone}<p class="note" title="The page is {wide} wide">Scrolls sideways</p>{/if}
 </figure>
@@ -260,8 +289,9 @@
     margin: 0;
   }
 
-  /* Its settings lie over the panes after it. */
-  figure:has(:global(details[open])) {
+  /* Its settings lie over the panes after it. So does the pane itself, while it is made wider. */
+  figure:has(:global(details[open])),
+  .held {
     z-index: 5;
   }
 
@@ -271,7 +301,7 @@
     align-items: center;
     gap: 6px;
     height: 24px;
-    margin-block-end: 8px;
+    margin-block-end: 4px;
     white-space: nowrap;
   }
 
@@ -310,17 +340,21 @@
     padding: 2px 8px;
   }
 
+  .frame,
   .glass {
     position: relative;
+  }
+
+  .frame {
     outline: 1px solid var(--edge);
   }
 
-  .alone .glass {
+  .alone .frame {
     outline: 0;
   }
 
   /* The ink that runs out of the pane that is used. */
-  .picked:not(.alone) .glass::before {
+  .picked:not(.alone) .frame::before {
     position: absolute;
     z-index: -1;
     inset: -28px -24px -20px;
@@ -332,18 +366,18 @@
     pointer-events: none;
   }
 
-  .picked:not(.alone) .glass,
-  .glass:focus-within {
+  .picked:not(.alone) .frame,
+  .frame:has(.glass:focus-within) {
     outline: 3px solid var(--rose);
   }
 
-  .alone .glass:focus-within {
+  .alone .frame:has(.glass:focus-within) {
     outline: 0;
   }
 
-  .crashed .glass,
-  .wide:not(.alone) .glass,
-  .wide:not(.alone) .glass:focus-within {
+  .crashed .frame,
+  .wide:not(.alone) .frame,
+  .wide:not(.alone) .frame:has(.glass:focus-within) {
     outline: 3px dashed var(--wrong);
   }
 

@@ -5,12 +5,14 @@
     add: (wanted: Wanted) => void
     /** The widths at which the site that is open changes. */
     turns: number[]
+    /** Whether a site is open at all. */
+    open: boolean
     /** Removes every pane but the one that was used last. Missing if there is nothing to remove. */
     keepOne?: () => void
     close: () => void
   }
 
-  const { add, turns, keepOne, close }: Props = $props()
+  const { add, turns, open, keepOne, close }: Props = $props()
 
   let width = $state(1100)
   let height = $state(800)
@@ -38,12 +40,14 @@
 
 <svelte:window onpointerdown={leave} onkeydown={(event) => event.key === 'Escape' && close()} />
 
-<div class="menu" style:width="{(DEVICES.length + (turns.length > 0 ? 1 : 0)) * 240}px" role="dialog" aria-label="Add a pane" bind:this={menu} {@attach take}>
-  {#if turns.length > 0}
+<div class="menu" style:width="{(DEVICES.length + (open ? 1 : 0)) * 240}px" role="dialog" aria-label="Add a pane" bind:this={menu} {@attach take}>
+  {#if open}
     <section>
       <h3>Where the site changes</h3>
       {#each turns.slice(0, 6) as width (width)}
         <button onclick={() => add(ownSize(width, 900))}>From {width} <span class="number">{width} × 900</span></button>
+      {:else}
+        <p>This page's CSS has no breakpoints.</p>
       {/each}
     </section>
   {/if}
@@ -87,6 +91,11 @@
   h3 {
     margin-block-end: 4px;
     color: var(--teal);
+  }
+
+  p {
+    padding-inline: 12px;
+    color: var(--quiet);
   }
 
   section button {

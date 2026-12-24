@@ -1,187 +1,199 @@
 <script lang="ts">
   import type { Pane, Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
-  import { nameOf } from './devices'
-  import { scale } from './ruler'
+  import { spell, steps } from './ruler'
 
   interface Props {
-    panes: Pane[]
-    /** The pane that was used last. */
-    used?: number
+    pane: Pane
+    /** How many of the window's pixels one of the page's is drawn as. */
+    scale: number
     /** Where the site that is open changes. */
     turns: Turn[]
-    /** Whether a site is open at all. */
-    open: boolean
-    pick: (id: number) => void
-    resize: (pane: Pane, width: number) => void
+    resize: (width: number) => void
+    /** Says when its end is taken hold of, and when it is let go of. */
+    hold: (on: boolean) => void
     add: (width: number) => void
     /** Looks again at where the site changes, which it may have been told otherwise meanwhile. */
     look: () => void
   }
 
-  const { panes, used, turns, open, pick, resize, add, look }: Props = $props()
+  const { pane, scale, turns, resize, hold, add, look }: Props = $props()
 
-  let ruler: HTMLElement
-  let room = $state(0)
-  // While one is dragged the scale stays, or it would run from under the pointer.
-  let held = $state.raw<{ id: number; scale: ReturnType<typeof scale> }>()
-  const now = $derived(held?.scale ?? scale([...panes, ...turns].map(({ width }) => width)))
-  const left = (width: number) => `${now.at(width) * 100}%`
-  /** Marks that are too close together would have their numbers on top of each other. */
-  const spoken = $derived.by(() => {
-    let last = -Infinity
-    return turns.map(({ width }) => {
-      const at = now.at(width) * room
-      const fits = at - last >= 36
-      if (fits) last = at
-      return fits
-    })
-  })
+  const passed = $derived(turns.filter(({ width }) => width <= pane.width))
+  const step = $derived(steps(scale))
+  const spelled = $derived(
+    spell(
+      pane.width,
+      scale,
+      passed.map(({ width }) => width),
+    ),
+  )
 
-  function press(event: PointerEvent, pane: Pane) {
+  // The canvas keeps its zoom while this is dragged, so the scale at the start is good until the end.
+  let from: { x: number; width: number } | undefined
+
+  function press(event: PointerEvent) {
     if (event.button !== 0) return
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    held = { id: pane.id, scale: now }
-    pick(pane.id)
+    from = { x: event.clientX, width: pane.width }
+    hold(true)
   }
 
-  function move(event: PointerEvent, pane: Pane) {
-    if (held?.id !== pane.id || event.movementX === 0) return
-    const { left, width } = ruler.getBoundingClientRect()
-    resize(pane, now.width((event.clientX - left) / width))
+  function move(event: PointerEvent) {
+    if (from && event.movementX !== 0) resize(Math.round(from.width + (event.clientX - from.x) / scale))
   }
 
-  function keys(event: KeyboardEvent, pane: Pane) {
+  function letGo() {
+    from = undefined
+    hold(false)
+  }
+
+  function keys(event: KeyboardEvent) {
     const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key]
     if (!step || event.altKey || event.ctrlKey || event.metaKey) return
     event.preventDefault()
-    resize(pane, pane.width + step * (event.shiftKey ? 10 : 1))
+    resize(pane.width + step * (event.shiftKey ? 10 : 1))
   }
 </script>
 
-<div class="ruler" role="group" aria-label="Widths" onpointerenter={look}>
-  <div class="scale" bind:this={ruler} bind:clientWidth={room}>
-    {#each turns as { width, files }, i (width)}
-      <span class="band" class:odd={i % 2 === 0} style:left={left(width)} style:right={turns[i + 1] ? `${(1 - now.at(turns[i + 1].width)) * 100}%` : '-24px'}></span>
-      <button class="turn" style:left={left(width)} aria-label="New pane at {width}, where the site changes" title="The site changes at {width}, in {files?.join(' and ')}. Press to add a pane this wide" onclick={() => add(width)}>
-        {spoken[i] ? width : ''}
-      </button>
-    {/each}
-    {#if open && turns.length === 0}<span class="none">This page's CSS has no breakpoints</span>{/if}
-    {#each panes as pane (pane.id)}
-      <span
-        class="dot"
-        class:on={pane.id === used}
-        style:left={left(pane.width)}
-        role="slider"
-        tabindex="0"
-        aria-label={nameOf(pane)}
-        aria-valuenow={pane.width}
-        aria-valuemin={200}
-        aria-valuemax={4000}
-        title="{nameOf(pane)}, {pane.width} wide. Drag to change it"
-        onpointerdown={(event) => press(event, pane)}
-        onpointermove={(event) => move(event, pane)}
-        onpointerup={() => (held = undefined)}
-        onpointercancel={() => (held = undefined)}
-        onkeydown={(event) => keys(event, pane)}
-      ></span>
-    {/each}
-  </div>
+<div
+  class="ruler"
+  role="group"
+  aria-label="Ruler of the {pane.width} by {pane.height} pane"
+  style:--number="{step.number * scale}px"
+  style:--tick="{step.tick * scale}px"
+  onpointerenter={look}
+>
+  {#each passed as { width }, i (width)}
+    {#if i % 2 === 0}<span class="band" style:left="{width * scale}px" style:width="{((passed[i + 1]?.width ?? pane.width) - width) * scale}px"></span>{/if}
+  {/each}
+  {#each spelled.numbers as at (at)}<span class="at" aria-hidden="true" style:left="{at * scale}px">{at}</span>{/each}
+  <!-- Every pane has these, so Tab passes them by. Add a pane has the same ones for the keys. -->
+  {#each passed as { width, files }, i (width)}
+    <button
+      class="turn"
+      class:before={spelled.sides[i] === 'before'}
+      tabindex="-1"
+      style:left="{width * scale}px"
+      aria-label="New pane at {width}, where the site changes"
+      title="The site changes at {width}, in {files?.join(' and ')}. Press to add a pane this wide"
+      onclick={() => add(width)}
+    >
+      {#if spelled.sides[i]}<span>{width}</span>{/if}
+    </button>
+  {/each}
+  <span
+    class="end"
+    role="slider"
+    tabindex="0"
+    aria-label="Width"
+    aria-valuenow={pane.width}
+    aria-valuemin={200}
+    aria-valuemax={4000}
+    title="{pane.width} wide. Drag to change it"
+    onpointerdown={press}
+    onpointermove={move}
+    onlostpointercapture={letGo}
+    onkeydown={keys}
+  ></span>
 </div>
 
 <style>
   .ruler {
-    box-sizing: border-box;
-    flex: none;
-    height: 40px;
-    padding-inline: 24px;
-    overflow: hidden;
-    border-block-end: 1px solid var(--line);
-    background: var(--warm);
-  }
-
-  .scale {
     position: relative;
-    height: 100%;
-    background: repeating-linear-gradient(90deg, var(--edge) 0 1px, transparent 1px 2.5%) 0 100% / 100% 6px no-repeat;
+    box-sizing: border-box;
+    height: 24px;
+    border-block-end: 1px solid var(--edge);
+    background:
+      repeating-linear-gradient(90deg, var(--edge) 0 1px, transparent 1px var(--number)) 0 100% / 100% 9px no-repeat,
+      repeating-linear-gradient(90deg, var(--edge) 0 1px, transparent 1px var(--tick)) 0 100% / 100% 5px no-repeat,
+      var(--warm);
+    font: 400 12px/16px var(--code);
+    white-space: nowrap;
   }
 
   .band,
+  .at,
   .turn,
-  .dot,
-  .none {
+  .end {
     position: absolute;
+    inset-block: 0;
   }
 
   .band {
-    inset-block: 0;
     background: var(--teal);
     opacity: 0.08;
   }
 
-  .band.odd {
-    opacity: 0.16;
+  .at {
+    padding-inline-start: 4px;
+    color: var(--quiet);
   }
 
   .turn {
-    inset-block: 0 14px;
-    min-width: 12px;
+    min-width: 8px;
     min-height: 0;
-    padding: 0 6px;
+    padding: 0;
     border: 0;
     border-inline-start: 2px solid var(--teal);
     border-radius: 0;
     background: none;
-    color: var(--ink);
-    font: 400 12px/20px var(--code);
+    color: var(--paper);
+    font: inherit;
     text-align: start;
   }
 
-  .turn:hover:not(:disabled) {
-    border-color: var(--teal);
+  .turn.before {
+    border-inline-start: 0;
+    border-inline-end: 2px solid var(--teal);
+    transform: translateX(-100%);
+  }
+
+  .turn span {
+    display: block;
+    height: 16px;
+    margin-block-end: 7px;
+    padding-inline: 3px 4px;
     background: var(--teal);
-    color: var(--paper);
   }
 
-  .none {
-    inset-block-start: 2px;
-    color: var(--quiet);
-    font-size: 14px;
-    line-height: 20px;
+  /* The ruler's end may lie over the last of it. */
+  .before span {
+    padding-inline: 3px 7px;
   }
 
-  .dot {
-    inset-block-end: 0;
+  .turn:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
+
+  .turn:hover span {
+    background: var(--ink);
+  }
+
+  .end {
+    inset-inline-end: -12px;
     display: grid;
     place-items: center;
     width: 24px;
-    height: 20px;
-    margin-inline-start: -12px;
     border-radius: 4px;
     cursor: ew-resize;
     touch-action: none;
   }
 
-  .dot::before {
+  .end::before {
     width: 10px;
     height: 10px;
     border-radius: 50%;
     background: var(--rose);
+    box-shadow: 0 0 0 2px var(--paper);
     content: '';
   }
 
-  .dot:hover::before {
+  .end:hover::before {
     width: 14px;
     height: 14px;
   }
 
-  .dot.on::before {
-    box-shadow:
-      0 0 0 2px var(--warm),
-      0 0 0 4px var(--rose);
-  }
-
-  .dot:focus-visible {
+  .end:focus-visible {
     outline-offset: -2px;
   }
 </style>

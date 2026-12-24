@@ -63,7 +63,7 @@ Both app faces have to ship inside it, because nothing may be fetched while it r
 
 - **A pane has square corners,** because a round one would hide part of the page.
 - **Its state is always in words,** never in the outline alone. At rest the outline is 1 pixel in edge. Picked, it's 3 in rose. When something is wrong, it's 3, dashed, in the wrong colour.
-- **On the width ruler,** teal marks where the site changes, and a rose dot is a pane.
+- **Each pane has its own ruler,** inside its outline and at its own scale. Teal marks where the site changes, and the rose dot at its end is dragged to change the width. A pane that fills the canvas has none.
 - **Fields are 36 tall** with corners of 4, and buttons 34. An icon in a pane's caption is 24, and nothing to press is smaller. There is one rose button to a view.
 - **The rail is dark in either window.** It holds only what works.
 - **Focus** is a 2 pixel rose outline, 3 away.

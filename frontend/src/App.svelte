@@ -17,7 +17,6 @@
   import PaneView from './lib/PaneView.svelte'
   import Questions from './lib/Questions.svelte'
   import { onMac, shortcut } from './lib/shortcuts'
-  import Ruler from './lib/Ruler.svelte'
   import { flipTheme, isDark } from './lib/theme.svelte'
 
   const version = About.Version()
@@ -135,7 +134,7 @@
   }
 
   const resizing = newestOnly(({ id, width }: { id: number; width: number }) => change(id, { width }))
-  function resize({ id }: Pane, width: number) {
+  function resize(id: number, width: number) {
     resizing({ id, width: Math.min(4000, Math.max(200, width)) })
   }
 
@@ -224,9 +223,13 @@
   let row = $state(false)
   let chosen = $state<number>()
   let inside = $state(0) // The width that a scroll bar leaves.
+  // While a ruler's end is dragged, everything lies as it did when that began. Otherwise the end
+  // would run from under the pointer.
+  let held = $state.raw<Pane>()
+  const lying = $derived(panes.map((pane) => (pane.id === held?.id ? held : pane)))
   const room = $derived({ width: canvas.width - 2 * EDGE, height: canvas.height - 2 * EDGE })
-  const zoom = $derived(alight?.zoom ?? chosen ?? fit(panes, room, row))
-  const packed = $derived(pack(panes, zoom, Math.min(inside, canvas.width) - 2 * EDGE, row))
+  const zoom = $derived(alight?.zoom ?? chosen ?? fit(lying, room, row))
+  const packed = $derived(pack(lying, zoom, Math.min(inside, canvas.width) - 2 * EDGE, row))
   const margin = $derived(Math.max(0, Math.floor((inside - 2 * EDGE - packed.width) / 8) * 4))
 
   let adding = $state(false)
@@ -502,7 +505,10 @@
           </div>
           {#if alight}<span class="number">{alight.width} × {alight.height}</span>{/if}
         {:else}
-          <button aria-expanded={adding} disabled={browser !== 'ready'} onclick={() => (adding = !adding)}><Icon name="plus" size={16} />Add a pane</button>
+          <button aria-expanded={adding} disabled={browser !== 'ready'} onclick={() => {
+              adding = !adding
+              void look()
+            }}><Icon name="plus" size={16} />Add a pane</button>
           <div class="group" role="group" aria-label="Layout">
             <button aria-pressed={!row} onclick={() => (row = false)}>Wrap</button>
             <button aria-pressed={row} onclick={() => (row = true)}>Row</button>
@@ -520,12 +526,10 @@
         <AddMenu
           add={(wanted) => void add(wanted)}
           turns={turns.map(({ width }) => width)}
+          open={settled !== '' || turns.length > 0}
           keepOne={used && panes.length > 1 ? keepOne : undefined}
           close={() => (adding = false)}
         />
-      {/if}
-      {#if browser === 'ready' && !focus}
-        <Ruler {panes} {used} {turns} open={settled !== ''} {pick} {resize} add={(width) => void add(ownSize(width, 900))} look={() => void look()} />
       {/if}
       <main class:focused={focus} bind:offsetWidth={() => canvas.width, (width) => (canvas.width = width)} bind:offsetHeight={() => canvas.height, (height) => (canvas.height = height)} bind:clientWidth={inside}>
         {#if browser === 'starting'}
@@ -552,6 +556,12 @@
               <PaneView
                 pane={alight ? { ...pane, width: alight.width, height: alight.height } : pane}
                 {zoom}
+                lies={held?.id === pane.id ? held.width : pane.width}
+                {turns}
+                resize={(width) => resize(pane.id, width)}
+                hold={(on) => (held = on ? { ...pane } : undefined)}
+                add={(width) => void add(ownSize(width, 900))}
+                look={() => void look()}
                 {pictures}
                 {together}
                 alone={focus === pane.id}
