@@ -219,6 +219,21 @@ func (s *Service) locate(p *page) {
 	}()
 }
 
+// OpenOutside opens a pane's page in the browser that someone uses every day, where they are signed in
+// and have their own extensions.
+func (s *Service) OpenOutside(id int) error {
+	page, err := s.page(id)
+	if err != nil {
+		return err
+	}
+	at := web(page.where.address())
+	if at == nil {
+		return errNotWeb
+	}
+	s.say(func() { s.tell.Linked(at.String()) })
+	return nil
+}
+
 // Go takes the panes "back" or "forward", or has them "reload", load everything "fresh", or
 // "stop" loading. Those that are synced go together, and one that is on its own goes alone. Those
 // that sleep stay where they are.

@@ -623,6 +623,7 @@
       all.push({ name: 'Reload', at: `${command}R`, words: 'refresh', go: () => void go('reload') })
       all.push({ name: 'Reload without the cache', at: mac ? '⇧⌘R' : 'Ctrl Shift R', words: 'refresh fresh hard empty', go: () => void go('fresh') })
     }
+    if (place?.address) all.push({ name: 'Open in your everyday browser', words: 'outside external default chrome firefox safari', go: outside })
     if (place?.back) all.push({ name: 'Back', words: 'previous', go: () => void go('back') })
     if (place?.forward) all.push({ name: 'Forward', words: 'next', go: () => void go('forward') })
     if (browser === 'ready') {
@@ -690,6 +691,10 @@
     } catch (error) {
       problem = reason(error)
     }
+  }
+
+  function outside() {
+    if (place) attempt(Panes.OpenOutside(place.pane).then(() => say('Opened in your everyday browser.')))
   }
 
   // The side buttons that some mice have.
@@ -764,6 +769,7 @@
         spellcheck="false"
         required
       />
+      <button type="button" class="icon" aria-label="Open in your everyday browser" title="Open in your everyday browser" disabled={!place?.address} onclick={outside}><Icon name="outside" /></button>
     </form>
     <button aria-haspopup="dialog" onclick={() => (finding = true)}>Find a tool <kbd>{command}K</kbd></button>
     <button class="icon" aria-label={isDark() ? 'Use the light window' : 'Use the dark window'} title={isDark() ? 'Light window' : 'Dark window'} onclick={flipTheme}>

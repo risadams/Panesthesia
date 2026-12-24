@@ -167,7 +167,8 @@ type Tell struct {
 	// Save asks where to put a file with the name given, or if that is empty which folder to put files
 	// in. It returns nothing if there is no wish to.
 	Save func(name string) (string, error)
-	// Linked is called with the address of a link that was followed in the browser's own DevTools.
+	// Linked is called with an address to open in the everyday browser: that of a pane, or of a link that
+	// was followed in the browser's own DevTools.
 	Linked func(address string)
 	// Untooled is called when those closed by themselves.
 	Untooled func()
