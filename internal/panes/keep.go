@@ -24,6 +24,7 @@ type kept struct {
 
 	mu      sync.Mutex  // Held while the file is written.
 	timer   *time.Timer // Set while there is something to write.
+	over    bool        // Whether the app has quit. The panes still say where they are while they close.
 	address string      // The last that was open, in this launch or the one before.
 	folder  string      // The one that the last launch watched, until Resume.
 	resumed bool
@@ -121,8 +122,20 @@ func writeWhole(path string, what any) error {
 func (s *Service) keep() {
 	s.kept.mu.Lock()
 	defer s.kept.mu.Unlock()
-	if s.kept.timer == nil {
+	if s.kept.timer == nil && !s.kept.over {
 		s.kept.timer = time.AfterFunc(soon, s.keepNow)
+	}
+}
+
+// keepLast writes the panes down if that is still to be done, and nothing after that.
+func (s *Service) keepLast() {
+	s.keepNow()
+	s.kept.mu.Lock()
+	defer s.kept.mu.Unlock()
+	s.kept.over = true
+	if s.kept.timer != nil {
+		s.kept.timer.Stop()
+		s.kept.timer = nil
 	}
 }
 
