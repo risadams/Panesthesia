@@ -5,7 +5,7 @@ test('shows the version the backend reports', async ({ page, open, outside, stop
 
   await expect(page.getByRole('heading', { name: 'Panesthesia' })).toBeVisible()
   await expect(page.getByText('Version 9.8.7-test')).toBeVisible()
-  expect(backend.calls.map(([name]) => name).sort()).toEqual(['about.Version', 'agent.State', 'panes.Fitting', 'panes.Focus', 'panes.Panes', 'panes.Places'])
+  expect(backend.calls.map(([name]) => name).sort()).toEqual(['about.Version', 'agent.State', 'panes.Console', 'panes.Fitting', 'panes.Focus', 'panes.Panes', 'panes.Places'])
 
   // The page's own work asks for nothing beyond the app, and trips nothing in its policy.
   expect(outside).toEqual([])
