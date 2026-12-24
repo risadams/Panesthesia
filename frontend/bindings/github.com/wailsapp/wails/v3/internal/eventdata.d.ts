@@ -27,6 +27,7 @@ declare module "@wailsio/runtime" {
             "shaped": panes$0.Shape;
             "stopped": boolean;
             "tipped": panes$0.Tip;
+            "untooled": boolean;
             "went": panes$0.Place;
         }
     }

@@ -107,6 +107,11 @@ func (s *Service) Remove(ctx context.Context, id int) error {
 		}
 	}
 	page.gone.Store(true)
+	if _, of := s.tools.now(); of == id {
+		if err := s.CloseTools(ctx); err != nil {
+			return err
+		}
+	}
 	s.mu.Lock()
 	pages := maps.Clone(s.pages)
 	delete(pages, id)

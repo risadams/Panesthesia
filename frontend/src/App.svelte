@@ -17,6 +17,7 @@
   import Network from './lib/Network.svelte'
   import Speed from './lib/Speed.svelte'
   import Stored from './lib/Stored.svelte'
+  import Tools from './lib/Tools.svelte'
   import Tree from './lib/Tree.svelte'
   import type { Tabs } from './lib/Bench.svelte'
   import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
@@ -269,12 +270,12 @@
 
   let agent = $state.raw<State>()
   /** What the bench at the bottom shows, if it is open. */
-  let bench = $state<'Console' | 'Network' | 'Speed' | 'Stored' | 'agent'>()
+  let bench = $state<'Console' | 'Network' | 'Speed' | 'Stored' | 'agent' | 'devtools'>()
   const flip = (which: typeof bench) => (bench = bench === which ? undefined : which)
   // Debug opens the one that was open last.
   const DEBUG = ['Console', 'Network', 'Speed', 'Stored'] as const
   let debug = $state<(typeof DEBUG)[number]>('Console')
-  const debugs = $derived(bench !== undefined && bench !== 'agent')
+  const debugs = $derived(DEBUG.some((name) => name === bench))
   const tabs: Tabs = {
     names: [...DEBUG],
     turn: (to) => (bench = debug = DEBUG.find((name) => name === to) ?? 'Console'),
@@ -327,6 +328,14 @@
   }
 
   const usual = $derived(shown.find(({ id }) => id === used) ?? shown[0])
+
+  // The browser's own tools stay with their pane while others are used.
+  let tooled = $state<number>()
+  function devtools() {
+    tooled = usual?.id
+    flip('devtools')
+  }
+  $effect(() => Events.On('untooled', () => void (bench = bench === 'devtools' ? undefined : bench)))
   let picks = $state(0)
 
   type Aimed = { pane: number; pick: boolean; layer?: number; x?: number; y?: number } | undefined
@@ -415,7 +424,7 @@
     aim(false)
   }
   function keys(event: KeyboardEvent) {
-    const does = shortcut(event, mac, event.target instanceof Element && event.target.closest('figure textarea') !== null)
+    const does = shortcut(event, mac, event.target instanceof Element && event.target.closest('[data-page]') !== null)
     if (!does || does === 'system') return
     event.preventDefault()
     if (does === 'find') return void (finding = true)
@@ -471,6 +480,7 @@
     if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect(true)) })
     const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load', Stored: 'debug cookies local session storage indexeddb clear' }
     for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
+    if (browser === 'ready') all.push({ name: `${bench === 'devtools' ? 'Hide' : 'Show'} DevTools`, words: 'debug chrome edge browser elements sources breakpoint performance memory lighthouse', go: devtools })
     if (agent) {
       all.push({ name: bench === 'agent' ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => flip('agent') })
       if (agent.on) all.push({ name: 'Stop the agent', words: 'claude mcp', go: () => attempt(AgentService.Stop()) })
@@ -533,6 +543,7 @@
     <button aria-pressed={debugs} aria-label={errors > 0 ? `Debug, ${errors === 1 ? '1 error' : `${errors} errors`}` : 'Debug'} onclick={() => (bench = debugs ? undefined : debug)}>
       <Icon name="debug" size={24} />Debug{#if errors > 0}<b class="count">{errors > 99 ? '99+' : errors}</b>{/if}
     </button>
+    <button aria-pressed={bench === 'devtools'} disabled={browser !== 'ready'} onclick={devtools}><Icon name="devtools" size={24} />DevTools</button>
     {#if agent}
       <button aria-pressed={bench === 'agent'} onclick={() => flip('agent')}>
         <Icon name="agent" size={24} />Agent{#if agent.on}<b aria-hidden="true"></b>{/if}
@@ -727,6 +738,17 @@
     <Speed {panes} {tabs} {pick} close={() => (bench = undefined)} />
   {:else if bench === 'Stored'}
     <Stored pane={usual} {tabs} {attempt} close={() => (bench = undefined)} />
+  {:else if bench === 'devtools' && browser === 'ready'}
+    <Tools
+      panes={shown}
+      pane={shown.find(({ id }) => id === tooled) ?? usual}
+      turn={(id) => (tooled = id)}
+      pictures={(show) => pictures(0, show)}
+      ask={ask?.pane === 0 && ask.kind ? ask : undefined}
+      answered={() => (ask = undefined)}
+      tip={tip?.pane === 0 ? tip.text : ''}
+      close={() => (bench = undefined)}
+    />
   {:else if agent && bench === 'agent'}
     <Agent {agent} {attempt} close={() => (bench = undefined)} />
   {/if}

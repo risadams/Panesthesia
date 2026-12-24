@@ -203,14 +203,17 @@ func (b *Browser) Call(ctx context.Context, method string, params, result any) e
 }
 
 // KeepWindowsShut closes every window that a page opens, before anything loads in it. The page that
-// tried is told by its own Page.windowOpen. Pages from NewPage aren't affected.
+// tried is told by its own Page.windowOpen. Pages from NewPage aren't affected, and nor are DevTools,
+// which open a page that they need.
 func (b *Browser) KeepWindowsShut(ctx context.Context) error {
+	tools := map[string]bool{} // Only the handler uses it, and that is never called twice at once.
 	b.conn.on("", "Target.attachedToTarget", func(params json.RawMessage) {
 		var made struct {
 			Session string `json:"sessionId"`
 			Of      struct {
 				Target string `json:"targetId"`
 				Opener string `json:"openerId"`
+				URL    string `json:"url"`
 			} `json:"targetInfo"`
 		}
 		if json.Unmarshal(params, &made) != nil {
@@ -222,13 +225,16 @@ func (b *Browser) KeepWindowsShut(ctx context.Context) error {
 				b.conn.forget(id)
 			}
 		}
-		if made.Of.Opener != "" {
+		if strings.HasPrefix(made.Of.URL, "devtools:") { // No page can open these.
+			tools[made.Of.Target] = true
+		}
+		if made.Of.Opener != "" && !tools[made.Of.Opener] {
 			send("", "Target.closeTarget", map[string]any{"targetId": made.Of.Target})
 		}
 		send(made.Session, "Runtime.runIfWaitingForDebugger", nil)
 	})
 	return b.Call(ctx, "Target.setAutoAttach", map[string]any{
-		"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true, "filter": []map[string]any{{"type": "page"}},
+		"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true, "filter": []map[string]any{{"type": "page"}, {"type": "other"}},
 	}, nil)
 }
 
@@ -248,13 +254,28 @@ func (b *Browser) NewPage(ctx context.Context) (*Page, error) {
 	if err := b.Call(ctx, "Target.createTarget", map[string]any{"url": "about:blank", "newWindow": true}, &made); err != nil {
 		return nil, err
 	}
+	return b.attach(ctx, made.Target)
+}
+
+// OpenTools opens the browser's own DevTools for a page. They are a page too.
+func (b *Browser) OpenTools(ctx context.Context, of *Page) (*Page, error) {
+	var made struct {
+		Target string `json:"targetId"`
+	}
+	if err := b.Call(ctx, "Target.openDevTools", map[string]any{"targetId": of.target}, &made); err != nil {
+		return nil, err
+	}
+	return b.attach(ctx, made.Target)
+}
+
+func (b *Browser) attach(ctx context.Context, target string) (*Page, error) {
 	var attached struct {
 		Session string `json:"sessionId"`
 	}
-	if err := b.Call(ctx, "Target.attachToTarget", map[string]any{"targetId": made.Target, "flatten": true}, &attached); err != nil {
+	if err := b.Call(ctx, "Target.attachToTarget", map[string]any{"targetId": target, "flatten": true}, &attached); err != nil {
 		return nil, err
 	}
-	return &Page{browser: b, target: made.Target, session: attached.Session}, nil
+	return &Page{browser: b, target: target, session: attached.Session}, nil
 }
 
 // Call sends a command to the page, waits for its answer, and reads that into result unless

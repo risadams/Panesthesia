@@ -16,6 +16,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 - **One console.** Press Debug for what the pages log and what goes wrong in them, in one list. The same message from several panes is one line that says which panes it came from. A line of script runs in every pane, and shows where the answers differ.
 - **What the pages fetch, and how fast they are.** Network, beside the console, lists each request once, with its answer, size and time, and names the panes that differ. Speed puts the usual measures of every pane side by side.
 - **What the site has stored.** Cookies, local storage and session storage in one list, with how much is in databases and caches. Remove one thing, or all of it.
+- **The browser's own DevTools,** in the window, for the pane you choose. Breakpoints, performance recordings, memory and Lighthouse are all there. The links in them open in your everyday browser.
 - **One pane at a time.** Focus on a pane and it fills the canvas. The others sleep: their pages stop, and catch up when you show them again. They keep their memory.
 - **Each pane is its own device.** Its size, touch screen, colour scheme, motion and browser name are set separately.
 - **What a page opens outside itself,** such as drop-downs, date pickers, questions, files and signing in. Back, forward and reload work as in any browser.
@@ -24,7 +25,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 
 ## What doesn't yet
 
-- Chrome's own DevTools, and social previews. Those are [next](docs/PLAN.md#steps), in that order.
+- Previews of how a link to the page looks when it's shared. Those are [next](docs/PLAN.md#steps).
 - Saving sets of panes, and reloading when a file changes.
 - A script that opens an empty window and fills it, which some sign-in buttons do. Downloads are refused.
 - An agent can't press or type, and has to be connected again each time it's turned on.
@@ -43,7 +44,7 @@ Checking a page at every size means resizing a window, over and over, and missin
 
 ## Where it stands
 
-Everything is on its way to 0.1.0, in six steps that [the plan](docs/PLAN.md#steps) lists. The first two are done: the first cut, which joined up [four proofs of the riskiest parts](docs/PLAN.md#the-four-proofs), and the shell. Building and debugging is next. There are no dates. A step is done when it meets its pass marks.
+Everything is on its way to 0.1.0, in six steps that [the plan](docs/PLAN.md#steps) lists. The first three are done: the first cut, which joined up [four proofs of the riskiest parts](docs/PLAN.md#the-four-proofs), the shell, and building and debugging. Sharing is next. There are no dates. A step is done when it meets its pass marks.
 
 ## How it's put together
 

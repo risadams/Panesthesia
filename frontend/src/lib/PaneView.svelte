@@ -1,17 +1,14 @@
 <script lang="ts">
   import { devicePixelRatio } from 'svelte/reactivity/window'
   import { Service as Panes, type Ask, type Pane, type Shape, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
-  import { painter, type Picture } from './frames'
+  import type { Picture } from './frames'
   import { across, ROOMY } from './layout'
-  import { inputQueue, newestOnly, pointerEvent, type PaneEvent } from './input'
   import { nameOf } from './devices'
+  import Glass from './Glass.svelte'
   import Icon from './Icon.svelte'
   import PaneSettings from './PaneSettings.svelte'
   import Outline from './Outline.svelte'
-  import Picker from './Picker.svelte'
   import Ruler from './Ruler.svelte'
-  import Suggestions from './Suggestions.svelte'
-  import { takeTyping } from './typing'
 
   interface Props {
     pane: Pane
@@ -90,23 +87,6 @@
     return elsewhere && `At ${elsewhere}`
   })
 
-  let canvas: HTMLCanvasElement
-  let field: HTMLTextAreaElement
-  let inSight = $state(false)
-
-  $effect(() => {
-    const paint = painter(canvas)
-    return pictures(pane.id, (picture) => void paint(picture.data))
-  })
-
-  $effect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      inSight = entries.at(-1)?.isIntersecting ?? false
-    })
-    observer.observe(canvas)
-    return () => observer.disconnect()
-  })
-
   // The pane is drawn over a whole number of the screen's own pixels. A picture stretched by even
   // half of one is blurred.
   const density = $derived(devicePixelRatio.current ?? 1)
@@ -114,116 +94,6 @@
   const pixels = $derived({ width: Math.round(pane.width * zoom * density), height: Math.round(pane.height * zoom * density) })
   const room = $derived(Math.max(across({ ...pane, width: lies }, zoom), Math.round(lies * zoom * density) / density))
 
-  // The browser makes pictures for the size they are drawn, and none for a pane out of sight.
-  const show = $derived.by(() => {
-    const id = pane.id
-    return newestOnly(({ width, height, density }: { width: number; height: number; density: number }) => Panes.Show(id, width, height, density))
-  })
-  $effect(() => {
-    show(inSight ? { ...pixels, density } : { width: 0, height: 0, density })
-  })
-
-  const send = $derived.by(() => {
-    const id = pane.id
-    return inputQueue((events) => Panes.Input(id, events))
-  })
-
-  $effect(() => takeTyping(field, type))
-
-  function choose(text: string) {
-    send({ kind: 'choose', text })
-  }
-
-  function close() {
-    if (!ask) return
-    answered()
-    field.focus({ preventScroll: true })
-  }
-
-  // The arrows choose from what a field suggests, and Enter takes it. Everything else is typing.
-  let suggested = $state(-1)
-  $effect(() => {
-    void ask
-    suggested = -1
-  })
-  let taken = ''
-  function type(event: PaneEvent) {
-    const count = ask?.kind === 'suggestions' ? (ask.options?.length ?? 0) : 0
-    if (event.kind === 'keyup' && event.code === taken) {
-      taken = ''
-      return
-    }
-    if (event.kind === 'keydown' && count > 0) {
-      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key ?? '']
-      if (step) suggested = suggested < 0 && step < 0 ? count - 1 : (suggested + step + count) % count
-      else if (event.key === 'Enter' && suggested >= 0) take(ask?.options?.[suggested].label ?? '')
-      else if (event.key === 'Escape') answered()
-      else return send(event)
-      taken = event.code ?? ''
-      return
-    }
-    send(event)
-  }
-
-  function take(text: string) {
-    answered()
-    choose(text)
-  }
-
-  let held = $state(false)
-
-  let clicks = 1
-
-  function pass(kind: string, event: MouseEvent) {
-    const passed = pointerEvent(kind, event, canvas, pane.width, pane.height)
-    if (aiming && kind === 'move') return point({ x: passed.x ?? 0, y: passed.y ?? 0, pick: false })
-    if (kind === 'press' || kind === 'release') passed.clicks = clicks
-    send(passed)
-  }
-
-  let typing = $state({ x: 0, y: 0 })
-  let pressed = { at: 0, x: 0, y: 0, button: -1 }
-
-  // The page hears nothing of a press that picks, nor of its end.
-  let picking = false
-  function press(event: PointerEvent) {
-    event.preventDefault()
-    if (event.button > 2) return // The window's own, for back and forward.
-    if (ask) answered()
-    use()
-    if (aiming) {
-      const { x = 0, y = 0 } = pointerEvent('move', event, canvas, pane.width, pane.height)
-      picking = true
-      return point({ x, y, pick: true })
-    }
-    held = true
-    // The pointer stays with the pane while a button is down, so a drag can leave it and return.
-    canvas.setPointerCapture(event.pointerId)
-    // An input method shows its suggestions beside the field, so the field goes where the typing
-    // is likely to be.
-    typing = { x: event.offsetX, y: event.offsetY }
-    field.focus({ preventScroll: true })
-    const again =
-      event.timeStamp - pressed.at < 500 &&
-      event.button === pressed.button &&
-      Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < 5
-    clicks = again ? clicks + 1 : 1
-    pressed = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: event.button }
-    pass('press', event)
-  }
-
-  function release(event: PointerEvent) {
-    if (event.button > 2) return
-    held = event.buttons !== 0
-    if (picking) return void (picking = held)
-    pass('release', event)
-  }
-
-  function wheel(event: WheelEvent) {
-    event.preventDefault()
-    if (ask) answered() // The field is about to be somewhere else.
-    pass('wheel', event)
-  }
 </script>
 
 <figure id="pane-{pane.id}" class:alone class:picked class:crashed class:wide={wide > 0} class:held={lies !== pane.width} class:tight={room < ROOMY} style:width={alone ? undefined : `${room}px`}>
@@ -263,40 +133,22 @@
         {look}
       />
     {/if}
-    <div class="glass">
-      <canvas
-        bind:this={canvas}
-        width="1"
-        height="1"
-        style:height="{pixels.height / density}px"
-        aria-label="The page at {pane.width} by {pane.height}"
-        onpointermove={(event) => pass('move', event)}
-        onpointerdown={press}
-        onpointerup={release}
-        onpointercancel={() => (held = false)}
-        onpointerleave={() => aiming && point(undefined)}
-        class:aiming
-        title={(!aiming && tip) || undefined}
-        onwheel={wheel}
-        oncontextmenu={(event) => event.preventDefault()}
-      ></canvas>
-      <textarea
-        bind:this={field}
-        data-stop
-        style:left="{typing.x}px"
-        style:top="{typing.y}px"
-        aria-label="Typing for the {pane.width} by {pane.height} pane. F6 leaves it."
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-      ></textarea>
-      {#if ask?.kind === 'suggestions'}
-        <Suggestions {ask} {zoom} at={suggested} choose={take} />
-      {:else if ask}
-        {#key ask}
-          <Picker {ask} {zoom} {held} {choose} done={close} />
-        {/key}
-      {/if}
+    <Glass
+      page={pane}
+      {pixels}
+      {density}
+      label="The page at {pane.width} by {pane.height}"
+      typed="the {pane.width} by {pane.height} pane"
+      pictures={(show) => pictures(pane.id, show)}
+      show={(width, height, density) => Panes.Show(pane.id, width, height, density)}
+      input={(events) => Panes.Input(pane.id, events)}
+      {use}
+      {ask}
+      {answered}
+      {tip}
+      {aiming}
+      {point}
+    >
       {#if shape || pointed}
         <div class="over">
           {#if shape && !shape.problem}<Outline {shape} scale={pixels.width / density / pane.width} />{/if}
@@ -304,7 +156,7 @@
         </div>
       {/if}
       <span class="status" role="status">{status}</span>
-    </div>
+    </Glass>
   </div>
   {#if wide > 0 && !alone}<p class="note" title="The page is {wide} wide">Scrolls sideways</p>{/if}
 </figure>
@@ -382,12 +234,8 @@
     padding: 2px 8px;
   }
 
-  .frame,
-  .glass {
-    position: relative;
-  }
-
   .frame {
+    position: relative;
     outline: 1px solid var(--edge);
   }
 
@@ -409,17 +257,17 @@
   }
 
   .picked:not(.alone) .frame,
-  .frame:has(.glass:focus-within) {
+  .frame:has(:global(textarea:focus)) {
     outline: 3px solid var(--rose);
   }
 
-  .alone .frame:has(.glass:focus-within) {
+  .alone .frame:has(:global(textarea:focus)) {
     outline: 0;
   }
 
   .crashed .frame,
   .wide:not(.alone) .frame,
-  .wide:not(.alone) .frame:has(.glass:focus-within) {
+  .wide:not(.alone) .frame:has(:global(textarea:focus)) {
     outline: 3px dashed var(--wrong);
   }
 
@@ -434,34 +282,10 @@
     white-space: nowrap;
   }
 
-  /* Takes the typing, and is never seen: what is typed shows in the picture. */
-  textarea {
-    position: absolute;
-    width: 1px;
-    height: 1em;
-    padding: 0;
-    border: 0;
-    opacity: 0;
-    resize: none;
-    overflow: hidden;
-    pointer-events: none;
-  }
-
   .over {
     position: absolute;
     inset: 0;
     overflow: hidden;
     pointer-events: none;
-  }
-
-  .aiming {
-    cursor: crosshair;
-  }
-
-  canvas {
-    display: block;
-    width: 100%;
-    background: #fff;
-    touch-action: none;
   }
 </style>

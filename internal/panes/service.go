@@ -58,6 +58,7 @@ type Service struct {
 	network   network
 	picked    picked
 	edits     edits
+	tools     tools
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
 	sayMu sync.Mutex
@@ -148,6 +149,10 @@ type Tell struct {
 	Fetched func(wrong int)
 	// Logged is called with how many errors the console has, when anything in it has changed.
 	Logged func(errors int)
+	// Linked is called with the address of a link that was followed in the browser's own DevTools.
+	Linked func(address string)
+	// Untooled is called when those closed by themselves.
+	Untooled func()
 	// Followed is called when what a pane has to say about following another changes.
 	Followed func(Note)
 }
@@ -215,6 +220,7 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 		return nil, err
 	}
 	s.questions.clear()
+	s.tools.take(nil)
 	s.Unpick()
 	s.ClearConsole() // Of what a browser that has gone had said.
 	s.network.clear()
@@ -227,6 +233,7 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 		s.mu.Unlock()
 		if lost {
 			s.questions.clear()
+			s.tools.take(nil)
 			s.say(s.tell.Stopped)
 		}
 	}()
@@ -239,36 +246,12 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 		return nil, err
 	}
 	made := &page{Page: opened, id: pane.ID, pane: pane, keysDown: map[string]bool{}}
-	made.settler = &settler{
-		show: func(picture []byte) {
-			if !made.gone.Load() {
-				s.frames.put(pane.ID, picture)
-				s.reshape(made)
-			}
-		},
-		still: made.still,
-		rested: func() {
-			ctx, cancel := context.WithTimeout(context.Background(), describing)
-			defer cancel()
-			s.measured(ctx, made)
-		},
+	s.draw(made)
+	made.settler.rested = func() {
+		ctx, cancel := context.WithTimeout(context.Background(), describing)
+		defer cancel()
+		s.measured(ctx, made)
 	}
-	opened.On("Page.screencastFrame", func(params json.RawMessage) {
-		var picture struct {
-			Data []byte `json:"data"` // Written as base64, which is how Go reads bytes.
-			ID   int    `json:"sessionId"`
-			Of   struct {
-				Scale float64 `json:"pageScaleFactor"`
-			} `json:"metadata"`
-		}
-		if json.Unmarshal(params, &picture) != nil {
-			return
-		}
-		// The browser sends no more than a couple of pictures ahead of these.
-		_ = opened.Send("Page.screencastFrameAck", map[string]any{"sessionId": picture.ID})
-		made.told.scale.Store(math.Float64bits(picture.Of.Scale))
-		made.settler.stream(picture.Data)
-	})
 	if err := opened.Call(ctx, "Page.enable", nil, nil); err != nil {
 		return nil, err
 	}
@@ -298,6 +281,37 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 		return nil, err
 	}
 	return made, nil
+}
+
+// draw has a page's pictures be shown as its pane.
+func (s *Service) draw(made *page) {
+	made.settler = &settler{
+		show: func(picture []byte) {
+			if !made.gone.Load() {
+				s.frames.put(made.id, picture)
+				if made.id != 0 { // The browser's tools aren't a pane.
+					s.reshape(made)
+				}
+			}
+		},
+		still: made.still,
+	}
+	made.On("Page.screencastFrame", func(params json.RawMessage) {
+		var picture struct {
+			Data []byte `json:"data"` // Written as base64, which is how Go reads bytes.
+			ID   int    `json:"sessionId"`
+			Of   struct {
+				Scale float64 `json:"pageScaleFactor"`
+			} `json:"metadata"`
+		}
+		if json.Unmarshal(params, &picture) != nil {
+			return
+		}
+		// The browser sends no more than a couple of pictures ahead of these.
+		_ = made.Send("Page.screencastFrameAck", map[string]any{"sessionId": picture.ID})
+		made.told.scale.Store(math.Float64bits(picture.Of.Scale))
+		made.settler.stream(picture.Data)
+	})
 }
 
 func (s *Service) page(id int) (*page, error) {
@@ -349,19 +363,24 @@ func (s *Service) Show(ctx context.Context, id, width, height int, density float
 	if err != nil {
 		return err
 	}
-	page.mu.Lock()
-	defer page.mu.Unlock()
-	if width == page.width && height == page.height && density == page.density {
+	return page.show(ctx, width, height, density)
+}
+
+// show does what Show says.
+func (p *page) show(ctx context.Context, width, height int, density float64) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if width == p.width && height == p.height && density == p.density {
 		return nil
 	}
-	if err := page.halt(ctx); err != nil {
+	if err := p.halt(ctx); err != nil {
 		return err
 	}
-	page.width, page.height, page.density = max(0, width), max(0, height), density
-	if page.asleep.Load() {
+	p.width, p.height, p.density = max(0, width), max(0, height), density
+	if p.asleep.Load() {
 		return nil // It is shown at that size once it wakes.
 	}
-	return page.start(ctx)
+	return p.start(ctx)
 }
 
 // start begins a pane's pictures, if it is in sight. p.mu is held.
@@ -434,10 +453,12 @@ func (p *page) still(ctx context.Context) ([]byte, error) {
 func (s *Service) ServiceShutdown() error {
 	s.keepNow()
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.browser != nil {
-		s.browser.Close()
-		s.browser = nil
+	browser := s.browser
+	s.browser = nil
+	s.mu.Unlock()
+	// The browser goes only once all that it says is heard, and whoever hears it may want s.mu.
+	if browser != nil {
+		browser.Close()
 	}
 	return nil
 }
