@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -47,9 +49,31 @@ func installed(t *testing.T) Installed {
 	return found
 }
 
+// profileFolder is a folder for a profile that is removed afterwards. On Windows something else, such
+// as a virus scanner, can hold on to a file in it for longer than t.TempDir waits.
+func profileFolder(t *testing.T) string {
+	t.Helper()
+	folder, err := os.MkdirTemp("", "panesthesia-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for end := time.Now().Add(20 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+			if err = os.RemoveAll(folder); err == nil {
+				return
+			}
+			if time.Now().After(end) {
+				t.Error(err)
+				return
+			}
+		}
+	})
+	return filepath.Join(folder, "profile")
+}
+
 func started(t *testing.T) *Browser {
 	t.Helper()
-	b, err := Start(soon(t), installed(t), filepath.Join(t.TempDir(), "profile"))
+	b, err := Start(soon(t), installed(t), profileFolder(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +114,7 @@ func TestAPageAnswersOverThePipe(t *testing.T) {
 }
 
 func TestNoDevToolsPortIsOpened(t *testing.T) {
-	profile := filepath.Join(t.TempDir(), "profile")
+	profile := profileFolder(t)
 	b, err := Start(soon(t), installed(t), profile)
 	if err != nil {
 		t.Fatal(err)
@@ -124,8 +148,54 @@ func TestTheBrowserOpensNothingOfItsOwn(t *testing.T) {
 	}
 }
 
+func TestTheBrowserAsksForNothingOfItsOwn(t *testing.T) {
+	found := installed(t)
+	if found.Name == "Edge" {
+		t.Skip("Edge isn't quiet yet (#78)")
+	}
+	folder := profileFolder(t)
+	usual := flags
+	defer func() { flags = usual }()
+	for _, start := range []string{"first", "second"} { // The second has a profile that was used.
+		log := filepath.Join(filepath.Dir(folder), start+".json")
+		// What it tries is written down, and never leaves this computer.
+		flags = append(slices.Clone(usual), "--log-net-log="+log, "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1")
+		b, err := Start(soon(t), found, folder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer b.Close()
+		page, err := b.NewPage(soon(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// This shows that the log would have it.
+		if err := page.Call(soon(t), "Page.navigate", map[string]any{"url": "http://asked.test/"}, nil); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(6 * time.Second) // Without the flags for it, it has asked for something by now.
+		b.Close()
+		written, err := os.ReadFile(log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		asked := map[string]bool{}
+		for _, address := range regexp.MustCompile(`"url":"(?:https?|wss?)://([^/"]+)`).FindAllSubmatch(written, -1) {
+			asked[string(address[1])] = true
+		}
+		if !asked["asked.test"] {
+			t.Error("the log doesn't have what the page asked for")
+		}
+		for host := range asked {
+			if host != "asked.test" && host != "127.0.0.1:9" {
+				t.Errorf("the %s time, it asked %s for something", start, host)
+			}
+		}
+	}
+}
+
 func TestClosingEndsTheBrowserAndLaterCalls(t *testing.T) {
-	profile := filepath.Join(t.TempDir(), "profile")
+	profile := profileFolder(t)
 	b, err := Start(soon(t), installed(t), profile)
 	if err != nil {
 		t.Fatal(err)
@@ -147,7 +217,7 @@ func TestTheBrowserStopsWhenPanesthesiaDies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	profile := filepath.Join(t.TempDir(), "profile")
+	profile := profileFolder(t)
 	cmd := exec.Command(self)
 	cmd.Env = append(os.Environ(), "PANESTHESIA_TEST_DIE_WITH_PROFILE="+profile)
 	cmd.Stderr = os.Stderr

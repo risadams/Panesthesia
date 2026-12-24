@@ -38,7 +38,7 @@ Checking a page at every size means resizing a window, over and over, and missin
 - **Every width at once.** Panes for phones, tablets and desktops, or for the site's own breakpoints.
 - **Panes that move together.** Scroll, click, hover or type in one and the others follow.
 - **An agent in the panes.** A local MCP server lets a tool such as Claude Code open a page, read every pane and try CSS. It's off until you turn it on.
-- **Real Chromium.** It drives the Chrome or Edge you already have, in a profile of its own, so your everyday browser is never touched.
+- **Real Chromium.** It drives the Chrome or Edge you already have, in a profile of its own, so your everyday browser is never touched. Without Chrome it uses Edge, which for now signs in with your Windows account by itself ([#78](https://github.com/risadams/Panesthesia/issues/78)).
 - **Nothing in between.** No account, no telemetry and no cloud service, and the app makes no model calls of its own.
 
 ## Where it stands
