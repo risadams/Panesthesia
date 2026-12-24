@@ -22,6 +22,17 @@ func (w *traveller) at(id int) Place {
 
 func travellerOf(s *Service) *traveller {
 	w := &traveller{places: map[int]Place{}}
+	// The panes say where they are as they start. Nobody else changes who is told while they run.
+	for busy := true; busy; time.Sleep(10 * time.Millisecond) {
+		s.sayMu.Lock()
+		busy = len(s.toSay) > 0
+		s.sayMu.Unlock()
+		for _, page := range s.pages {
+			page.where.mu.Lock()
+			busy = busy || page.where.busy || page.where.loading.Load()
+			page.where.mu.Unlock()
+		}
+	}
 	s.tell.Went = func(place Place) { w.mu.Lock(); w.places[place.Pane] = place; w.mu.Unlock() }
 	return w
 }
@@ -139,7 +150,9 @@ func TestAPageThatCrashes(t *testing.T) {
 func TestABrowserThatStops(t *testing.T) {
 	ctx, s, site := running(t)
 	stopped := make(chan struct{}, 1)
+	s.mu.Lock()
 	s.tell.Stopped = func() { stopped <- struct{}{} }
+	s.mu.Unlock()
 	process, err := os.FindProcess(s.browser.ID())
 	if err != nil {
 		t.Fatal(err)
