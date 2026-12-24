@@ -2,7 +2,7 @@
 
 # Panesthesia
 
-Panesthesia is a desktop browser for building websites. It shows one page at several widths at once, keeps the panes moving together, and lets a coding agent you already use look at them and try changes while you watch.
+Panesthesia is a desktop browser for designing and building websites. It shows one page at several widths at once, keeps the panes moving together, and lets a coding agent you already use look at them and try changes while you watch.
 
 **It's an alpha, and there's nothing to install yet.** You can [build it from source](#building-from-source) and use it. It is made for Windows first. Linux passes the same tests, and macOS is only built so far.
 
@@ -21,7 +21,7 @@ Panesthesia is a desktop browser for building websites. It shows one page at sev
 
 ## Why build it
 
-Checking a page at every size means resizing a window, over and over, and missing the width where it breaks. [Polypane](https://polypane.app/) solved that well, and it's the reason this project exists. Panesthesia is a free, open-source take on the same idea, with its own code and its own design. It isn't connected to Polypane.
+Checking a page at every size means resizing a window, over and over, and missing the width where it breaks. An everyday browser is made for reading sites, and its tools look at one size at a time. Panesthesia is for the people who design and build them, so every width, and every tool, looks at all of them at once. It isn't for general browsing, and it doesn't try to be. It's free, open source, and has its own code and its own design.
 
 ## What it's for
 
