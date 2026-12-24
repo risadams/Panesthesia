@@ -248,12 +248,7 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 		browser.Close()
 		return nil, err
 	}
-	// Every pane would fetch the same file.
-	err = browser.Call(ctx, "Browser.setDownloadBehavior", map[string]any{"behavior": "deny"}, nil)
-	if err == nil {
-		err = browser.KeepWindowsShut(ctx)
-	}
-	if err != nil {
+	if err = browser.KeepWindowsShut(ctx); err != nil {
 		browser.Close()
 		return nil, err
 	}

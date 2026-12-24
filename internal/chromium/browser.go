@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -90,20 +91,57 @@ type Browser struct {
 	exited  chan struct{}
 	closing sync.Once
 
+	refused string // The folder of what it began to download.
+
 	closed atomic.Value // The target of the DevTools that were closed last, a string.
 }
 
-// settle gives a new profile the settings that no flag has. Only on Linux does the browser bring its
-// own spelling checker, whose dictionary it would fetch from Google.
+// refused is where the browser puts what it begins to download, in its profile. It refuses every download,
+// but by then it has made a file, which stays if it is closed in that moment.
+//
+// Browser.setDownloadBehavior must never be called, not even to deny them: from then on the browser makes
+// that file in the user's own folder of downloads, whatever its settings say.
+func refused(profile string) string { return filepath.Join(profile, "Refused downloads") }
+
+// settle gives a profile the settings that no flag has, and leaves its others as they are.
 func settle(profile, system string) error {
-	settings := filepath.Join(profile, "Default", "Preferences")
-	if _, err := os.Stat(settings); err == nil || system != "linux" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
+	profile, err := filepath.Abs(profile) // The browser passes over a folder that isn't given whole.
+	if err != nil {
 		return err
 	}
-	return os.WriteFile(settings, []byte(`{"spellcheck":{"dictionaries":[],"dictionary":""}}`), 0o600)
+	if err := errors.Join(os.RemoveAll(refused(profile)), os.MkdirAll(refused(profile), 0o700), os.MkdirAll(filepath.Join(profile, "Default"), 0o700)); err != nil {
+		return err
+	}
+	path := filepath.Join(profile, "Default", "Preferences")
+	settings, download := map[string]json.RawMessage{}, map[string]any{}
+	written, err := os.ReadFile(path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		// Only on Linux does the browser bring its own spelling checker, whose dictionary it would
+		// fetch from Google.
+		if system == "linux" {
+			settings["spellcheck"] = json.RawMessage(`{"dictionaries":[],"dictionary":""}`)
+		}
+	case err != nil:
+		return err
+	case json.Unmarshal(written, &settings) != nil || settings == nil:
+		settings = map[string]json.RawMessage{} // The browser would begin anew as well.
+	}
+	if json.Unmarshal(settings["download"], &download) != nil || download == nil {
+		download = map[string]any{}
+	}
+	download["default_directory"], download["prompt_for_download"] = refused(profile), false
+	if settings["download"], err = json.Marshal(download); err != nil {
+		return err
+	}
+	settings["download_restrictions"] = json.RawMessage("3") // Every one is.
+	if written, err = json.Marshal(settings); err != nil {
+		return err
+	}
+	if err := os.WriteFile(path+".new", written, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(path+".new", path)
 }
 
 // Start runs the browser with the profile in the folder named, which is made if it isn't there,
@@ -148,7 +186,7 @@ func Start(ctx context.Context, installed Installed, profile string) (*Browser, 
 		return nil, errors.Join(fmt.Errorf("starting %s: %w", installed.Name, err), ourIn.Close(), ourOut.Close())
 	}
 
-	b := &Browser{conn: newConn(ourIn, ourOut), process: cmd.Process, exited: make(chan struct{})}
+	b := &Browser{conn: newConn(ourIn, ourOut), process: cmd.Process, exited: make(chan struct{}), refused: refused(profile)}
 	go func() {
 		_ = cmd.Wait()
 		family.end(time.Second)
@@ -195,6 +233,7 @@ func (b *Browser) Close() {
 			<-b.exited
 		}
 		_ = b.conn.out.Close()
+		_ = os.RemoveAll(b.refused)
 	})
 	<-b.exited
 }
