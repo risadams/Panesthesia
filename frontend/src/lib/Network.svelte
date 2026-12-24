@@ -189,4 +189,15 @@
     margin-inline-end: 8px;
     font: inherit;
   }
+
+  @container bench (max-width: 760px) {
+    /* When it came is still there for one that is opened. */
+    .when {
+      display: none;
+    }
+
+    th:first-child {
+      max-width: 180px;
+    }
+  }
 </style>

@@ -5,18 +5,29 @@
     turn: (to: string) => void
   }
 
-  const LEAST = 160
-  /** What the rest of the window needs. */
-  const REST = 300
-  const KEPT = 'bench'
+  // The least of it that is of use, and what the rest of the window needs: above it, or beside it.
+  const TALL = { least: 160, rest: 300, kept: 'bench' }
+  const WIDE = { least: 352, rest: 72 + 360, kept: 'bench-width' }
+  const SIDE = 'bench-side'
 
-  // It is as tall as it was left, whatever it shows.
-  let wanted = $state(Number(localStorage.getItem(KEPT)) || 0)
+  // It is where it was left and as large as it was left there, whatever it shows.
+  let side = $state(localStorage.getItem(SIDE) === 'right' ? 'right' : 'bottom')
+  const wanted = $state({ bottom: Number(localStorage.getItem(TALL.kept)) || 0, right: Number(localStorage.getItem(WIDE.kept)) || 0 })
+
+  export const tray = $state({
+    /** How much of the window's width the panels beside the panes take. */
+    beside: 0,
+  })
+  export const atRight = () => side === 'right'
+  export function pin(to: 'bottom' | 'right') {
+    side = to
+    localStorage.setItem(SIDE, to)
+  }
 </script>
 
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { innerHeight } from 'svelte/reactivity/window'
+  import { innerHeight, innerWidth } from 'svelte/reactivity/window'
   import Icon from './Icon.svelte'
 
   interface Props {
@@ -32,43 +43,49 @@
 
   const { title, about, tabs, controls, children, close }: Props = $props()
 
-  const most = $derived(Math.max(LEAST, (innerHeight.current ?? 0) - REST))
-  const height = $derived(Math.min(most, wanted || Math.min(380, (innerHeight.current ?? 0) * 0.45)))
+  const right = $derived(atRight())
+  const limits = $derived(right ? WIDE : TALL)
+  const span = $derived((right ? innerWidth.current : innerHeight.current) ?? 0)
+  const most = $derived(Math.max(limits.least, span - limits.rest - (right ? tray.beside : 0)))
+  const size = $derived(Math.min(most, wanted[right ? 'right' : 'bottom'] || (right ? Math.min(640, span * 0.4) : Math.min(380, span * 0.45))))
 
   function resize(to: number) {
-    wanted = Math.round(Math.min(most, Math.max(LEAST, to)))
-    localStorage.setItem(KEPT, String(wanted))
+    const now = Math.round(Math.min(most, Math.max(limits.least, to)))
+    wanted[right ? 'right' : 'bottom'] = now
+    localStorage.setItem(limits.kept, String(now))
   }
 
-  let from: { y: number; height: number } | undefined
+  const place = (event: PointerEvent) => (right ? event.clientX : event.clientY)
+  let from: { at: number; size: number } | undefined
   function press(event: PointerEvent) {
     if (event.button !== 0) return
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    from = { y: event.clientY, height }
+    from = { at: place(event), size }
   }
 
   function keys(event: KeyboardEvent) {
-    const step = { ArrowUp: 20, ArrowDown: -20 }[event.key]
+    const steps: Record<string, number> = right ? { ArrowLeft: 20, ArrowRight: -20 } : { ArrowUp: 20, ArrowDown: -20 }
+    const step = steps[event.key]
     if (!step) return
     event.preventDefault()
-    resize(height + step)
+    resize(size + step)
   }
 </script>
 
-<section aria-label={title} style:height="{height}px">
+<section aria-label={title} class:right style:height={right ? undefined : `${size}px`} style:width={right ? `${size}px` : undefined}>
   <!-- One that is moved takes the keys, as a slider does. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div
     class="edge"
     role="separator"
     tabindex="0"
-    aria-label="Height"
-    aria-orientation="horizontal"
-    aria-valuenow={Math.round(height)}
-    aria-valuemin={LEAST}
+    aria-label={right ? 'Width' : 'Height'}
+    aria-orientation={right ? 'vertical' : 'horizontal'}
+    aria-valuenow={Math.round(size)}
+    aria-valuemin={limits.least}
     aria-valuemax={most}
     onpointerdown={press}
-    onpointermove={(event) => from && resize(from.height + from.y - event.clientY)}
+    onpointermove={(event) => from && resize(from.size + from.at - place(event))}
     onlostpointercapture={() => (from = undefined)}
     onkeydown={keys}
   ></div>
@@ -81,10 +98,13 @@
     {:else}
       <h2>{title}</h2>
     {/if}
-    <span>{about}</span>
-    <div class="controls">
-      {@render controls?.()}
-      <button class="icon" aria-label="Close" title="Close" onclick={close}><Icon name="fold" /></button>
+    <span title={about}>{about}</span>
+    {#if controls}<div class="controls">{@render controls()}</div>{/if}
+    <div class="ends">
+      <button class="icon" aria-label={right ? 'Pin to the bottom' : 'Pin to the right'} title={right ? 'Pin to the bottom' : 'Pin to the right'} onclick={() => pin(right ? 'bottom' : 'right')}
+        ><Icon name={right ? 'bottom' : 'right'} /></button
+      >
+      <button class="icon close" aria-label="Close" title="Close" onclick={close}><Icon name="fold" /></button>
     </div>
   </header>
   {@render children()}
@@ -95,11 +115,21 @@
     position: relative;
     box-sizing: border-box;
     display: flex;
-    grid-column: 2;
+    grid-column: 2 / -1;
     grid-row: 4;
     flex-direction: column;
+    min-height: 0;
     border-block-start: 1px solid var(--edge);
     background: var(--warm);
+    /* What is in it goes by how wide it is, and not by the window. */
+    container: bench / inline-size;
+  }
+
+  .right {
+    grid-column: 3;
+    grid-row: 3;
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--edge);
   }
 
   header {
@@ -119,6 +149,8 @@
   }
 
   span {
+    flex: 1 1 0;
+    min-width: 0;
     overflow: hidden;
     color: var(--quiet);
     text-overflow: ellipsis;
@@ -131,6 +163,13 @@
     height: 8px;
     cursor: ns-resize;
     touch-action: none;
+  }
+
+  .right .edge {
+    inset: 0 auto 0 -4px;
+    width: 8px;
+    height: auto;
+    cursor: ew-resize;
   }
 
   .edge:hover {
@@ -147,6 +186,34 @@
     flex: none;
     align-items: center;
     gap: 12px;
+  }
+
+  .ends {
+    display: flex;
+    flex: none;
     margin-inline-start: auto;
+  }
+
+  .right .close :global(svg) {
+    rotate: -90deg;
+  }
+
+  @container bench (max-width: 760px) {
+    header {
+      flex-wrap: wrap;
+      gap: 6px 16px;
+      height: auto;
+      box-sizing: border-box;
+      min-height: 48px;
+      padding-block: 6px;
+    }
+
+    .controls {
+      flex: 1 0 100%;
+      flex-wrap: wrap;
+      order: 1;
+      gap: 8px 12px;
+      padding-inline-end: 8px;
+    }
   }
 </style>

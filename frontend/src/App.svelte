@@ -23,7 +23,7 @@
   import Stored from './lib/Stored.svelte'
   import Tools from './lib/Tools.svelte'
   import Tree from './lib/Tree.svelte'
-  import type { Tabs } from './lib/Bench.svelte'
+  import { atRight, pin, tray, type Tabs } from './lib/Bench.svelte'
   import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
   import PaneList from './lib/PaneList.svelte'
   import PaneView from './lib/PaneView.svelte'
@@ -275,7 +275,9 @@
   $effect(() => Events.On('questioned', ({ data }) => void (question = data.kind ? data : undefined)))
 
   let agent = $state.raw<State>()
-  /** What the bench at the bottom shows, if it is open. */
+  /** How tall the canvas's toolbar is. It takes two rows when there is little room. */
+  let bar = $state(48)
+  /** What the bench shows, if it is open. It is at the bottom or at the right. */
   let bench = $state<'Console' | 'Network' | 'Speed' | 'Stored' | 'agent' | 'devtools' | 'share' | 'check'>()
   const flip = (which: typeof bench) => (bench = bench === which ? undefined : which)
   // Debug opens the one that was open last.
@@ -443,6 +445,9 @@
     if (panes.length > 0) void Panes.Together(panes.map(({ id }) => id).filter((id) => together && !alone.has(id)))
   })
 
+  // What is pinned to the right leaves the panes room beside these.
+  $effect.pre(() => void (tray.beside = (lists ? 264 : 0) + (inspects ? 340 : 0) + (inspects && layered && usual ? 264 : 0)))
+
   /** What the list says of a pane. */
   function standing({ id, width }: Pane) {
     if (focus && focus !== id) return 'asleep'
@@ -537,6 +542,7 @@
       for (const pane of panes) all.push({ name: `Remove ${nameOf(pane)}`, at: String(pane.width), words: 'close delete', go: () => void remove(pane.id) })
     }
     all.push({ name: together ? 'Stop moving together' : 'Move together', words: 'sync scroll', go: () => (together = !together) })
+    all.push(atRight() ? { name: 'Pin the tray to the bottom', words: 'dock devtools console tools side panel layout', go: () => pin('bottom') } : { name: 'Pin the tray to the right', words: 'dock devtools console tools side panel layout', go: () => pin('right') })
     all.push({ name: lists ? 'Hide the list of panes' : 'List the panes', words: 'show side', go: () => (lists = !lists) })
     if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect(true)) })
     const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load', Stored: 'debug cookies local session storage indexeddb clear' }
@@ -701,8 +707,8 @@
     {#if inspects && layered && usual}
       <Tree pane={usual} {picks} point={(layer) => point(usual.id, layer ? { layer, pick: false } : undefined)} pick={(layer) => point(usual.id, { layer, pick: true })} close={() => layer(false)} />
     {/if}
-    <div class="stage">
-      <div class="toolbar" role="toolbar" aria-label="Canvas">
+    <div class="stage" style:--bar="{bar}px">
+      <div class="toolbar" role="toolbar" aria-label="Canvas" bind:offsetHeight={bar}>
         {#if focus}
           <button class="main" onclick={() => (focus = undefined)}>{panes.length === 1 ? 'Back to the canvas' : `Show all ${panes.length} panes`}</button>
           <div class="group chips" role="group" aria-label="Focus on">
@@ -873,7 +879,7 @@
 <style>
   .window {
     display: grid;
-    grid-template: 52px auto minmax(0, 1fr) auto 28px / 72px minmax(0, 1fr);
+    grid-template: 52px auto minmax(0, 1fr) auto 28px / 72px minmax(0, 1fr) auto;
     height: 100%;
     overflow: hidden;
   }
@@ -956,6 +962,7 @@
 
   header {
     display: flex;
+    grid-column: 2 / -1;
     gap: 16px;
     align-items: center;
     padding-inline: 20px 12px;
@@ -1001,6 +1008,7 @@
   }
 
   .notices {
+    grid-column: 2 / -1;
     grid-row: 2;
     border-block-start: 1px solid var(--line);
   }
@@ -1025,6 +1033,8 @@
 
   .middle {
     display: flex;
+    grid-column: 2;
+    grid-row: 3;
     min-width: 0;
     min-height: 0;
   }
@@ -1040,11 +1050,12 @@
   .toolbar {
     display: flex;
     flex: none;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 6px 12px;
     align-items: center;
     box-sizing: border-box;
-    height: 48px;
-    padding-inline: 12px 16px;
+    min-height: 48px;
+    padding: 5px 16px 5px 12px;
     border-block-end: 1px solid var(--line);
     white-space: nowrap;
   }
@@ -1118,7 +1129,7 @@
 
   footer {
     display: flex;
-    grid-column: 2;
+    grid-column: 2 / -1;
     grid-row: 5;
     gap: 8px 16px;
     align-items: center;

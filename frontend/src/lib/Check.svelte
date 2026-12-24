@@ -380,4 +380,30 @@
     font-style: normal;
     font-weight: 500;
   }
+
+  @container bench (max-width: 760px) {
+    .sides {
+      display: block;
+      overflow: auto;
+    }
+
+    section + section {
+      border-block-start: 1px solid var(--line);
+      border-inline-start: 0;
+    }
+
+    .marks {
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    .where {
+      flex-wrap: wrap;
+      gap: 0 12px;
+    }
+
+    q {
+      max-width: 100%;
+    }
+  }
 </style>

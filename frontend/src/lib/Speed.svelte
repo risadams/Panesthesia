@@ -126,4 +126,22 @@
   .poor {
     color: var(--waiting);
   }
+
+  @container bench (max-width: 760px) {
+    th,
+    td {
+      padding-inline: 12px;
+    }
+
+    th:first-child {
+      min-width: 180px;
+      padding-inline-start: 20px;
+      white-space: normal;
+    }
+
+    small {
+      display: block;
+      margin-inline-start: 0;
+    }
+  }
 </style>

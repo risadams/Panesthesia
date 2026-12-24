@@ -73,14 +73,14 @@
   .menu {
     position: absolute;
     z-index: 6;
-    inset-block-start: 48px;
+    inset-block-start: var(--bar, 48px);
     inset-inline-start: 12px;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 12px 20px;
     box-sizing: border-box;
     max-width: calc(100% - 24px);
-    max-height: calc(100% - 60px);
+    max-height: calc(100% - var(--bar, 48px) - 12px);
     padding: 16px;
     overflow: auto;
     border: 1px solid var(--edge);

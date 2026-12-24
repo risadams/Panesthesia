@@ -373,4 +373,16 @@
     color: var(--lesser);
     font: 400 13px/18px system-ui, sans-serif;
   }
+
+  @container bench (max-width: 760px) {
+    .sides {
+      display: block;
+      overflow: auto;
+    }
+
+    .page {
+      border-block-end: 1px solid var(--line);
+      border-inline-end: 0;
+    }
+  }
 </style>
