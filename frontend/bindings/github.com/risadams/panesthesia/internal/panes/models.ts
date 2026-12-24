@@ -104,6 +104,39 @@ export interface Changed {
 }
 
 /**
+ * Checked is what a look at a pane's page found.
+ */
+export interface Checked {
+    "pane": number;
+
+    /**
+     * Why it couldn't be looked at, if it couldn't, as a Shape has it.
+     */
+    "problem": string;
+
+    /**
+     * In the order of the page, but for faint text, which comes last.
+     */
+    "findings": Finding[] | null;
+    "headings": Heading[] | null;
+
+    /**
+     * How many texts have something behind them that can't be measured.
+     */
+    "unsure": number;
+
+    /**
+     * How many frames from other sites weren't looked at.
+     */
+    "apart": number;
+
+    /**
+     * How much there was no room for.
+     */
+    "left": number;
+}
+
+/**
  * Declaration is a line of a rule.
  */
 export interface Declaration {
@@ -237,6 +270,36 @@ export interface Fetched {
 }
 
 /**
+ * Finding is one thing that is wrong with a page, or may be.
+ */
+export interface Finding {
+    /**
+     * "faint", with how much it stands out and how much it should. "small", with its width and height.
+     * "wide", with its width and the room there is. "heading", with its level and that of the one before.
+     * "order", with its place in the order of Tab. "empty", "picture", "field", "nameless" and "lang".
+     */
+    "kind": string;
+
+    /**
+     * Its number in the tree of elements.
+     */
+    "layer": number;
+
+    /**
+     * As an Element's.
+     */
+    "name": string;
+    "text": string;
+    "a": number;
+    "b": number;
+
+    /**
+     * Whether it is wrong, and not only worth a look.
+     */
+    "bad": boolean;
+}
+
+/**
  * Fits is whether a pane's page is as wide as the pane.
  */
 export interface Fits {
@@ -283,6 +346,20 @@ export interface Head {
      * The address of its picture, made whole, or empty if there is none that could be fetched.
      */
     "picture": string;
+}
+
+/**
+ * Heading is one of a page's headings.
+ */
+export interface Heading {
+    "layer": number;
+    "level": number;
+    "text": string;
+
+    /**
+     * Whether it is more than one level below the one before.
+     */
+    "skips": boolean;
 }
 
 /**

@@ -1,0 +1,257 @@
+<!-- What the page gets wrong, in which panes, and where. -->
+<script lang="ts">
+  import { Events } from '@wailsio/runtime'
+  import { untrack } from 'svelte'
+  import { Service as Panes, type Checked, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import Bench from './Bench.svelte'
+  import { faults, unknowns, type Fault } from './check'
+  import { nameOf } from './devices'
+  import { newestOnly } from './input'
+
+  interface Props {
+    /** The panes that are awake. */
+    panes: Pane[]
+    /** The one whose headings are listed. */
+    pane?: Pane
+    /** Changes whenever a page comes or has loaded. */
+    at: string
+    /** Picks an element, and has every pane scroll to it. */
+    show: (pane: number, layer: number) => void
+    close: () => void
+  }
+
+  const { panes, pane, at, show, close }: Props = $props()
+
+  // A page that never holds still is looked at this often at most.
+  const REST = 1500
+
+  let all = $state.raw<Checked[]>()
+  const found = $derived(faults(all ?? []))
+  const widthOf = (id: number) => panes.find((one) => one.id === id)?.width ?? 0
+  const unknown = $derived(unknowns(all ?? [], widthOf))
+  const headings = $derived(all?.find((one) => one.pane === pane?.id)?.headings ?? [])
+
+  let looking = $state(false)
+  const look = newestOnly(async () => {
+    looking = true
+    all = (await Panes.Check().catch(() => undefined)) ?? all ?? []
+    looking = false
+    await new Promise((done) => setTimeout(done, REST))
+  })
+  const sizes = $derived(panes.map(({ id, width, height, scheme, touch }) => [id, width, height, scheme, touch].join()).join(' '))
+  $effect(() => {
+    void [at, sizes]
+    untrack(() => look(undefined))
+  })
+  $effect(() => Events.On('grown', () => look(undefined)))
+
+  // Pressed again, it goes on to the next of them.
+  let last = $state<{ key: string; pane: number; turn: number }>()
+  function go({ key, places }: Fault, id?: number) {
+    const place = places.find((one) => one.pane === (id ?? last?.pane ?? pane?.id)) ?? places.find((one) => one.pane === pane?.id) ?? places[0]
+    const turn = last?.key === key && last.pane === place.pane ? (last.turn + 1) % place.layers.length : 0
+    last = { key, pane: place.pane, turn }
+    show(place.pane, place.layers[turn])
+  }
+  const times = ({ places }: Fault) => Math.max(...places.map(({ layers }) => layers.length))
+</script>
+
+<Bench title="Check" about="What the page gets wrong, as far as can be told without a person" {close}>
+  {#snippet controls()}
+    <button disabled={looking || panes.length === 0} onclick={() => look(undefined)}>Look again</button>
+  {/snippet}
+  {#if !all}
+    <p class="empty">Looking at the pages.</p>
+  {:else if all.every(({ problem }) => problem === 'missing')}
+    <p class="empty">No page is open.</p>
+  {:else}
+    <div class="sides">
+      <section aria-label="What needs a look">
+        <h3>What needs a look</h3>
+        {#if found.length === 0}<p>Nothing was found. That doesn't mean that nothing is wrong.</p>{/if}
+        <ul>
+          {#each found as fault (fault.key)}
+            <li>
+              <div>
+                <p class:bad={fault.bad}>{fault.about}</p>
+                <p class="where">
+                  <code>{fault.name}</code>{#if fault.text}<q title={fault.text}>{fault.text}</q>{/if}{#if times(fault) > 1}<span>{times(fault)} times</span>{/if}
+                </p>
+              </div>
+              <div class="in">
+                {#if fault.places.length === panes.length && panes.length > 1}
+                  <span>Every pane</span>
+                {:else}
+                  {#each fault.places as place (place.pane)}
+                    {@const one = panes.find(({ id }) => id === place.pane)}
+                    {#if one}<button class="width" aria-label="Show it in {nameOf(one)}" title={nameOf(one)} onclick={() => go(fault, one.id)}>{one.width}</button>{/if}
+                  {/each}
+                {/if}
+                <button aria-label="Show {fault.name}: {fault.about}" onclick={() => go(fault)}>{last?.key === fault.key && times(fault) > 1 ? 'Next' : 'Show'}</button>
+              </div>
+            </li>
+          {/each}
+        </ul>
+        {#each unknown as line (line)}<p class="unknown">{line}</p>{/each}
+      </section>
+      <section aria-label="Outline">
+        <h3>Outline {#if pane}<small title={nameOf(pane)}>{pane.width}</small>{/if}</h3>
+        {#if headings.length === 0}<p>The page has no headings.</p>{/if}
+        <ol>
+          {#each headings as { layer, level, text, skips } (layer)}
+            <li style:padding-inline-start="{(level - 1) * 14}px">
+              <button onclick={() => pane && show(pane.id, layer)}><b class:skips>h{level}</b> <span>{text}</span>{#if skips}<em>{level === 2 ? 'before any h1' : 'skips a level'}</em>{/if}</button>
+            </li>
+          {/each}
+        </ol>
+      </section>
+    </div>
+  {/if}
+</Bench>
+
+<style>
+  .empty {
+    flex: 1;
+    padding: 12px 20px;
+    background: var(--paper);
+  }
+
+  .sides {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 380px);
+    min-height: 0;
+    background: var(--paper);
+    user-select: text;
+  }
+
+  section {
+    padding: 12px 20px;
+    overflow: auto;
+  }
+
+  section + section {
+    border-inline-start: 1px solid var(--line);
+  }
+
+  h3 {
+    margin: 0 0 4px;
+    font: 500 16px/24px var(--reading);
+  }
+
+  small,
+  code {
+    font: 400 12px/20px var(--code);
+  }
+
+  small {
+    margin-inline-start: 4px;
+    color: var(--quiet);
+  }
+
+  code {
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  ul,
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  ul li {
+    display: flex;
+    gap: 20px;
+    justify-content: space-between;
+    align-items: center;
+    padding-block: 8px;
+    border-block-end: 1px solid var(--line);
+  }
+
+  .bad {
+    font-weight: 500;
+  }
+
+  .where {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    color: var(--quiet);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  q {
+    max-width: 40ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .in {
+    display: flex;
+    flex: none;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .in span {
+    color: var(--quiet);
+    font-size: 14px;
+  }
+
+  .width {
+    min-height: 24px;
+    padding: 0 6px;
+    font: 400 12px/20px var(--code);
+  }
+
+  .unknown {
+    margin-block-start: 8px;
+    color: var(--quiet);
+  }
+
+  ol button {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    width: 100%;
+    min-height: 28px;
+    padding: 0 6px;
+    border-color: transparent;
+    background: none;
+    font-weight: 400;
+    text-align: start;
+  }
+
+  ol button:hover {
+    background: var(--deep);
+  }
+
+  ol span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  b {
+    color: var(--quiet);
+    font: 400 12px/20px var(--code);
+  }
+
+  .skips,
+  em {
+    color: var(--wrong);
+  }
+
+  em {
+    flex: none;
+    font-style: normal;
+    font-weight: 500;
+  }
+</style>

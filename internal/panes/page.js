@@ -1206,6 +1206,220 @@
     return answer
   }
 
+  // Checking: what a page gets wrong, as far as that can be told. What can't be is counted, and not
+  // guessed at.
+  const CHECKED = 20000
+  const EACH = 100 // How many are told of each kind.
+  const TARGETS = 'a[href], button, input:not([type="hidden" i]), select, textarea, summary, [onclick], ' +
+    ['button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'option'].map((role) => `[role="${role}"]`).join(', ')
+
+  const inks = new Map()
+  let pot = null
+  /** A colour as red, green and blue up to 255, each as much as it covers, and how much it covers. */
+  function ink(text) {
+    let found = inks.get(text)
+    if (found) return found
+    const plainly = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(text)
+    if (plainly) {
+      const alpha = Number(plainly[4] ?? 1)
+      found = [...plainly.slice(1, 4).map((part) => part * alpha), alpha]
+    } else {
+      pot ??= new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
+      pot.clearRect(0, 0, 1, 1)
+      pot.fillStyle = 'transparent'
+      pot.fillStyle = text
+      pot.fillRect(0, 0, 1, 1)
+      const [red, green, blue, alpha] = pot.getImageData(0, 0, 1, 1).data
+      found = [...[red, green, blue].map((part) => (part * alpha) / 255), alpha / 255]
+    }
+    if (inks.size > 5000) inks.clear()
+    inks.set(text, found)
+    return found
+  }
+  const over = (upper, lower) => upper.map((part, i) => part + lower[i] * (1 - upper[3]))
+  const light = (colour) => {
+    const [red, green, blue] = colour.map((part) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+  }
+  const above = (element) => element.assignedSlot ?? element.parentElement ?? element.getRootNode().host ?? element.ownerDocument.defaultView?.frameElement ?? null
+  const holds = (box, x, y) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+  const wordy = (text) => /[\p{L}\p{N}]/u.test(text)
+
+  /** What the browser paints where the page paints nothing. */
+  function blank() {
+    const said = getComputedStyle(document.documentElement).colorScheme
+    const scheme = said && said !== 'normal' ? said : (document.querySelector('meta[name="color-scheme" i]')?.content ?? '')
+    return /dark/.test(scheme) && (!/light/.test(scheme) || matchMedia('(prefers-color-scheme: dark)').matches) ? [18, 18, 18, 1] : [255, 255, 255, 1]
+  }
+
+  /** What a control or a field is called, as a screen reader would say it. */
+  function called(element) {
+    const from = (ids) => (ids ?? '').split(/\s+/).map((id) => (id && element.getRootNode().getElementById?.(id)?.textContent) || '').join(' ')
+    const within = [...element.querySelectorAll('img[alt], [aria-label], svg title')].map((one) => one.getAttribute('aria-label') ?? one.getAttribute('alt') ?? one.textContent).join(' ')
+    // What a slot holds comes from somewhere else, and is taken to have words.
+    const own = element.querySelector('slot') ? 'slot' : /^(input|select|textarea)$/.test(element.localName) ? '' : `${element.textContent} ${within}`
+    const pressed = element.localName !== 'input' ? '' : { submit: element.value || 'submit', reset: element.value || 'reset', button: element.value, image: element.alt }[element.type]
+    const labels = [...(element.labels ?? [])].map((label) => label.textContent).join(' ')
+    return [from(element.getAttribute('aria-labelledby')), element.getAttribute('aria-label'), labels, own, pressed, element.title, element.placeholder].some((text) => text?.trim())
+  }
+
+  function check(touch) {
+    const findings = []
+    const headings = []
+    const counts = {}
+    let [seen, left, unsure, apart] = [0, 0, 0, 0]
+    const find = (kind, element, a = 0, b = 0, bad = true) => {
+      counts[kind] = (counts[kind] ?? 0) + 1
+      if (counts[kind] > EACH) return void left++
+      // What is typed in a field isn't told, and the text of a large part says nothing.
+      const text = /^(input|textarea|select)$/.test(element.localName) || element.querySelector('script, style') ? '' : plain(element.textContent, 80)
+      findings.push({ kind, layer: numberOf(element), name: naming(element), text, a, b, bad })
+    }
+
+    const looks = new Map()
+    const looksOf = (element) => {
+      let found = looks.get(element)
+      if (!found) {
+        const style = getComputedStyle(element)
+        found = {
+          style, ground: ink(style.backgroundColor), picture: style.backgroundImage !== 'none', opacity: Number(style.opacity), box: element.getBoundingClientRect(),
+          odd: style.filter !== 'none' || style.backdropFilter !== 'none' || style.mixBlendMode !== 'normal' || style.maskImage !== 'none' || style.backgroundClip === 'text',
+          // How words are kept for screen readers alone.
+          cut: style.clip !== 'auto' || /inset\((50|100)%/.test(style.clipPath),
+        }
+        looks.set(element, found)
+      }
+      return found
+    }
+    const unseen = (element) => {
+      for (let at = element; at; at = above(at)) {
+        const { cut, opacity, box, style } = looksOf(at)
+        if (cut || opacity === 0 || (style.overflowX !== 'visible' && (box.width <= 1 || box.height <= 1))) return true
+      }
+      return false
+    }
+    const unheard = (element) => element.closest('[aria-hidden="true" i], [role="none" i], [role="presentation" i]') !== null
+    const off = (element) => element.closest(':disabled, [aria-disabled="true" i], [inert]') !== null
+
+    const texts = []
+    // By where they are down the page, because most texts have most of them somewhere else.
+    const painted = new Map()
+    const ROW = 200
+    const paint = (element, { box, style }) => {
+      if (/fixed|sticky/.test(style.position)) return
+      for (let row = Math.floor(box.top / ROW); row <= Math.min(box.bottom, box.top + 100_000) / ROW; row++) {
+        if (!painted.has(row)) painted.set(row, [])
+        painted.get(row).push({ element, box })
+      }
+    }
+    const room = sideways()
+    let before = 0
+
+    const outside = (box) => room.wide > 0 && box.width > 0 && box.right + scrollX > room.room + 1
+    const walk = (element, held, top) => {
+      if (++seen > CHECKED) return
+      const root = element === document.documentElement || element === document.body
+      const { style, ground, picture, box } = looksOf(element)
+      if (style.display === 'none') return
+      const seenHere = shown(element)
+      let around = held
+
+      const nodes = element.localName === 'textarea' ? [] : [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && wordy(node.data))
+      let words = null
+      if (nodes.length > 0) {
+        const range = element.ownerDocument.createRange()
+        range.setStartBefore(nodes[0])
+        range.setEndAfter(nodes.at(-1))
+        words = [...range.getClientRects()].filter(({ width, height }) => width > 1 && height > 1)
+      }
+
+      // What makes the page scroll sideways is the outermost that sticks out, or the words in it.
+      if (top && !held && style.position !== 'fixed' && !root) {
+        if (outside(box)) {
+          find('wide', element, Math.round(box.width), room.room)
+          around = true
+        } else if (words?.some(outside)) find('wide', element, Math.round(Math.max(...words.map(({ width }) => width))), room.room)
+      }
+      if (!root && style.overflowX !== 'visible') around = true
+
+      if (seenHere) {
+        if (!root && (picture || ground[3] > 0 || /^(img|video|canvas|iframe|object|embed)$/.test(element.localName))) paint(element, looksOf(element))
+        if (words?.length > 0) texts.push({ element, at: words[0], style })
+        const level = /^h[1-6]$/.test(element.localName) && !element.role ? Number(element.localName[1]) : element.role === 'heading' ? Number(element.ariaLevel) || 2 : 0
+        if (level && !unheard(element)) {
+          const text = plain(element.textContent || [...element.querySelectorAll('img[alt]')].map(({ alt }) => alt).join(' '), 200)
+          if (!text) find('empty', element, level)
+          else {
+            const skips = level > before + 1
+            if (skips) find('heading', element, level, before, before > 0)
+            if (headings.length < 200) headings.push({ layer: numberOf(element), level, text, skips })
+            before = level
+          }
+        }
+        if (element.localName === 'img' && !element.hasAttribute('alt') && !unheard(element) && !element.ariaLabel && !element.title && !element.hasAttribute('aria-labelledby')) find('picture', element)
+        if (element.matches(TARGETS)) {
+          const label = element.closest('label')
+          if (!unheard(element) && !off(element) && !(label && label !== element && wordy(label.textContent)) && !called(element)) find(/^(input|select|textarea)$/.test(element.localName) && !/^(button|submit|reset|image)$/.test(element.type) ? 'field' : 'nameless', element)
+          if (touch && !off(element) && !above(element)?.closest(TARGETS) && !unseen(element)) {
+            // A link in a line of text is as tall as the line, and is let be.
+            const inLine = style.display === 'inline' && [...(element.parentElement?.childNodes ?? [])].some((node) => node.nodeType === Node.TEXT_NODE && wordy(node.data))
+            const boxes = [box, ...[...(element.labels ?? [])].filter(() => /^(checkbox|radio)$/.test(element.type)).map((one) => one.getBoundingClientRect())]
+            const scale = Math.min(1, sight.scale)
+            const [width, height] = [['left', 'right'], ['top', 'bottom']].map(([from, to]) => Math.round((Math.max(...boxes.map((one) => one[to])) - Math.min(...boxes.map((one) => one[from]))) * scale))
+            if (!inLine && width > 1 && height > 1 && Math.min(width, height) < 44) find('small', element, width, height, Math.min(width, height) < 24)
+          }
+        }
+        if (element.tabIndex > 0) find('order', element, element.tabIndex)
+      }
+      if (/^i?frame$/.test(element.localName) && seenHere && !inside(element)) apart++
+      for (const kid of kidsOf(element)) walk(kid, around, top && kid.ownerDocument === document)
+    }
+    walk(document.documentElement, false, true)
+
+    if (!document.documentElement.lang.trim()) find('lang', document.documentElement)
+
+    const canvas = blank()
+    for (const { element, at, style } of texts) {
+      if (off(element) || unseen(element)) continue
+      const [x, y] = [at.left + at.width / 2, at.top + at.height / 2]
+      if (at.right + scrollX < 0 || at.bottom + scrollY < 0) continue
+      let words = ink(style.webkitTextFillColor)
+      if (words[3] === 0) continue
+      let ground = [0, 0, 0, 0]
+      let whole = null // The first around it with nothing to be seen through it.
+      let sure = true
+      for (let one = element; one && sure; one = above(one)) {
+        const here = looksOf(one)
+        if (here.odd) sure = false
+        // One that is placed somewhere else isn't behind it. The page's own goes everywhere.
+        const root = one === one.ownerDocument.body || one === one.ownerDocument.documentElement
+        if (!whole && (root || one.ownerDocument !== element.ownerDocument || holds(here.box, x, y))) {
+          if (here.picture) sure = false
+          ground = over(ground, here.ground)
+          words = over(words, here.ground)
+          if (ground[3] > 0.999) whole = one
+        }
+        if (here.opacity < 1) [words, ground] = [words, ground].map((colour) => colour.map((part) => part * here.opacity))
+      }
+      // Something that isn't around it may lie behind it all the same.
+      sure &&= !painted.get(Math.floor(y / ROW))?.some(({ element: one, box }) =>
+        holds(box, x, y) && one.ownerDocument === element.ownerDocument && !one.contains(element) && !element.contains(one) && (!whole || whole.contains(one)))
+      if (!sure) {
+        unsure++
+        continue
+      }
+      const [one, other] = [light(over(words, canvas)), light(over(ground, canvas))].sort((a, b) => b - a)
+      const ratio = Math.floor(((one + 0.05) / (other + 0.05)) * 10 + 1e-6) / 10
+      const size = parseFloat(style.fontSize)
+      const needs = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5
+      if ((one + 0.05) / (other + 0.05) < needs - 0.005) find('faint', element, ratio, needs)
+    }
+
+    // Says so once it is another page.
+    watch()(document)
+    return { findings, headings, unsure, apart, left: left + Math.max(0, seen - CHECKED) }
+  }
+
   /** What the page says about itself to whoever shows a link to it. */
   function head() {
     const LONGEST = 2000
@@ -1253,6 +1467,7 @@
     unstore,
     head,
     pose,
+    check: afresh(check),
     pointAt: afresh(pointAt),
     pointLayer: afresh(pointLayer),
     layers: afresh(layers),
