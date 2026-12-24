@@ -162,6 +162,13 @@ export function Head(id: number): $CancellablePromise<$models.Head> {
 }
 
 /**
+ * InFront says whether the app's window is the one that is used. While it isn't, the panes take less.
+ */
+export function InFront(is: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2616657515, is);
+}
+
+/**
  * Input passes on what was done in a pane, in order, and has the others do the same. The window
  * sends one batch at a time: two calls at once could swap a press and its release.
  */

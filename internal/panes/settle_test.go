@@ -50,7 +50,7 @@ func (w *watched) becomes(sharp string) {
 
 func (w *watched) change(stream, sharp string) {
 	w.becomes(sharp)
-	w.stream([]byte(stream))
+	w.stream([]byte(stream), 0)
 }
 
 func (w *watched) forget() {
@@ -239,9 +239,9 @@ func TestTheEchoOfASharpPictureIsNotShown(t *testing.T) {
 		w.touch() // Even just after the pointer was used, as when a scroll ends.
 		w.change("a", "A")
 		time.Sleep(calm + 20*time.Millisecond) // The sharp picture is being taken.
-		w.stream([]byte("a, drawn differently"))
+		w.stream([]byte("a, drawn differently"), 0)
 		time.Sleep(50 * time.Millisecond)
-		w.stream([]byte("a"))
+		w.stream([]byte("a"), 0)
 		time.Sleep(time.Minute)
 		w.expect(t, "an echo", "a", "A")
 		w.expectTaken(t, 2)
