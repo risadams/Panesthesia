@@ -55,6 +55,7 @@ type Service struct {
 	styles    styles
 	kept      kept
 	console   console
+	network   network
 	picked    picked
 	edits     edits
 
@@ -142,6 +143,9 @@ type Tell struct {
 	// Changed is called when a rule was changed or put back, or a page has it or not. Changes says
 	// what they are.
 	Changed func(rules int)
+	// Fetched is called with how many of the pages' requests went wrong, when there is something
+	// new to them. Requests returns them.
+	Fetched func(wrong int)
 	// Logged is called with how many errors the console has, when anything in it has changed.
 	Logged func(errors int)
 	// Followed is called when what a pane has to say about following another changes.
@@ -153,6 +157,7 @@ type Tell struct {
 // the panes.
 func NewService(find func() (chromium.Installed, error), folder string, tell Tell) *Service {
 	s := &Service{find: find, profile: filepath.Join(folder, "browser"), tell: tell, frames: newFrames()}
+	s.network.clear()
 	s.kept.path = filepath.Join(folder, "panes.json")
 	var were bool
 	if s.panes, were = s.kept.read(); !were {
@@ -212,6 +217,8 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 	s.questions.clear()
 	s.Unpick()
 	s.ClearConsole() // Of what a browser that has gone had said.
+	s.network.clear()
+	s.fetching()
 	s.browser, s.pages, s.clipboard, s.focus = browser, pages, clipboard, focus{}
 	go func() {
 		<-browser.Done()
@@ -266,7 +273,11 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 		return nil, err
 	}
 	s.hear(made, opened)
-	if err := made.tellFrames(ctx, func(frame *chromium.Page) { s.hear(made, frame) }); err != nil {
+	s.overhear(made, opened)
+	if err := made.tellFrames(ctx, func(frame *chromium.Page) {
+		s.hear(made, frame)
+		s.overhear(made, frame)
+	}); err != nil {
 		return nil, err
 	}
 	if err := made.emulate(ctx, pane, browser); err != nil {

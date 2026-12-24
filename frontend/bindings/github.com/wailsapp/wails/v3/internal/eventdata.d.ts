@@ -18,6 +18,7 @@ declare module "@wailsio/runtime" {
             "agent": agent$0.State;
             "asked": panes$0.Ask;
             "changed": number;
+            "fetched": number;
             "fitted": panes$0.Fits;
             "followed": panes$0.Note;
             "grown": number;

@@ -154,6 +154,13 @@ export function Remove(id: number): $CancellablePromise<void> {
 }
 
 /**
+ * Requests returns what the pages asked for, in the order they did.
+ */
+export function Requests(): $CancellablePromise<$models.Request[] | null> {
+    return $Call.ByID(1207765665);
+}
+
+/**
  * Revert puts a rule back as it was in the site's own CSS. 0 does it to all of them.
  */
 export function Revert(id: number): $CancellablePromise<void> {
@@ -182,6 +189,13 @@ export function Run(script: string): $CancellablePromise<void> {
  */
 export function Show(id: number, width: number, height: number, density: number): $CancellablePromise<void> {
     return $Call.ByID(2975213130, id, width, height, density);
+}
+
+/**
+ * Speeds returns that of every pane that is awake, in the order of the panes.
+ */
+export function Speeds(): $CancellablePromise<$models.Speed[] | null> {
+    return $Call.ByID(2621639843);
 }
 
 /**

@@ -164,6 +164,9 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 	if err := p.Call(ctx, "Log.enable", nil, nil); err != nil {
 		return err
 	}
+	if err := p.Call(ctx, watching.method, watching.params, nil); err != nil {
+		return err
+	}
 	if err := p.Call(ctx, "Runtime.addBinding", map[string]any{"name": "report", "executionContextName": world}, nil); err != nil {
 		return err
 	}

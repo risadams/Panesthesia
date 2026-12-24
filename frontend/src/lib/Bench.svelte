@@ -1,4 +1,10 @@
 <script module lang="ts">
+  /** Other benches that take the place of this one. */
+  export interface Tabs {
+    names: string[]
+    turn: (to: string) => void
+  }
+
   const LEAST = 160
   /** What the rest of the window needs. */
   const REST = 300
@@ -17,13 +23,14 @@
     title: string
     /** What it is about, beside the title. */
     about: string
+    tabs?: Tabs
     /** What can be done to it, at the other end. */
     controls?: Snippet
     children: Snippet
     close: () => void
   }
 
-  const { title, about, controls, children, close }: Props = $props()
+  const { title, about, tabs, controls, children, close }: Props = $props()
 
   const most = $derived(Math.max(LEAST, (innerHeight.current ?? 0) - REST))
   const height = $derived(Math.min(most, wanted || Math.min(380, (innerHeight.current ?? 0) * 0.45)))
@@ -66,7 +73,14 @@
     onkeydown={keys}
   ></div>
   <header>
-    <h2>{title}</h2>
+    {#if tabs}
+      <h2 class="spoken">{title}</h2>
+      <div class="group" role="group" aria-label="Debug shows">
+        {#each tabs.names as name (name)}<button aria-pressed={name === title} onclick={() => tabs.turn(name)}>{name}</button>{/each}
+      </div>
+    {:else}
+      <h2>{title}</h2>
+    {/if}
     <span>{about}</span>
     <div class="controls">
       {@render controls?.()}
@@ -97,6 +111,11 @@
     padding-inline: 20px 12px;
     border-block-end: 1px solid var(--line);
     white-space: nowrap;
+  }
+
+  .spoken {
+    position: absolute;
+    clip-path: inset(50%);
   }
 
   span {
