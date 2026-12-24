@@ -95,6 +95,9 @@
       {#if options.browser !== before}<strong>This counts from the next start.</strong>{/if}
       Each has a profile of its own, so you sign in to your sites again in the other.
     </p>
+    <p class="note warns">
+      The panes don't warn you of dangerous sites, as your everyday browser does. To do that, the browser would tell Google or Microsoft about the pages you open. Open only sites that you trust.
+    </p>
 
     <section aria-labelledby="sizes">
       <h3 id="sizes">Your own sizes</h3>
@@ -166,7 +169,8 @@
     color: var(--quiet);
   }
 
-  #browser {
+  #browser,
+  .warns {
     margin-inline-start: 192px;
   }
 
@@ -236,7 +240,8 @@
       gap: 4px;
     }
 
-    #browser {
+    #browser,
+    .warns {
       margin-inline-start: 0;
     }
   }

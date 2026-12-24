@@ -16,6 +16,7 @@ test('what the app starts with and the browser it uses are chosen', async ({ pag
   const chosen = () => backend.calls.filter(([name]) => name === 'panes.Choose').at(-1)?.[1]
   await page.getByRole('button', { name: 'Options' }).click()
   const dialog = page.getByRole('dialog', { name: 'Options' })
+  await expect(dialog).toContainText("The panes don't warn you of dangerous sites")
   await dialog.getByLabel('Start with').selectOption({ label: 'Phones' })
   await expect.poll(chosen).toEqual({ ...options, start: 'set', set: 'Phones' })
   await dialog.getByLabel('Start with').selectOption({ label: 'The panes, without a page' })
