@@ -52,6 +52,12 @@ func Site(address string) string {
 //wails:ignore
 func (s *Service) Each() ([]Pane, map[int]Place) {
 	s.mu.Lock()
+	pages := s.pages
+	s.mu.Unlock()
+	for _, page := range pages {
+		page.where.located() // What an agent may do depends on it.
+	}
+	s.mu.Lock()
 	defer s.mu.Unlock()
 	places := map[int]Place{}
 	for id, page := range s.pages {
