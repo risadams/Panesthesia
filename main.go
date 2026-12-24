@@ -64,22 +64,22 @@ func main() {
 
 	var app *application.App
 	shown := panes.NewService(chromium.Find, folder, panes.Tell{
-		Copied:      func(text string) { app.Clipboard.SetText(text) },
-		Asked:       func(ask panes.Ask) { app.Event.Emit("asked", ask) },
-		Questioned:  func(question panes.Question) { app.Event.Emit("questioned", question) },
-		ChooseFiles: func(files panes.Files) ([]string, error) { return chooseFiles(app, window, files) },
-		Went:        func(place panes.Place) { app.Event.Emit("went", place) },
-		Stopped:     func() { app.Event.Emit("stopped", true) },
-		Tipped:      func(tip panes.Tip) { app.Event.Emit("tipped", tip) },
-		Fitted:      func(fits panes.Fits) { app.Event.Emit("fitted", fits) },
-		Marked:      func(marks panes.Marks) { app.Event.Emit("marked", marks) },
-		Arranged:    func(all []panes.Pane) { app.Event.Emit("arranged", all) },
-		Watched:     func(watched panes.Watched) { app.Event.Emit("watched", watched) },
-		Shaped:      func(shape panes.Shape) { app.Event.Emit("shaped", shape) },
-		Fetched:     func(wrong int) { app.Event.Emit("fetched", wrong) },
-		Grown:       func(pane int) { app.Event.Emit("grown", pane) },
-		Changed:     func(rules int) { app.Event.Emit("changed", rules) },
-		Logged:      func(errors int) { app.Event.Emit("logged", errors) },
+		Copied:       func(text string) { app.Clipboard.SetText(text) },
+		Asked:        func(ask panes.Ask) { app.Event.Emit("asked", ask) },
+		Questioned:   func(question panes.Question) { app.Event.Emit("questioned", question) },
+		ChooseFolder: func() (string, error) { return chooseFolder(app, window) },
+		Went:         func(place panes.Place) { app.Event.Emit("went", place) },
+		Stopped:      func() { app.Event.Emit("stopped", true) },
+		Tipped:       func(tip panes.Tip) { app.Event.Emit("tipped", tip) },
+		Fitted:       func(fits panes.Fits) { app.Event.Emit("fitted", fits) },
+		Marked:       func(marks panes.Marks) { app.Event.Emit("marked", marks) },
+		Arranged:     func(all []panes.Pane) { app.Event.Emit("arranged", all) },
+		Watched:      func(watched panes.Watched) { app.Event.Emit("watched", watched) },
+		Shaped:       func(shape panes.Shape) { app.Event.Emit("shaped", shape) },
+		Fetched:      func(wrong int) { app.Event.Emit("fetched", wrong) },
+		Grown:        func(pane int) { app.Event.Emit("grown", pane) },
+		Changed:      func(rules int) { app.Event.Emit("changed", rules) },
+		Logged:       func(errors int) { app.Event.Emit("logged", errors) },
 		Linked: func(address string) {
 			if err := app.Browser.OpenURL(address); err != nil {
 				log.Print("opening a link in the system's browser failed") // Its address isn't for the log.
@@ -209,21 +209,11 @@ func chooseWhere(app *application.App, window *application.WebviewWindow, name s
 	return dialog.PromptForSingleSelection()
 }
 
-// chooseFiles asks for files with the system's own dialog.
-func chooseFiles(app *application.App, window *application.WebviewWindow, files panes.Files) ([]string, error) {
-	dialog := app.Dialog.OpenFile().CanChooseFiles(!files.Folder).CanChooseDirectories(files.Folder)
+// chooseFolder asks for a folder with the system's own dialog.
+func chooseFolder(app *application.App, window *application.WebviewWindow) (string, error) {
+	dialog := app.Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true)
 	if window != nil {
 		dialog.AttachToWindow(window)
 	}
-	if patterns := files.Patterns(); patterns != "" {
-		dialog.AddFilter("What the page asks for", patterns).AddFilter("All files", "*.*")
-	}
-	if files.Several && !files.Folder {
-		return dialog.PromptForMultipleSelection()
-	}
-	chosen, err := dialog.PromptForSingleSelection()
-	if chosen == "" {
-		return nil, err
-	}
-	return []string{chosen}, err
+	return dialog.PromptForSingleSelection()
 }

@@ -3,8 +3,6 @@ package panes
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -149,34 +147,6 @@ func TestLeavingAPageWithSomethingUnsaved(t *testing.T) {
 	}
 }
 
-func TestFilesAreChosenOnce(t *testing.T) {
-	ctx, s, site := running(t)
-	folder := t.TempDir()
-	var paths []string
-	for _, name := range []string{"a.png", "b.png"} {
-		paths = append(paths, filepath.Join(folder, name))
-		if err := os.WriteFile(paths[len(paths)-1], []byte("x"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	wanted := make(chan Files, 9)
-	s.tell.ChooseFiles = func(files Files) ([]string, error) { wanted <- files; return paths, nil }
-	for _, leader := range []int{1, 5} {
-		openQuestions(ctx, t, s, site)
-		pressNamed(ctx, t, s, leader, "file")
-		for _, pane := range reference {
-			eventually(ctx, t, fmt.Sprintf("pane %d has the files", pane.ID), func() bool { return ask(ctx, t, s, pane.ID, "String(got)") == `"a.png,b.png"` })
-		}
-		if got := <-wanted; !got.Several || got.Folder || strings.Join(got.Accept, " ") != "image/* .pdf" {
-			t.Errorf("asked for %+v", got)
-		}
-		if len(wanted) != 0 {
-			t.Error("they were asked for more than once")
-		}
-		s.questions.clear()
-	}
-}
-
 func TestANewWindowOpensInItsPane(t *testing.T) {
 	ctx, s, site := running(t)
 	said := collect(s)
@@ -267,15 +237,5 @@ func TestSigningIn(t *testing.T) {
 	ready(ctx, t, s, 1, fixtures.Locked)
 	if a.current().Kind != "" {
 		t.Error("asked again")
-	}
-}
-
-func TestPatterns(t *testing.T) {
-	for accept, want := range map[string]string{
-		"": "", ".pdf": "*.pdf", "image/png .pdf": "*.png;*.pdf", ".pdf model/unheard-of": "", ".pdf;*.exe": "", ".": "",
-	} {
-		if got := (Files{Accept: strings.Fields(accept)}).Patterns(); got != want {
-			t.Errorf("%q gives %q, want %q", accept, got, want)
-		}
 	}
 }

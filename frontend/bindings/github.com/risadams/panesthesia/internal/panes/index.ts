@@ -43,6 +43,8 @@ export type {
     Request,
     Ruled,
     Said,
+    Sample,
+    SampleType,
     Saved,
     Set,
     Shape,
@@ -52,6 +54,7 @@ export type {
     Tip,
     Turn,
     Usage,
+    Wants,
     Watched,
     Where
 } from "./models.js";

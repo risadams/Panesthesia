@@ -3,11 +3,13 @@ package panes
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // Question is something that a page waits for an answer to. When several panes ask the same, it is
@@ -15,12 +17,13 @@ import (
 type Question struct {
 	ID int `json:"id"`
 	// "alert", "confirm" or "prompt" as a page's script asks them, "leave" before leaving a page
-	// that has something unsaved, and "sign-in" for a name and a password. Empty for none.
+	// that has something unsaved, "sign-in" for a name and a password, and "files". Empty for none.
 	Kind    string `json:"kind"`
 	Site    string `json:"site"`    // Who asks, such as "localhost:5173".
 	Message string `json:"message"` // The page's own words.
 	Value   string `json:"value"`   // What a prompt begins with.
 	Again   bool   `json:"again"`   // Whether the last answer was wrong, for "sign-in".
+	Files   *Wants `json:"files"`   // For "files", what it wants.
 	Panes   []int  `json:"panes"`   // Those that ask.
 }
 
@@ -29,41 +32,9 @@ type Answer struct {
 	OK       bool   `json:"ok"`
 	Text     string `json:"text"` // What a prompt asked for, or the name to sign in with.
 	Password string `json:"password"`
+	Sample   Sample `json:"sample,omitzero"` // For "files".
 
 	files []string
-}
-
-// Files is what a page wants when it asks for files.
-type Files struct {
-	Several bool
-	Folder  bool
-	Accept  []string // As in HTML: ".pdf", "image/*", "image/png". Empty for any.
-}
-
-// Patterns returns what the names of the files look like, such as "*.png;*.pdf". It is empty if that
-// can't be said, and then any will do.
-func (f Files) Patterns() string {
-	known := map[string]string{
-		"image/*": "*.png;*.jpg;*.jpeg;*.gif;*.webp;*.avif;*.svg;*.bmp;*.ico", "image/jpeg": "*.jpg;*.jpeg", "image/svg+xml": "*.svg",
-		"audio/*": "*.mp3;*.wav;*.ogg;*.m4a;*.flac;*.aac", "video/*": "*.mp4;*.webm;*.mov;*.mkv;*.avi",
-		"text/plain": "*.txt", "text/csv": "*.csv", "text/html": "*.html;*.htm",
-		"application/pdf": "*.pdf", "application/json": "*.json", "application/zip": "*.zip",
-		"image/png": "*.png", "image/gif": "*.gif", "image/webp": "*.webp", "image/avif": "*.avif",
-	}
-	var all []string
-	for _, kind := range f.Accept {
-		extension, plain := strings.CutPrefix(kind, ".")
-		switch {
-		// The page's words, so nothing goes in that isn't part of a name.
-		case plain && extension != "" && strings.Trim(extension, "abcdefghijklmnopqrstuvwxyz0123456789_-") == "":
-			all = append(all, "*."+extension)
-		case known[kind] != "":
-			all = append(all, known[kind])
-		default:
-			return ""
-		}
-	}
-	return strings.Join(all, ";")
 }
 
 // late is how long after an answer a pane that follows may still come to ask the same.
@@ -91,7 +62,8 @@ type answered struct {
 }
 
 func (q Question) about() string {
-	return strings.Join([]string{q.Kind, q.Site, q.Message, q.Value}, "\x00")
+	files, _ := json.Marshal(q.Files)
+	return strings.Join([]string{q.Kind, q.Site, q.Message, q.Value, string(files)}, "\x00")
 }
 
 func (q *questions) clear() {
@@ -141,12 +113,9 @@ func (s *Service) question(p *page, asked Question, then func(Answer)) (made int
 // show tells the window what to ask now. The questions' mu is held.
 func (s *Service) show() {
 	var next Question
-	for _, open := range s.questions.open {
-		if open.Kind != "files" { // The system asks for these.
-			next = open.Question
-			next.Panes = slices.Clone(next.Panes)
-			break
-		}
+	if len(s.questions.open) > 0 {
+		next = s.questions.open[0].Question
+		next.Panes = slices.Clone(next.Panes)
 	}
 	s.say(func() { s.tell.Questioned(next) })
 }
@@ -156,8 +125,19 @@ func (s *Service) show() {
 func (s *Service) Answer(_ context.Context, id int, answer Answer) error {
 	awake := s.awake()
 	q := &s.questions
+	find := func() int { return slices.IndexFunc(q.open, func(open *asking) bool { return open.ID == id }) }
 	q.mu.Lock()
-	i := slices.IndexFunc(q.open, func(open *asking) bool { return open.ID == id })
+	i := find()
+	if i >= 0 && q.open[i].Files != nil && answer.OK {
+		wants := *q.open[i].Files
+		q.mu.Unlock() // A large one takes a moment.
+		var err error
+		if answer.files, err = s.samples.make(wants, answer.Sample); err != nil {
+			return err // It is asked still.
+		}
+		q.mu.Lock()
+		i = find()
+	}
 	if i < 0 {
 		q.mu.Unlock()
 		return nil // Its page has gone, and the question with it.
@@ -247,10 +227,12 @@ func (s *Service) listen(ctx context.Context, p *page) error {
 			Mode string `json:"mode"`
 			Node int    `json:"backendNodeId"`
 		}
-		if json.Unmarshal(params, &opened) != nil || opened.Node == 0 {
+		_ = json.Unmarshal(params, &opened)
+		if opened.Node == 0 { // A script asks to read or write files where they are, and is refused.
+			go s.note(p.id, "picker")
 			return
 		}
-		go s.chooseFiles(p, opened.Node, opened.Mode == "selectMultiple")
+		go s.askFiles(p, opened.Node, opened.Mode == "selectMultiple")
 	})
 	// The window it would open is kept shut (chromium.KeepWindowsShut), and its page opens here.
 	// Panes that follow do the same, each with its own.
@@ -265,12 +247,33 @@ func (s *Service) listen(ctx context.Context, p *page) error {
 		}
 		_ = p.Send("Page.navigate", map[string]any{"url": opened.URL})
 	})
-	p.On("Page.downloadWillBegin", func(json.RawMessage) { go s.note(p.id, "download") })
+	p.On("Page.downloadWillBegin", func(params json.RawMessage) {
+		var begun struct {
+			Name string `json:"suggestedFilename"`
+		}
+		_ = json.Unmarshal(params, &begun)
+		go s.takeNote(Note{p.id, "download", plainName(begun.Name)})
+	})
 	return p.Call(ctx, "Page.setInterceptFileChooserDialog", map[string]any{"enabled": true}, nil)
 }
 
-// chooseFiles asks for files once, and gives them to every pane that wants them.
-func (s *Service) chooseFiles(p *page, node int, several bool) {
+// plainName returns a name that a page gave a file, fit to be shown.
+func plainName(name string) string {
+	const most = 80
+	letters := []rune(strings.Map(func(letter rune) rune {
+		if unicode.IsPrint(letter) {
+			return letter
+		}
+		return -1
+	}, name))
+	if len(letters) > most {
+		letters = append(letters[:most], '…')
+	}
+	return string(letters)
+}
+
+// askFiles asks what to give a field for files. Panes that want the same are given the same.
+func (s *Service) askFiles(p *page, node int, several bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), describing)
 	defer cancel()
 	var field struct {
@@ -281,32 +284,84 @@ func (s *Service) chooseFiles(p *page, node int, several bool) {
 	if p.Call(ctx, "DOM.describeNode", map[string]any{"backendNodeId": node}, &field) != nil {
 		return
 	}
-	wanted := Files{Several: several}
-	accept := ""
+	accept, folder := "", false
 	for i := 0; i+1 < len(field.Node.Attributes); i += 2 {
 		switch field.Node.Attributes[i] {
 		case "accept":
 			accept = field.Node.Attributes[i+1]
 		case "webkitdirectory":
-			wanted.Folder = true
+			folder = true
 		}
 	}
-	for kind := range strings.SplitSeq(accept, ",") {
-		if kind = strings.ToLower(strings.TrimSpace(kind)); kind != "" {
-			wanted.Accept = append(wanted.Accept, kind)
-		}
-	}
-	about, _ := json.Marshal(wanted)
-	made := s.question(p, Question{Kind: "files", Message: string(about)}, func(answer Answer) {
+	wants := wantsFor(accept)
+	wants.Several, wants.Folder = several, folder
+	s.question(p, Question{Kind: "files", Site: site(p.where.address()), Files: &wants}, func(answer Answer) {
 		if answer.OK {
 			_ = p.Send("DOM.setFileInputFiles", map[string]any{"files": answer.files, "backendNodeId": node})
 		}
 	})
-	if made == 0 {
+}
+
+// Drop asks for samples, and drops them on what is at a point of a pane, and on the same in those that
+// follow it. A page may have a place for that instead of a field, or as well.
+func (s *Service) Drop(ctx context.Context, id int, x, y float64) error {
+	p, err := s.page(id)
+	if err != nil {
+		return err
+	}
+	shrunk := p.told.shrunk()
+	at := action{leader: p, event: Event{Kind: "press", X: x / shrunk, Y: y / shrunk}}
+	if err := p.inWorld(ctx, "describe", &at.target, at.event.X, at.event.Y); err != nil {
+		return errors.New("the page doesn't answer")
+	}
+	s.sync.lead(id)
+	wants := wantsFor("")
+	wants.Drop = true
+	s.question(p, Question{Kind: "files", Site: site(p.where.address()), Files: &wants}, func(answer Answer) {
+		if answer.OK {
+			go s.drop(at, answer.files)
+		}
+	})
+	return nil
+}
+
+func (s *Service) drop(at action, files []string) {
+	ctx, cancel := context.WithTimeout(context.Background(), appearing+describing)
+	defer cancel()
+	put := func(p *page, x, y float64) {
+		p.settler.touch()
+		var landed bool
+		_ = p.inWorld(ctx, "hasLanded", &landed, x, y)
+		for _, kind := range []string{"dragEnter", "dragOver", "drop"} {
+			if p.Call(ctx, "Input.dispatchDragEvent", map[string]any{
+				"type": kind, "x": x, "y": y,
+				"data": map[string]any{"items": []any{}, "files": files, "dragOperationsMask": 1},
+			}, nil) != nil {
+				return
+			}
+		}
+		if p.inWorld(ctx, "hasLanded", &landed, x, y) == nil && !landed {
+			s.note(p.id, "undropped")
+		}
+	}
+	var all sync.WaitGroup
+	defer all.Wait()
+	all.Go(func() { put(at.leader, at.event.X, at.event.Y) })
+	if !s.sync.synced(at.leader.id) {
 		return
 	}
-	chosen, err := s.tell.ChooseFiles(wanted)
-	_ = s.Answer(ctx, made, Answer{OK: err == nil && len(chosen) > 0, files: chosen})
+	for id, p := range s.awake() {
+		if id == at.leader.id || !s.sync.synced(id) {
+			continue
+		}
+		all.Go(func() {
+			found := p.find(ctx, at)
+			s.note(id, found.Problem)
+			if found.Problem == "" {
+				put(p, found.X, found.Y)
+			}
+		})
+	}
 }
 
 // signing is where a pane is in signing in to a site.

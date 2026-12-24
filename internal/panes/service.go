@@ -64,6 +64,7 @@ type Service struct {
 	marked    marked
 	sets      sets
 	folder    folderWatch
+	samples   samples
 	sight     atomic.Pointer[setting] // How the pages are seen, if that isn't as they are.
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
@@ -135,9 +136,9 @@ type Tell struct {
 	Asked func(Ask)
 	// Questioned is called with what the window should ask, or with no kind once there is nothing.
 	Questioned func(Question)
-	// ChooseFiles asks for files, and returns none if nothing was chosen. It may take as long as
-	// it takes.
-	ChooseFiles func(Files) ([]string, error)
+	// ChooseFolder asks for the folder that a site is made in, and returns none if nothing was chosen. It
+	// may take as long as it takes. No page is told what it is.
+	ChooseFolder func() (string, error)
 	// Went is called when a pane has gone somewhere, or begins or ends loading.
 	Went func(Place)
 	// Stopped is called when the browser has gone and nobody closed it. Panes starts it again.
@@ -185,6 +186,7 @@ func NewService(find func() (chromium.Installed, error), folder string, tell Tel
 	s.network.clear()
 	s.kept.path = filepath.Join(folder, "panes.json")
 	s.sets.path = filepath.Join(folder, "sets.json")
+	s.samples.folder = filepath.Join(folder, "samples")
 	s.options.path = filepath.Join(folder, "options.json")
 	s.begin()
 	return s
@@ -502,5 +504,6 @@ func (s *Service) ServiceShutdown() error {
 	if browser != nil {
 		browser.Close()
 	}
+	s.samples.clear()
 	return nil
 }

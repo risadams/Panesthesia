@@ -1657,7 +1657,19 @@
     }
   }
 
+  // A page only hears of a drop where it said, while something was dragged over it, that it takes one.
+  let landed = false
+  addEventListener('drop', (event) => (landed ||= event.isTrusted), true)
+
+  /** Whether something was dropped since this was last asked. What a frame is given, only the frame knows. */
+  function hasLanded(x, y) {
+    const did = landed || document.elementFromPoint(x + sight.offsetLeft, y + sight.offsetTop)?.localName === 'iframe'
+    landed = false
+    return did
+  }
+
   globalThis.panesthesia = {
+    hasLanded,
     describe: afresh(describe),
     find: afresh(patiently(find)),
     scrolledByTouch: () => taken,

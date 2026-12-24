@@ -80,17 +80,12 @@ func TestThePanesLoadWhenFilesChange(t *testing.T) {
 	}
 	s.Settle(ctx)
 
-	chosen := []string{}
-	s.tell.ChooseFiles = func(files Files) ([]string, error) {
-		if !files.Folder {
-			t.Error("a file was asked for")
-		}
-		return chosen, nil
-	}
+	chosen := ""
+	s.tell.ChooseFolder = func() (string, error) { return chosen, nil }
 	if got, err := s.Watch(ctx); err != nil || got.Folder != "" {
 		t.Errorf("with none chosen: %+v, %v", got, err)
 	}
-	chosen = []string{folder}
+	chosen = folder
 	if got, err := s.Watch(ctx); err != nil || got.Folder != folder {
 		t.Fatalf("%+v, %v", got, err)
 	}
