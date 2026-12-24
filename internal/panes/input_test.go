@@ -3,6 +3,7 @@ package panes
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"runtime"
 	"slices"
 	"testing"
@@ -166,6 +167,19 @@ func TestWhatIsCopiedInAPaneIsHandedOver(t *testing.T) {
 	case got := <-copied:
 		t.Errorf("%q was handed over as well", got)
 	case <-time.After(200 * time.Millisecond):
+	}
+	// A button that copies by itself says nothing, and may take its time.
+	for _, wait := range []int{0, 700} {
+		want := fmt.Sprintf("from a button, after %d", wait)
+		ask(ctx, t, s, 1, fmt.Sprintf(`document.body.insertAdjacentHTML('afterbegin', '<button id=copier style="position:fixed;left:0;top:0;width:60px;height:60px">Copy</button>');
+			copier.onclick = () => setTimeout(() => navigator.clipboard.writeText(%q), %d); 0`, want, wait))
+		act(click(20, 20)...)
+		next(want)
+		ask(ctx, t, s, 1, "copier.remove()")
+	}
+	time.Sleep(1600 * time.Millisecond)
+	if len(copied) > 0 {
+		t.Errorf("%q was handed over as well", <-copied)
 	}
 	if got := ask(ctx, t, s, 1, "typeof report"); got != `"undefined"` {
 		t.Errorf("the page can see how the app is told: %s", got)
