@@ -313,6 +313,22 @@ export interface Fits {
 }
 
 /**
+ * Followed is what came of following a link.
+ */
+export interface Followed {
+    /**
+     * What the server answered, or nothing.
+     */
+    "status": number;
+
+    /**
+     * Why there is no answer: "nowhere" if there is no site of that name, "certificate", "slow", or
+     * "unreachable" for anything else.
+     */
+    "problem": string;
+}
+
+/**
  * Found is what is behind the addresses that a page's head names.
  */
 export interface Found {
@@ -439,6 +455,24 @@ export interface Layers {
 }
 
 /**
+ * Leading is where the links of a pane's page go.
+ */
+export interface Leading {
+    "pane": number;
+
+    /**
+     * Why it couldn't be looked at, if it couldn't, as a Shape has it.
+     */
+    "problem": string;
+    "links": Link[] | null;
+
+    /**
+     * How many there was no room for.
+     */
+    "left": number;
+}
+
+/**
  * Line is something that the pages said in the console, or that went wrong in them. All of it is
  * the pages' words. It is only kept until they load again, and is never written anywhere.
  */
@@ -466,6 +500,30 @@ export interface Line {
      * By whom. The same words from several panes are one line.
      */
     "said": Said[] | null;
+}
+
+/**
+ * Link is one place that links go to.
+ */
+export interface Link {
+    "address": string;
+
+    /**
+     * "part" if it is for a part of this page that isn't there, and "address" if it is no address.
+     * Neither can be followed. Empty is one that can.
+     */
+    "problem": string;
+
+    /**
+     * The numbers of its elements.
+     */
+    "layers": number[] | null;
+
+    /**
+     * As an Element's, of the first.
+     */
+    "name": string;
+    "text": string;
 }
 
 /**

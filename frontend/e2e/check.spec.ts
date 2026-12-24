@@ -90,6 +90,33 @@ test('the pages can be seen as others do, and the window says so until they no l
   await expect(page.getByRole('button', { name: /^Seen/ })).toHaveCount(0)
 })
 
+test('links are followed when that is asked for, and the broken ones are listed', async ({ page, open }) => {
+  const link = (address: string, layers: number[], problem = '') => ({ address, problem, layers, name: 'a', text: 'Go' })
+  const site = 'https://bakery.example'
+  const to: Record<string, object> = { '/fine': { status: 200, problem: '' }, '/gone': { status: 404, problem: '' }, '/closed': { status: 403, problem: '' } }
+  const backend = await open({
+    ...answers,
+    'panes.Check': [checked(1), checked(2)],
+    'panes.Links': [
+      { pane: 1, problem: '', left: 0, links: [link(`${site}/fine`, [51]), link(`${site}/gone`, [52]), link(`${site}/closed`, [53]), link(`${site}/#lost`, [54], 'part')] },
+      { pane: 2, problem: '', left: 0, links: [link(`${site}/fine`, [61])] },
+    ],
+    'panes.Follow': (address: string) => to[address.slice(site.length)],
+  })
+  const followed = () => backend.calls.filter(([name]) => name === 'panes.Follow').length
+  await flip(page)
+  const items = page.getByRole('region', { name: 'What needs a look' }).getByRole('listitem')
+  await expect(items).toHaveText([/The link leads to #lost, and nothing on the page is called that/])
+  await expect(page.getByText('They lead to 3 places.')).toBeVisible()
+  expect(followed()).toBe(0)
+
+  await page.getByRole('button', { name: 'Follow them' }).click()
+  await expect(items.filter({ hasText: 'bakery.example/gone answered 404' })).toHaveCount(1)
+  await expect(page.getByText('1 of 3 work.')).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: 'bakery.example/closed' })).toContainText('403')
+  expect(followed()).toBe(3)
+})
+
 test('a pane without a page has nothing to look at', async ({ page, open }) => {
   await open({ ...answers, 'panes.Check': [checked(1, { problem: 'missing' }), checked(2, { problem: 'missing' })] })
   await flip(page)

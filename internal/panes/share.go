@@ -210,29 +210,43 @@ func (c *clipboard) redraw(ctx context.Context, data []byte) (drawn []byte, widt
 	return got.Data, got.Width, got.Height, err
 }
 
-// fetch has the browser fetch an address, and returns what the server answered. The empty page that asks
-// is of no site, so no site is sent its cookies. For a pane's own page they are sent, even if the browser
-// is told not to.
-func (c *clipboard) fetch(ctx context.Context, address string, most int) (data []byte, status int, err error) {
+// resource is what a server answered, before any of its body is read.
+type resource struct {
+	OK     bool   `json:"success"`
+	Status int    `json:"httpStatusCode"`
+	Error  string `json:"netErrorName"`
+	Stream string `json:"stream"`
+}
+
+// request has the browser ask for an address. The empty page that asks is of no site, so no site is sent
+// its cookies. For a pane's own page they are sent, even if the browser is told not to.
+func (c *clipboard) request(ctx context.Context, address string, anew bool) (resource, error) {
 	var got struct {
-		Resource struct {
-			OK     bool   `json:"success"`
-			Status int    `json:"httpStatusCode"`
-			Stream string `json:"stream"`
-		} `json:"resource"`
+		Resource resource `json:"resource"`
 	}
-	err = c.page.Call(ctx, "Network.loadNetworkResource", map[string]any{
+	err := c.page.Call(ctx, "Network.loadNetworkResource", map[string]any{
 		"frameId": c.page.Frame(), "url": address,
-		"options": map[string]any{"disableCache": false, "includeCredentials": false},
+		"options": map[string]any{"disableCache": anew, "includeCredentials": false},
 	}, &got)
+	return got.Resource, err
+}
+
+// enough says that no more of an answer is wanted.
+func (c *clipboard) enough(of resource) {
+	if of.Stream != "" {
+		_ = c.page.Send("IO.close", map[string]any{"handle": of.Stream})
+	}
+}
+
+// fetch has the browser fetch an address, and returns what the server answered.
+func (c *clipboard) fetch(ctx context.Context, address string, most int) (data []byte, status int, err error) {
+	got, err := c.request(ctx, address, false)
 	if err != nil {
 		return nil, 0, err
 	}
-	status = got.Resource.Status
-	if got.Resource.Stream != "" {
-		defer func() { _ = c.page.Send("IO.close", map[string]any{"handle": got.Resource.Stream}) }()
-	}
-	if !got.Resource.OK || got.Resource.Stream == "" {
+	defer c.enough(got)
+	status = got.Status
+	if !got.OK || got.Stream == "" {
 		if status == 0 {
 			return nil, 0, errors.New("the server can't be reached")
 		}
@@ -244,7 +258,7 @@ func (c *clipboard) fetch(ctx context.Context, address string, most int) (data [
 			Encoded bool   `json:"base64Encoded"`
 			Over    bool   `json:"eof"`
 		}
-		if err := c.page.Call(ctx, "IO.read", map[string]any{"handle": got.Resource.Stream, "size": 1 << 20}, &part); err != nil {
+		if err := c.page.Call(ctx, "IO.read", map[string]any{"handle": got.Stream, "size": 1 << 20}, &part); err != nil {
 			return nil, status, err
 		}
 		if part.Encoded {

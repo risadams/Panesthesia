@@ -2,9 +2,9 @@
 <script lang="ts">
   import { Events } from '@wailsio/runtime'
   import { untrack } from 'svelte'
-  import { Service as Panes, type Checked, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Checked, type Followed, type Leading, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import Bench from './Bench.svelte'
-  import { faults, SIGHTS, unknowns, type Fault } from './check'
+  import { brief, brokenLinks, faults, SIGHTS, toFollow, unknowns, verdict, type Fault } from './check'
   import { nameOf } from './devices'
   import { newestOnly } from './input'
 
@@ -29,7 +29,10 @@
   const REST = 1500
 
   let all = $state.raw<Checked[]>()
-  const found = $derived(faults(all ?? []))
+  let leading = $state.raw<Leading[]>([])
+  // What came of following the links, by their address. Another page has others.
+  let answers = $state.raw<ReadonlyMap<string, Followed>>(new Map())
+  const found = $derived([...brokenLinks(leading, answers), ...faults(all ?? [])])
   const widthOf = (id: number) => panes.find((one) => one.id === id)?.width ?? 0
   const unknown = $derived(unknowns(all ?? [], widthOf))
   const headings = $derived(all?.find((one) => one.pane === pane?.id)?.headings ?? [])
@@ -38,6 +41,7 @@
   const look = newestOnly(async () => {
     looking = true
     all = (await Panes.Check().catch(() => undefined)) ?? all ?? []
+    leading = (await Panes.Links().catch(() => undefined)) ?? leading
     looking = false
     await new Promise((done) => setTimeout(done, REST))
   })
@@ -47,6 +51,43 @@
     untrack(() => look(undefined))
   })
   $effect(() => Events.On('grown', () => look(undefined)))
+
+  const places = $derived(toFollow(leading))
+  const answered = $derived(places.flatMap((address) => (answers.has(address) ? [{ address, answer: answers.get(address)! }] : [])))
+  const unsure = $derived(answered.filter(({ answer }) => verdict(answer) === 'unsure'))
+  const working = $derived(answered.filter(({ answer }) => verdict(answer) === 'works').length)
+
+  // Links are only followed when that is asked for, a few at a time, and each place once.
+  const AT_ONCE = 4
+  let round = $state(0)
+  let following = $state(0)
+  function stop() {
+    round++
+    following = 0
+  }
+  async function follow() {
+    stop()
+    const mine = round
+    const queue = [...places]
+    answers = new Map()
+    following = queue.length
+    const one = async () => {
+      for (let address = queue.shift(); address && mine === round; address = queue.shift()) {
+        const answer = await Panes.Follow(address).catch(() => ({ status: 0, problem: 'slow' }))
+        if (mine === round) answers = new Map([...answers, [address, answer]])
+      }
+    }
+    await Promise.all(Array.from({ length: AT_ONCE }, one))
+    if (mine === round) following = 0
+  }
+  $effect(() => {
+    void at
+    untrack(() => {
+      stop()
+      answers = new Map()
+    })
+    return stop
+  })
 
   // Pressed again, it goes on to the next of them.
   let last = $state<{ key: string; pane: number; turn: number }>()
@@ -113,6 +154,24 @@
             </li>
           {/each}
         </ol>
+        <h3 class="links">Links</h3>
+        <div class="follow">
+          {#if places.length === 0}
+            <p>No link leads away from this page.</p>
+          {:else if following}
+            <p role="status">Followed {answered.length} of {following}</p>
+            <button onclick={stop}>Stop</button>
+          {:else}
+            <p>{#if answered.length === 0}They lead to {places.length === 1 ? '1 place' : `${places.length} places`}.{:else}{working} of {answered.length} work.{/if}</p>
+            <button title="Asks each site once, without signing in as you" onclick={() => void follow()}>{answered.length ? 'Follow again' : 'Follow them'}</button>
+          {/if}
+        </div>
+        {#if unsure.length > 0}
+          <p class="unknown">These didn't say. Try them yourself.</p>
+          <ul class="unsure">
+            {#each unsure as { address, answer } (address)}<li><code title={address}>{brief(address)}</code><span>{answer.status || 'too slow'}</span></li>{/each}
+          </ul>
+        {/if}
       </section>
     </div>
   {/if}
@@ -178,6 +237,28 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .links {
+    margin-block-start: 16px;
+  }
+
+  .follow {
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .unsure li {
+    align-items: baseline;
+    padding-block: 4px;
+  }
+
+  .unsure span {
+    color: var(--quiet);
+    font: 400 12px/20px var(--code);
+    white-space: nowrap;
   }
 
   ul li {

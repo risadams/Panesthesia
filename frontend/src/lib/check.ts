@@ -1,4 +1,4 @@
-import type { Checked, Finding } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+import type { Checked, Finding, Followed, Leading, Link } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
 
 /** The ways to see the pages, by Go's names for them (internal/panes/sight.go). */
 export const SIGHTS: Record<string, { name: string; about: string; words: string }> = {
@@ -75,6 +75,47 @@ export function faults(all: Checked[]): Fault[] {
     .map(({ worst, ...fault }) => ({ ...fault, about: aboutOf(worst) }))
     .sort((one, other) => Number(other.bad) - Number(one.bad) || KINDS.indexOf(one.kind) - KINDS.indexOf(other.kind))
 }
+
+/** Whether a link works, as far as its answer tells. Many sites turn away whoever isn't a person. */
+export function verdict({ status, problem }: Followed): 'works' | 'broken' | 'unsure' {
+  if (status >= 200 && status < 400) return 'works'
+  if (status === 404 || status === 410 || (status >= 500 && status < 600)) return 'broken'
+  return problem && problem !== 'slow' ? 'broken' : 'unsure'
+}
+
+/** An address without what goes without saying. */
+export const brief = (address: string) => {
+  const short = address.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
+  return short.length > 70 ? `${short.slice(0, 69)}…` : short
+}
+
+function aboutLink({ address, problem }: Link, answer?: Followed): string {
+  if (problem === 'part') return `The link leads to ${address.slice(address.indexOf('#'))}, and nothing on the page is called that.`
+  if (problem) return `The link goes to ${brief(address)}, which isn't an address.`
+  if (answer?.status) return `The link is broken. ${brief(address)} answered ${answer.status}.`
+  const why = { nowhere: 'There is no site of that name', certificate: "The site's certificate isn't good" }[answer?.problem ?? ''] ?? 'Nothing answered'
+  return `The link is broken. ${why}: ${brief(address)}.`
+}
+
+/** The links that don't work, as faults. Those that can be followed have to be first. */
+export function brokenLinks(all: Leading[], answers: ReadonlyMap<string, Followed>): Fault[] {
+  const found = new Map<string, Fault>()
+  for (const { pane, links } of all) {
+    for (const link of links ?? []) {
+      const answer = answers.get(link.address)
+      if (!link.problem && !(answer && verdict(answer) === 'broken')) continue
+      const key = `link|${link.address}`
+      const { name, text } = link
+      const fault = found.get(key) ?? { key, kind: 'link', name, text, bad: true, about: aboutLink(link, answer), places: [] }
+      found.set(key, fault)
+      fault.places.push({ pane, layers: link.layers ?? [] })
+    }
+  }
+  return [...found.values()]
+}
+
+/** Every place that can be followed, once. */
+export const toFollow = (all: Leading[]) => [...new Set(all.flatMap(({ links }) => (links ?? []).filter(({ problem }) => !problem).map(({ address }) => address)))]
 
 const PROBLEMS: Record<string, string> = { crashed: 'crashed', asking: 'waits for an answer', missing: 'has no page' }
 
