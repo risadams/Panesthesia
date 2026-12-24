@@ -40,6 +40,9 @@ const (
 	unsettled = 2 * time.Second // How long files may go on changing before the panes are loaded all the same.
 )
 
+// rebuilt is how long a folder may be gone before it is taken to be gone for good.
+var rebuilt = 30 * time.Second
+
 var errManyFiles = fmt.Errorf("there are more than %d files in that folder. Choose the one that only holds the site", mostFiles)
 
 // stamp is what tells one version of a file from the next.
@@ -155,6 +158,7 @@ func (s *Service) watchFolder(ctx context.Context, folder string) (Watched, erro
 func (s *Service) watching(ctx context.Context, folder string, before map[string]stamp) {
 	changed := map[string]bool{}
 	var since time.Time // When the first of them did.
+	var lost time.Time  // Since when the folder isn't there.
 	rest := glance
 	for {
 		select {
@@ -167,6 +171,14 @@ func (s *Service) watching(ctx context.Context, folder string, before map[string
 		if ctx.Err() != nil {
 			return
 		}
+		// A build may remove the whole folder and make it anew.
+		if err != nil && !errors.Is(err, errManyFiles) && (lost.IsZero() || begun.Sub(lost) < rebuilt) {
+			if lost.IsZero() {
+				lost = begun
+			}
+			continue
+		}
+		lost = time.Time{}
 		if err != nil {
 			problem := "the folder that was watched is gone"
 			if errors.Is(err, errManyFiles) {

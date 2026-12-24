@@ -32,3 +32,34 @@ test('one that is gone is no longer watched, and none chosen changes nothing', a
   await page.getByRole('button', { name: 'Watch a folder' }).click()
   await expect(page.getByRole('button', { name: 'Watch a folder' })).toHaveAttribute('aria-pressed', 'false')
 })
+
+test('a folder is opened as a site, from a button or by its path', async ({ page, open }) => {
+  let chosen = ''
+  let now = none
+  const backend = await open({
+    'panes.Panes': panes,
+    'panes.Show': null,
+    'panes.Watched': () => now,
+    'panes.OpenFolder': () => chosen,
+    'panes.Open': (typed: string) => {
+      now = { ...none, folder: typed }
+      return 'http://127.0.0.1:49200/'
+    },
+  })
+  const button = page.getByRole('button', { name: 'Open a folder' })
+  const field = page.getByRole('combobox', { name: 'Address' })
+  await button.click()
+  await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.OpenFolder')).toHaveLength(1)
+  await expect(field).toHaveValue('')
+  chosen = 'http://127.0.0.1:49200/'
+  now = bakery
+  await button.click()
+  await expect(field).toHaveValue(chosen)
+  await expect(page.getByRole('button', { name: 'Watching bakery' })).toBeVisible()
+  await expect(button).toHaveCount(0)
+
+  await field.fill('C:\\sites\\shop')
+  await field.press('Enter')
+  await expect(field).toHaveValue(chosen)
+  await expect(page.getByRole('button', { name: 'Watching shop' })).toBeVisible()
+})

@@ -634,6 +634,7 @@
   const tools = $derived.by((): Tool[] => {
     if (!finding) return []
     const all: Tool[] = [{ name: 'Go to an address', at: `${command}L`, words: 'open site url', go: () => field?.select() }]
+    if (browser === 'ready') all.push({ name: 'Open a folder', at: 'without a server', words: 'site files html local disk path static', go: () => void openFolder() })
     if (place?.address) {
       all.push({ name: 'Reload', at: `${command}R`, words: 'refresh', go: () => void go('reload') })
       all.push({ name: 'Reload without the cache', at: mac ? '⇧⌘R' : 'Ctrl Shift R', words: 'refresh fresh hard empty', go: () => void go('fresh') })
@@ -721,17 +722,27 @@
 
   async function open(event?: SubmitEvent) {
     event?.preventDefault()
+    const wanted = address
+    // A folder can be typed as well, and it is watched once it is open.
+    await arrive(() => Panes.Open(wanted), !/^\s*https?:/i.test(wanted) && /[\\/]/.test(wanted))
+  }
+  const openFolder = () => arrive(() => Panes.OpenFolder(), true)
+
+  async function arrive(go: () => Promise<string>, folders: boolean) {
     list(false)
     problem = ''
-    const wanted = address
+    const before = address
     entry = 'asked'
     try {
-      const full = await Panes.Open(wanted)
-      if (address === wanted) address = full
+      const full = await go()
+      if (!full) return void (entry = 'none') // No folder was chosen.
+      if (address === before) address = full
       keepRecent(withNewest(recent, full))
       await locate()
     } catch (error) {
       problem = reason(error)
+    } finally {
+      if (folders) watched = await Panes.Watched()
     }
   }
 
@@ -937,7 +948,8 @@
             <button aria-pressed={!chosen} title="As large as shows them all" onclick={() => (chosen = undefined)}>Fit</button>
           </div>
         {/if}
-        <button class="end" aria-pressed={folder !== ''} title={folder ? `${watched?.folder}. Press to stop` : 'Loads the pages again when a file of the site changes'} onclick={() => attempt(watch())}>{folder ? `Watching ${folder}` : 'Watch a folder'}</button>
+        {#if !place?.address && !folder}<button class="end" disabled={browser !== 'ready'} title="Shows a folder of pages as a site, without a server" onclick={() => void openFolder()}>Open a folder</button>{/if}
+        <button class:end={place?.address || folder} aria-pressed={folder !== ''} title={folder ? `${watched?.folder}. Press to stop` : 'Loads the pages again when a file of the site changes'} onclick={() => attempt(watch())}>{folder ? `Watching ${folder}` : 'Watch a folder'}</button>
         <label><input type="checkbox" bind:checked={together} /> Move together</label>
       </div>
       {#if adding && !focus}

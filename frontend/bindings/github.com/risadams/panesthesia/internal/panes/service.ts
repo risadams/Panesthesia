@@ -201,6 +201,14 @@ export function Open(typed: string): $CancellablePromise<string> {
 }
 
 /**
+ * OpenFolder asks for a folder, and opens it in the panes as OpenPath does. It returns nothing if none was
+ * chosen.
+ */
+export function OpenFolder(): $CancellablePromise<string> {
+    return $Call.ByID(958787743);
+}
+
+/**
  * OpenOutside opens a pane's page in the browser that someone uses every day, where they are signed in
  * and have their own extensions.
  */
