@@ -143,6 +143,36 @@ func (b *Browser) Call(ctx context.Context, method string, params, result any) e
 	return b.conn.call(ctx, "", method, params, result)
 }
 
+// KeepWindowsShut closes every window that a page opens, before anything loads in it. The page that
+// tried is told by its own Page.windowOpen. Pages from NewPage aren't affected.
+func (b *Browser) KeepWindowsShut(ctx context.Context) error {
+	b.conn.on("", "Target.attachedToTarget", func(params json.RawMessage) {
+		var made struct {
+			Session string `json:"sessionId"`
+			Of      struct {
+				Target string `json:"targetId"`
+				Opener string `json:"openerId"`
+			} `json:"targetInfo"`
+		}
+		if json.Unmarshal(params, &made) != nil {
+			return
+		}
+		// Whatever opened it waits until it runs.
+		send := func(session, method string, params any) {
+			if id, _, err := b.conn.send(session, method, params); err == nil {
+				b.conn.forget(id)
+			}
+		}
+		if made.Of.Opener != "" {
+			send("", "Target.closeTarget", map[string]any{"targetId": made.Of.Target})
+		}
+		send(made.Session, "Runtime.runIfWaitingForDebugger", nil)
+	})
+	return b.Call(ctx, "Target.setAutoAttach", map[string]any{
+		"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true, "filter": []map[string]any{{"type": "page"}},
+	}, nil)
+}
+
 // Page is one page in the browser. Each pane has one.
 type Page struct {
 	browser *Browser

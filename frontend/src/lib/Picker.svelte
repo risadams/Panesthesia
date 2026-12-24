@@ -52,12 +52,14 @@
     }
     if (bare || isOpen(field) === undefined) return
     const element = field
-    // Nothing says that it was closed without a choice.
-    let was = false
+    // Nothing says that it was closed without a choice. Someone quick may have closed it before the
+    // first look, so one that isn't open for a while counts as closed too.
+    let was = isOpen(element)
+    let looks = 0
     const watch = setInterval(() => {
       const open = isOpen(element)
-      if (was && !open) done()
-      was ||= open ?? false
+      if (!open && (was || ++looks > 10)) done()
+      was ||= open
     }, 50)
     return () => clearInterval(watch)
   })

@@ -19,7 +19,10 @@ type Note struct {
 	// "hidden" or "covered" if it is and can't be used, "crowded" if it is too near something else
 	// for a finger, "frame" if it is in a frame of another
 	// site, which can't be looked into, and "busy" if the other pane's page was too busy to say
-	// what it was. Empty once the pane follows again.
+	// what it was. "asking" is for a page that waits for an answer.
+	//
+	// Two have nothing to do with following: "download" and "window", for what a pane doesn't do.
+	// Empty once the pane follows again.
 	Problem string `json:"problem"`
 }
 
@@ -74,6 +77,13 @@ func (f *following) follows(id int) bool {
 	return f.leader == id && !f.apart[id]
 }
 
+// synced says whether a pane does what the others do.
+func (f *following) synced(id int) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !f.apart[id]
+}
+
 func scroller(place json.RawMessage) int {
 	var of struct {
 		Number int `json:"number"`
@@ -114,6 +124,17 @@ func (s *Service) note(id int, problem string) {
 	s.sync.mu.Unlock()
 	if changed {
 		s.tell.Followed(Note{id, problem})
+	}
+}
+
+// unnote drops what is said about the pane that is used. What it says of itself stays until
+// something else is begun in it.
+func (s *Service) unnote(id int, begun bool) {
+	s.sync.mu.Lock()
+	now := s.sync.notes[id]
+	s.sync.mu.Unlock()
+	if own := now == "window" || now == "download"; !own || begun {
+		s.note(id, "")
 	}
 }
 
@@ -302,7 +323,7 @@ func (s *Service) repeatAll() {
 		var all sync.WaitGroup
 		for id, page := range pages {
 			if page == next.leader {
-				s.note(id, "")
+				s.unnote(id, false)
 			} else if !apart[id] || page.pressed || len(page.keysDown) > 0 {
 				all.Go(func() { s.repeat(ctx, page, next, apart[id]) })
 			}
@@ -489,6 +510,9 @@ func (p *page) look(ctx context.Context, matters bool, target json.RawMessage, f
 		err := p.inWorld(ctx, function, &got, arguments...)
 		// The browser refuses for a moment while one page takes the place of another.
 		var refusal *chromium.Error
+		if errors.Is(err, errStopped) {
+			return answer{Problem: "asking"}
+		}
 		if errors.Is(err, errNoWorld) || errors.As(err, &refusal) {
 			got = answer{Problem: "missing", Loading: true}
 		} else if err != nil {

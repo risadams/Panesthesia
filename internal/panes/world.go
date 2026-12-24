@@ -14,7 +14,10 @@ const world = "panesthesia"
 //go:embed page.js
 var pageScript string
 
-var errNoWorld = errors.New("no page has opened in the pane")
+var (
+	errNoWorld = errors.New("no page has opened in the pane")
+	errStopped = errors.New("the page waits for an answer")
+)
 
 // inWorld calls a function of page.js in the pane's page, and reads what it returns, or promises,
 // into result.
@@ -24,6 +27,9 @@ func (p *page) inWorld(ctx context.Context, function string, result any, argumen
 	p.worldMu.Unlock()
 	if place == "" {
 		return errNoWorld
+	}
+	if p.stopped.Load() {
+		return errStopped
 	}
 	quoted, err := json.Marshal(append([]any{}, arguments...)) // Never null.
 	if err != nil {
@@ -65,6 +71,7 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 			Opened   bool            `json:"opened"` // Something is open in a frame.
 			Tip      string          `json:"tip"`
 			Tipped   bool            `json:"tipped"`
+			Refused  bool            `json:"refused"` // The page wants a name and a password.
 		}
 		if json.Unmarshal(params, &call) != nil || json.Unmarshal([]byte(call.Payload), &report) != nil {
 			return
@@ -75,6 +82,9 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		}
 		if report.Asked != nil {
 			s.asked(p, *report.Asked)
+		}
+		if report.Refused {
+			s.signIn(p)
 		}
 		if report.Opened {
 			go func() {
@@ -109,6 +119,7 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		p.worldMu.Lock()
 		p.world = made.Context.ID
 		p.worldMu.Unlock()
+		p.arrived()
 		s.asked(p, Ask{}) // What an earlier page asked for is gone with it.
 		if s.sync.leads(p.id) {
 			s.say(func() { s.tell.Tipped(Tip{Pane: p.id}) })
