@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -183,9 +184,23 @@ func (s *Service) list() string {
 		default:
 			fmt.Fprintf(&list, ": at %s", place.Address)
 		}
+		if s.panes.Sleeps(pane.ID) {
+			list.WriteString(asleep)
+		}
 		list.WriteString("\n")
 	}
 	return fenced(list.String())
+}
+
+const asleep = ", and asleep while the user focuses on another"
+
+// waking leaves out the panes that sleep, for what needs a page that is running.
+func (s *Service) waking(picked []panes.Pane) ([]panes.Pane, error) {
+	picked = slices.DeleteFunc(slices.Clone(picked), func(pane panes.Pane) bool { return s.panes.Sleeps(pane.ID) })
+	if len(picked) == 0 {
+		return nil, errors.New("that pane is asleep, because the user focuses on another. \"panes\" says which")
+	}
+	return picked, nil
 }
 
 // called names a pane with what sets it apart.
@@ -246,10 +261,13 @@ func reasonOf(ctx context.Context, err error) error {
 // pick returns the panes that are asked for, and what to call them in the log.
 func (s *Service) pick(in which) ([]panes.Pane, string, error) {
 	all, places := s.panes.Each()
+	if len(all) == 0 {
+		return nil, "", errors.New("there are no panes. The user adds them")
+	}
 	if len(places) == 0 {
 		return nil, "", errors.New("the panes aren't running")
 	}
-	if len(in.Panes) == 0 || len(in.Panes) >= len(all) {
+	if len(in.Panes) == 0 {
 		return all, "every pane", nil
 	}
 	var picked []panes.Pane
@@ -264,13 +282,23 @@ func (s *Service) pick(in which) ([]panes.Pane, string, error) {
 		}
 	}
 	if len(picked) == 0 {
-		return nil, "", fmt.Errorf("there are no such panes. They are numbered 1 to %d", len(all))
+		var there []string
+		for _, pane := range all {
+			there = append(there, fmt.Sprint(pane.ID))
+		}
+		return nil, "", fmt.Errorf("there are no such panes. There are %s", strings.Join(there, ", "))
+	}
+	if len(picked) == len(all) {
+		return all, "every pane", nil
 	}
 	return picked, "the pane at " + strings.Join(sizes, " and "), nil
 }
 
 func (s *Service) read(ctx context.Context, in readIn) (*mcp.CallToolResult, any, error) {
 	picked, where, err := s.pick(in.which)
+	if err == nil {
+		picked, err = s.waking(picked)
+	}
 	if err != nil {
 		return nil, nil, err
 	}
@@ -325,6 +353,9 @@ func (s *Service) read(ctx context.Context, in readIn) (*mcp.CallToolResult, any
 
 func (s *Service) picture(ctx context.Context, in pictureIn) (*mcp.CallToolResult, any, error) {
 	picked, where, err := s.pick(in.which)
+	if err == nil {
+		picked, err = s.waking(picked)
+	}
 	if err != nil {
 		return nil, nil, err
 	}

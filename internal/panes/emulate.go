@@ -3,7 +3,6 @@ package panes
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"runtime"
@@ -153,12 +152,7 @@ func (p *page) emulate(ctx context.Context, pane Pane, own *chromium.Browser) er
 	if err != nil {
 		return err
 	}
-	err = p.Call(ctx, "Emulation.setDeviceMetricsOverride", map[string]any{
-		"width": pane.Width, "height": pane.Height, "deviceScaleFactor": 1,
-		// This is what makes a page that wasn't made for phones wider than one.
-		"mobile": pane.Touch,
-	}, nil)
-	if err != nil {
+	if err := p.size(ctx, pane); err != nil {
 		return err
 	}
 	p.told.mu.Lock()
@@ -180,6 +174,15 @@ func (p *page) emulate(ctx context.Context, pane Pane, own *chromium.Browser) er
 		}
 	}
 	return nil
+}
+
+// size has the page be laid out for a pane of that size.
+func (p *page) size(ctx context.Context, pane Pane) error {
+	return p.Call(ctx, "Emulation.setDeviceMetricsOverride", map[string]any{
+		"width": pane.Width, "height": pane.Height, "deviceScaleFactor": 1,
+		// This is what makes a page that wasn't made for phones wider than one.
+		"mobile": pane.Touch,
+	}, nil)
 }
 
 // tellFrames has every frame from another site told what the page is. Each runs apart from the
@@ -241,27 +244,34 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 	if err := pane.check(); err != nil {
 		return err
 	}
+	s.arranging.Lock()
+	defer s.arranging.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, patient)
+	defer cancel()
 	page, err := s.page(pane.ID)
 	if err != nil {
 		return err
 	}
 	s.mu.Lock()
 	browser := s.browser
+	shown := s.focus.stretched(pane)
 	s.mu.Unlock()
 	if browser == nil {
-		return errors.New("the browser isn't running")
+		return errNotRunning
 	}
 	page.mu.Lock()
 	defer page.mu.Unlock()
 	before := page.pane
-	if pane == before {
-		return nil
+	if shown != before {
+		if err := page.emulate(ctx, shown, browser); err != nil {
+			_ = page.emulate(ctx, before, browser) // All of it or none.
+			return err
+		}
+		page.pane = shown
+		if page.streaming {
+			page.settler.again()
+		}
 	}
-	if err := page.emulate(ctx, pane, browser); err != nil {
-		_ = page.emulate(ctx, before, browser) // All of it or none.
-		return err
-	}
-	page.pane = pane
 	s.mu.Lock()
 	for i := range s.panes {
 		if s.panes[i].ID == pane.ID {
@@ -269,7 +279,6 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 		}
 	}
 	s.mu.Unlock()
-	page.settler.again()
 	if pane.Touch != before.Touch || pane.Agent != before.Agent {
 		return page.reload(ctx, false)
 	}

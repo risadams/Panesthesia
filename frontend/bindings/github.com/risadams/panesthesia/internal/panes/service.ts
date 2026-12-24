@@ -16,6 +16,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * Add opens another pane where the others are, and returns it with its number. Its ID is ignored.
+ * While there is focus on one pane, the new one takes it.
+ */
+export function Add(pane: $models.Pane): $CancellablePromise<$models.Pane> {
+    return $Call.ByID(2816963746, pane);
+}
+
+/**
  * Answer answers a question in every pane that asked it. Those that follow and are about to ask it
  * get the same answer.
  */
@@ -32,8 +40,18 @@ export function Change(pane: $models.Pane): $CancellablePromise<void> {
 }
 
 /**
+ * Focus shows one pane and has the others sleep: they draw nothing, and their pages stop. It is
+ * stretched to the size given, in CSS pixels, or keeps its own if that is zero. With no pane at
+ * all, which is zero, the others wake, and go where the one went that they follow.
+ */
+export function Focus(id: number, width: number, height: number): $CancellablePromise<void> {
+    return $Call.ByID(1427756217, id, width, height);
+}
+
+/**
  * Go takes the panes "back" or "forward", or has them "reload", load everything "fresh", or
- * "stop" loading. Those that are synced go together, and one that is on its own goes alone.
+ * "stop" loading. Those that are synced go together, and one that is on its own goes alone. Those
+ * that sleep stay where they are.
  */
 export function Go(where: string): $CancellablePromise<void> {
     return $Call.ByID(3888634189, where);
@@ -48,7 +66,7 @@ export function Input(id: number, events: $models.Event[] | null): $CancellableP
 }
 
 /**
- * Open goes to an address in every pane, and returns the address in full. It doesn't wait for
+ * Open goes to an address in every pane that is awake, and returns the address in full. It doesn't wait for
  * the pages to load.
  */
 export function Open(typed: string): $CancellablePromise<string> {
@@ -67,6 +85,13 @@ export function Panes(): $CancellablePromise<$models.Pane[] | null> {
  */
 export function Places(): $CancellablePromise<$models.Place[] | null> {
     return $Call.ByID(3559340015);
+}
+
+/**
+ * Remove closes a pane. If there was focus on it, the others wake.
+ */
+export function Remove(id: number): $CancellablePromise<void> {
+    return $Call.ByID(3958338299, id);
 }
 
 /**

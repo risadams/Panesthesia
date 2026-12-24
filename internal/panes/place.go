@@ -57,6 +57,13 @@ func (h history) at(i int) string {
 	return h.Entries[i].URL
 }
 
+// address returns where the pane was when it last said so.
+func (w *whereabouts) address() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.last.Address
+}
+
 // Places returns where the panes are, for a window that wasn't there yet when they said so.
 func (s *Service) Places() []Place {
 	s.mu.Lock()
@@ -168,18 +175,20 @@ func (s *Service) locate(p *page) {
 }
 
 // Go takes the panes "back" or "forward", or has them "reload", load everything "fresh", or
-// "stop" loading. Those that are synced go together, and one that is on its own goes alone.
+// "stop" loading. Those that are synced go together, and one that is on its own goes alone. Those
+// that sleep stay where they are.
 func (s *Service) Go(ctx context.Context, where string) error {
-	s.mu.Lock()
-	pages := s.pages
-	s.mu.Unlock()
+	pages := s.awake()
 	s.sync.mu.Lock()
 	apart, used := s.sync.apart, s.sync.leader
 	s.sync.mu.Unlock()
+	if where == "reload" || where == "fresh" {
+		s.loadAgain()
+	}
 	failures := make(chan error, len(pages))
 	count := 0
 	for id, page := range pages {
-		if apart[used] && id != used || !apart[used] && apart[id] {
+		if len(pages) > 1 && (apart[used] && id != used || !apart[used] && apart[id]) {
 			continue
 		}
 		count++

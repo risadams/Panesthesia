@@ -57,8 +57,12 @@ type Service struct {
 	sayMu sync.Mutex
 	toSay []func() // What the window is still to be told, in order.
 
+	arranging sync.Mutex // Held while panes are added, removed, changed or focused on. It comes before mu.
+
 	mu        sync.Mutex // Held while the browser starts or stops.
 	panes     []Pane
+	last      int // The newest pane's number.
+	focus     focus
 	browser   *chromium.Browser
 	pages     map[int]*page
 	clipboard *clipboard
@@ -75,6 +79,10 @@ type page struct {
 	pane          Pane
 	width, height int     // The size it is shown at, in the screen's pixels. Zero out of sight.
 	density       float64 // How many of the screen's pixels make one of the window's.
+	streaming     bool    // Whether the browser sends its pictures.
+	asleep        atomic.Bool
+	missed        missed // Only for whoever holds Service.arranging.
+	gone          atomic.Bool
 
 	// What it was given while following another pane. Only the one that repeats uses these.
 	pressed  bool
@@ -119,7 +127,7 @@ type Tell struct {
 // NewService returns the panes. They are drawn by the browser that find returns, with its
 // profile in the folder named.
 func NewService(find func() (chromium.Installed, error), profile string, tell Tell) *Service {
-	return &Service{find: find, profile: profile, tell: tell, frames: newFrames(), panes: slices.Clone(reference)}
+	return &Service{find: find, profile: profile, tell: tell, frames: newFrames(), panes: slices.Clone(reference), last: len(reference)}
 }
 
 // ServeHTTP serves the panes' pictures.
@@ -160,7 +168,7 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 		browser.Close()
 		return nil, err
 	}
-	// Six panes would fetch a file six times over.
+	// Every pane would fetch the same file.
 	err = browser.Call(ctx, "Browser.setDownloadBehavior", map[string]any{"behavior": "deny"}, nil)
 	if err == nil {
 		err = browser.KeepWindowsShut(ctx)
@@ -170,7 +178,7 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 		return nil, err
 	}
 	s.questions.clear()
-	s.browser, s.pages, s.clipboard = browser, pages, clipboard
+	s.browser, s.pages, s.clipboard, s.focus = browser, pages, clipboard, focus{}
 	go func() {
 		<-browser.Done()
 		s.mu.Lock()
@@ -191,7 +199,11 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	}
 	made := &page{Page: opened, id: pane.ID, pane: pane, keysDown: map[string]bool{}}
 	made.settler = &settler{
-		show:  func(picture []byte) { s.frames.put(pane.ID, picture) },
+		show: func(picture []byte) {
+			if !made.gone.Load() {
+				s.frames.put(pane.ID, picture)
+			}
+		},
 		still: made.still,
 	}
 	opened.On("Page.screencastFrame", func(params json.RawMessage) {
@@ -221,7 +233,7 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	}
 	// Every pane's page is told that it has focus. Without it there is no caret, and a page that
 	// asks is told that nobody is there.
-	if err := opened.Call(ctx, "Emulation.setFocusEmulationEnabled", map[string]any{"enabled": true}, nil); err != nil {
+	if err := made.attend(ctx, true); err != nil {
 		return nil, err
 	}
 	if err := s.prepare(ctx, made); err != nil {
@@ -245,16 +257,15 @@ func (s *Service) page(id int) (*page, error) {
 	return nil, fmt.Errorf("there is no pane %d", id)
 }
 
-// Open goes to an address in every pane, and returns the address in full. It doesn't wait for
+// Open goes to an address in every pane that is awake, and returns the address in full. It doesn't wait for
 // the pages to load.
 func (s *Service) Open(ctx context.Context, typed string) (string, error) {
 	full, err := address(typed)
 	if err != nil {
 		return "", err
 	}
-	s.mu.Lock()
-	pages := s.pages
-	s.mu.Unlock()
+	pages := s.awake()
+	s.loadAgain()
 	failures := make(chan error, len(pages))
 	for _, page := range pages {
 		go func() {
@@ -291,22 +302,40 @@ func (s *Service) Show(ctx context.Context, id, width, height int, density float
 	if width == page.width && height == page.height && density == page.density {
 		return nil
 	}
-	if page.width > 0 {
-		if err := page.Call(ctx, "Page.stopScreencast", nil, nil); err != nil {
-			return err
-		}
-		page.settler.stop()
-		page.width, page.height = 0, 0
-	}
-	if width <= 0 || height <= 0 {
-		return nil
-	}
-	page.width, page.height, page.density = width, height, density
-	if err := page.stream(ctx); err != nil {
-		page.width, page.height = 0, 0
+	if err := page.halt(ctx); err != nil {
 		return err
 	}
-	page.settler.again()
+	page.width, page.height, page.density = max(0, width), max(0, height), density
+	if page.asleep.Load() {
+		return nil // It is shown at that size once it wakes.
+	}
+	return page.start(ctx)
+}
+
+// start begins a pane's pictures, if it is in sight. p.mu is held.
+func (p *page) start(ctx context.Context) error {
+	if p.streaming || p.width == 0 || p.height == 0 {
+		return nil
+	}
+	if err := p.stream(ctx); err != nil {
+		p.width, p.height = 0, 0
+		return err
+	}
+	p.streaming = true
+	p.settler.again()
+	return nil
+}
+
+// halt ends a pane's pictures. p.mu is held.
+func (p *page) halt(ctx context.Context) error {
+	if !p.streaming {
+		return nil
+	}
+	if err := p.Call(ctx, "Page.stopScreencast", nil, nil); err != nil {
+		return err
+	}
+	p.settler.stop()
+	p.streaming = false
 	return nil
 }
 
@@ -338,9 +367,9 @@ func (p *page) stream(ctx context.Context) error {
 // page can't tell: its own size, density and scroll position stay as they were.
 func (p *page) still(ctx context.Context) ([]byte, error) {
 	p.mu.Lock()
-	width, pane := p.width, p.pane
+	width, pane, streaming := p.width, p.pane, p.streaming
 	p.mu.Unlock()
-	if width == 0 {
+	if !streaming {
 		return nil, nil
 	}
 	return p.capture(ctx, pane, float64(width)/float64(pane.Width), map[string]any{

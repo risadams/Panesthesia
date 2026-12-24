@@ -36,6 +36,13 @@ func (f *frames) put(pane int, data []byte) {
 	f.change = make(chan struct{})
 }
 
+// drop forgets a pane that was removed.
+func (f *frames) drop(pane int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.newest, pane)
+}
+
 // since returns the pictures newer than the number given, as soon as there is one. It returns
 // nothing if ctx ends first.
 func (f *frames) since(ctx context.Context, number uint32) map[int]frame {
