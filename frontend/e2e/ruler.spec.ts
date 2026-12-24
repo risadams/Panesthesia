@@ -89,6 +89,16 @@ test("a pane's width is changed on its ruler, with the pointer and with keys", a
   await expect.poll(last).toEqual({ ...phone, width: wide - 9 })
 })
 
+test('no press of a key is lost while the pane is still changing', async ({ page, open }) => {
+  const slowly = () => new Promise((done) => setTimeout(() => done(null), 150))
+  const backend = await open({ ...answers, 'panes.Panes': [phone, laptop], 'panes.Change': slowly })
+  await page.getByRole('figure').first().getByRole('slider').focus()
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Shift+ArrowLeft')
+  await expect(page.getByRole('figure').first().getByRole('slider')).toHaveAttribute('aria-valuenow', '386')
+  expect(backend.calls.filter(([name]) => name === 'panes.Change').at(-1)?.[1]).toEqual({ ...phone, width: 386 })
+})
+
 test('a page that scrolls sideways is said on its pane, in the list and at the bottom', async ({ page, open }) => {
   await open({ ...answers, 'panes.Fitting': [{ pane: 1, room: 390, wide: 700 }] })
   const strip = page.getByRole('contentinfo')

@@ -21,6 +21,8 @@
     /** Where the site that is open changes. */
     turns: Turn[]
     resize: (width: number) => void
+    /** Makes it this much wider than it is, or is about to be. */
+    widen: (by: number) => void
     /** Says when its ruler is taken hold of, and when it is let go of. */
     hold: (on: boolean) => void
     /** Adds a pane of a width. */
@@ -58,7 +60,7 @@
     remove: () => void
   }
 
-  let { pane, zoom, lies, turns, resize, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, alone, focus, remove }: Props = $props()
+  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -233,6 +235,7 @@
         scale={pixels.width / density / pane.width}
         {turns}
         {resize}
+        {widen}
         hold={(on) => {
           if (on) use()
           hold(on)

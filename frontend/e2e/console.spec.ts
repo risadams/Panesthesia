@@ -63,6 +63,27 @@ test('it is asked for again when it changes, and only while it shows', async ({ 
   await expect(page.getByRole('button', { name: 'Debug', exact: true })).toBeVisible()
 })
 
+test('someone who has just scrolled up stays there, and a bench made smaller stays at the end', async ({ page, open }) => {
+  let now = Array.from({ length: 80 }, (_, i) => line(i + 1, 'log', `line ${i}`, every()))
+  await open({ ...answers, 'panes.Console': () => now })
+  await page.getByRole('button', { name: /^Debug/ }).click()
+  await expect(page.getByText('line 79')).toBeInViewport()
+  for (let i = 0; i < 4; i++) await page.getByRole('separator', { name: 'Height' }).press('ArrowDown')
+  await expect(page.getByText('line 79')).toBeInViewport({ ratio: 1 })
+  now = [...now, line(81, 'log', 'line 80', every())]
+  await say(page, 'logged', 0)
+  await expect(page.getByText('line 80')).toBeInViewport()
+  // More can come before the browser has said that it was scrolled.
+  await page.getByRole('log').evaluate((log) => {
+    addEventListener('scroll', (event) => event.stopImmediatePropagation(), true)
+    log.scrollTop = 0
+  })
+  now = [...now, line(82, 'log', 'line 81', every())]
+  await say(page, 'logged', 0)
+  await expect(page.getByText('line 81')).toBeAttached()
+  await expect(page.getByText('line 0')).toBeInViewport()
+})
+
 test('a script is run in every pane, and the ones before are an arrow away', async ({ page, open }) => {
   const backend = await open(answers)
   await page.getByRole('button', { name: /^Debug/ }).click()
