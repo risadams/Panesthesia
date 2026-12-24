@@ -16,6 +16,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 - **One console.** Press Debug for what the pages log and what goes wrong in them, in one list. The same message from several panes is one line that says which panes it came from. A line of script runs in every pane, and shows where the answers differ.
 - **What the pages fetch, and how fast they are.** Network, beside the console, lists each request once, with its answer, size and time, and names the panes that differ. Speed puts the usual measures of every pane side by side.
 - **What the site has stored.** Cookies, local storage and session storage in one list, with how much is in databases and caches. Remove one thing, or all of it.
+- **How a link looks.** Press Share for the title, description and picture that a link to the page shows, drawn as eight places would. Rewrite the words and watch them change, see which tags are missing or wrong, and copy the ones to add.
 - **The browser's own DevTools,** in the window, for the pane you choose. Breakpoints, performance recordings, memory and Lighthouse are all there. The links in them open in your everyday browser.
 - **One pane at a time.** Focus on a pane and it fills the canvas. The others sleep: their pages stop, and catch up when you show them again. They keep their memory.
 - **Each pane is its own device.** Its size, touch screen, colour scheme, motion and browser name are set separately.
@@ -25,7 +26,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 
 ## What doesn't yet
 
-- Previews of how a link to the page looks when it's shared. Those are [next](docs/PLAN.md#steps).
+- Pictures of a whole page. Those are [next](docs/PLAN.md#steps).
 - Saving sets of panes, and reloading when a file changes.
 - A script that opens an empty window and fills it, which some sign-in buttons do. Downloads are refused.
 - An agent can't press or type, and has to be connected again each time it's turned on.

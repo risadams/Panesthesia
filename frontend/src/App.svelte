@@ -15,6 +15,7 @@
   import { newestOnly } from './lib/input'
   import Inspector from './lib/Inspector.svelte'
   import Network from './lib/Network.svelte'
+  import Share from './lib/Share.svelte'
   import Speed from './lib/Speed.svelte'
   import Stored from './lib/Stored.svelte'
   import Tools from './lib/Tools.svelte'
@@ -270,7 +271,7 @@
 
   let agent = $state.raw<State>()
   /** What the bench at the bottom shows, if it is open. */
-  let bench = $state<'Console' | 'Network' | 'Speed' | 'Stored' | 'agent' | 'devtools'>()
+  let bench = $state<'Console' | 'Network' | 'Speed' | 'Stored' | 'agent' | 'devtools' | 'share'>()
   const flip = (which: typeof bench) => (bench = bench === which ? undefined : which)
   // Debug opens the one that was open last.
   const DEBUG = ['Console', 'Network', 'Speed', 'Stored'] as const
@@ -480,6 +481,7 @@
     if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect(true)) })
     const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load', Stored: 'debug cookies local session storage indexeddb clear' }
     for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
+    all.push({ name: `${bench === 'share' ? 'Hide' : 'Show'} how a link looks`, words: 'share social preview card og open graph twitter title description tags seo robots', go: () => flip('share') })
     if (browser === 'ready') all.push({ name: `${bench === 'devtools' ? 'Hide' : 'Show'} DevTools`, words: 'debug chrome edge browser elements sources breakpoint performance memory lighthouse', go: devtools })
     if (agent) {
       all.push({ name: bench === 'agent' ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => flip('agent') })
@@ -544,6 +546,7 @@
       <Icon name="debug" size={24} />Debug{#if errors > 0}<b class="count">{errors > 99 ? '99+' : errors}</b>{/if}
     </button>
     <button aria-pressed={bench === 'devtools'} disabled={browser !== 'ready'} onclick={devtools}><Icon name="devtools" size={24} />DevTools</button>
+    <button aria-pressed={bench === 'share'} onclick={() => flip('share')}><Icon name="share" size={24} />Share</button>
     {#if agent}
       <button aria-pressed={bench === 'agent'} onclick={() => flip('agent')}>
         <Icon name="agent" size={24} />Agent{#if agent.on}<b aria-hidden="true"></b>{/if}
@@ -738,6 +741,8 @@
     <Speed {panes} {tabs} {pick} close={() => (bench = undefined)} />
   {:else if bench === 'Stored'}
     <Stored pane={usual} {tabs} {attempt} close={() => (bench = undefined)} />
+  {:else if bench === 'share'}
+    <Share pane={usual} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'devtools' && browser === 'ready'}
     <Tools
       panes={shown}

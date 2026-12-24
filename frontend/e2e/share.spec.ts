@@ -1,0 +1,66 @@
+import type { Page } from '@playwright/test'
+import { say } from './backend'
+import { expect, test } from './support'
+
+const pane = { id: 1, width: 390, height: 844, touch: false, scheme: '', motion: '', agent: '' }
+const place = { pane: 1, address: 'https://www.bakery.example/', loading: false, back: false, forward: false, crashed: false }
+const meta = (name: string, content: string) => ({ name, content })
+const head = { address: place.address, title: 'Bakery', lang: 'en', canonical: '', picture: 'https://bakery.example/card.png', metas: [meta('description', 'Bread & <b>more</b>'), meta('og:image', '/card.png')] }
+const found = { picture: { number: 7, problem: '', status: 200, width: 1200, height: 630, size: 214_000 }, robots: 'open' }
+const answers = { 'panes.Panes': [pane], 'panes.Places': [place], 'panes.Show': null, 'panes.Input': null, 'panes.Head': head, 'panes.Behind': found }
+const DOT = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/frames?*', async (route) => {
+    // Pictures of panes are left waiting, as Go leaves them.
+    if (route.request().url().endsWith('?card=7')) await route.fulfill({ contentType: 'image/gif', body: DOT })
+  })
+})
+
+const show = (page: Page) => page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Share' }).click()
+const card = (page: Page, name: string) => page.getByRole('article', { name })
+
+test('a link is shown as each place would, and changes as its words do', async ({ page, open, stopped }) => {
+  const backend = await open(answers)
+  await show(page)
+  await expect(card(page, 'Facebook')).toContainText('bakery.example Bakery Bread & <b>more</b>') // The site's words are only words.
+  const picture = card(page, 'Facebook').locator('img')
+  await expect(picture).toHaveJSProperty('naturalWidth', 1)
+  await expect(card(page, 'Google').locator('img')).toHaveCount(0)
+  expect(stopped).toEqual([])
+
+  await page.getByRole('textbox', { name: 'Title' }).fill('Warm by seven')
+  for (const name of ['Google', 'X', 'Slack', 'WhatsApp']) await expect(card(page, name)).toContainText('Warm by seven')
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(card(page, 'X')).toContainText('Bakery')
+  // Neither typing nor waiting fetches the picture again. Another page does.
+  await page.waitForTimeout(2500)
+  const fetched = () => backend.calls.filter(([name]) => name === 'panes.Behind').length
+  expect(fetched()).toBe(1)
+  await say(page, 'went', { ...place, loading: true })
+  await say(page, 'went', { ...place, loading: false })
+  await expect.poll(fetched).toBe(2)
+})
+
+test('the tags say what is wrong with them', async ({ page, open }) => {
+  await open(answers)
+  await show(page)
+  const row = (tag: string) => page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: tag, exact: true }) })
+  await expect(row('og:image')).toContainText('1200 × 630, 214 kB. Its address has to start with https://')
+  await expect(row('og:image:alt')).toContainText("The picture isn't described")
+  await expect(row('og:title')).toContainText('The title is used')
+  await expect(row('robots')).toContainText('robots.txt lets this page be found')
+  await expect(page.getByRole('button', { name: 'Copy the tags to add' })).toBeEnabled()
+})
+
+test('a pane with no page has no link', async ({ page, open }) => {
+  await open({
+    ...answers,
+    'panes.Places': [],
+    'panes.Head': () => {
+      throw new Error('only pages have a link to share')
+    },
+  })
+  await show(page)
+  await expect(page.getByRole('region', { name: 'Share' })).toContainText('No page is open in this pane.')
+})
