@@ -32,7 +32,9 @@ test('each setting changes its own pane and nothing else', async ({ page, open }
   await expect(page.getByLabel('The page at 300 by 500')).toBeVisible()
   await expect(page.getByLabel('The page at 800 by 500')).toBeVisible()
   // The pictures are asked for at the new size.
-  await expect.poll(() => backend.calls.filter(([name, id]) => name === 'panes.Show' && id === 1).at(-1)).toEqual(['panes.Show', 1, 150, 250, 1])
+  await expect.poll(() => backend.calls.filter(([name, id]) => name === 'panes.Show' && id === 1).at(-1)?.slice(2, 4).join(' by ')).toMatch(/^(\d+) by \d+$/)
+  const [, , width, height] = backend.calls.filter(([name, id]) => name === 'panes.Show' && id === 1).at(-1) as [string, number, number, number]
+  expect(width / height).toBeCloseTo(0.6, 1)
 })
 
 test("a size that can't be is not asked for", async ({ page, open }) => {

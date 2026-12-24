@@ -3,15 +3,17 @@
 
 :root {
   color-scheme: light dark;
-  --rose: #cb0162;
-  --teal: #1a5b6e;
-  --paper: #faf6ef;
-  --warm: #f4ecdd;
-  --ink: #1a1614;
-  --quiet: #6b625a;
-  --edge: #7d6e54;
-  --wrong: #8f0044;
-  --on-rose: #faf6ef;
+  --rose: light-dark(#cb0162, #e24a8a);
+  --teal: light-dark(#1a5b6e, #5ba3b8);
+  --paper: light-dark(#faf6ef, #1a1614);
+  --warm: light-dark(#f4ecdd, #241c19);
+  --deep: light-dark(#ede3cf, #2a211c);
+  --line: light-dark(#d8c9ad, #3a2d26);
+  --ink: light-dark(#1a1614, #f4ecdd);
+  --quiet: light-dark(#6b625a, #a89e8f);
+  --edge: light-dark(#7d6e54, #8c7f6d);
+  --wrong: light-dark(#8f0044, #e8659a);
+  --on-rose: light-dark(#faf6ef, #1a1614);
   --reading: 'Fraunces Variable', Georgia, serif;
   --code: 'JetBrains Mono Variable', ui-monospace, monospace;
 
@@ -23,18 +25,13 @@
   accent-color: var(--rose);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --rose: #e24a8a;
-    --teal: #5ba3b8;
-    --paper: #1a1614;
-    --warm: #241c19;
-    --ink: #f4ecdd;
-    --quiet: #a89e8f;
-    --edge: #8c7f6d;
-    --wrong: #e8659a;
-    --on-rose: #1a1614;
-  }
+/* The window's own switch, which comes before what the system says (lib/theme.svelte.ts). */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 body {
@@ -42,8 +39,6 @@ body {
 }
 
 #app {
-  display: flex;
-  flex-direction: column;
   height: 100dvh;
 }
 
@@ -80,10 +75,10 @@ input:not([type='checkbox']) {
 }
 
 button {
-  min-height: 40px;
-  padding: 0 14px;
-  font-size: 16px;
+  min-height: 34px;
+  padding: 0 12px;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 button:hover:not(:disabled) {
@@ -103,8 +98,65 @@ button.main {
 
 select,
 input:not([type='checkbox']) {
-  height: 44px;
-  padding: 0 12px;
+  height: 36px;
+  padding: 0 10px;
+}
+
+/* One that shows only an icon. */
+button.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+
+button.icon:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--deep);
+}
+
+button.icon.small {
+  width: 24px;
+  min-height: 24px;
+  color: var(--quiet);
+}
+
+button.icon.small:hover {
+  color: var(--ink);
+}
+
+/* Several that belong together, of which one is chosen. */
+.group {
+  display: flex;
+  flex: none;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+}
+
+.group button {
+  min-height: 32px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+}
+
+.group button:hover {
+  background: var(--deep);
+}
+
+.group button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.number {
+  color: var(--quiet);
+  font: 400 12px/20px var(--code);
 }
 
 input[type='checkbox'] {

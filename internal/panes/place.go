@@ -92,9 +92,12 @@ func (s *Service) watch(ctx context.Context, p *page) error {
 		return json.Unmarshal(params, &event) == nil && (event.ID == p.Frame() || event.Frame.ID == p.Frame())
 	}
 	for event, change := range map[string]func(){
-		"Page.frameStartedLoading":     func() { p.where.loading.Store(true) },
-		"Page.frameStoppedLoading":     func() { p.where.loading.Store(false) },
-		"Page.frameNavigated":          func() { p.where.crashed.Store(false) },
+		"Page.frameStartedLoading": func() { p.where.loading.Store(true) },
+		"Page.frameStoppedLoading": func() { p.where.loading.Store(false) },
+		"Page.frameNavigated": func() {
+			p.where.crashed.Store(false)
+			p.interrupted()
+		},
 		"Page.navigatedWithinDocument": func() {},
 	} {
 		p.On(event, func(params json.RawMessage) {
