@@ -29,6 +29,8 @@
   import Tree from './lib/Tree.svelte'
   import { atRight, pin, tray, type Tabs } from './lib/Bench.svelte'
   import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
+  import Recent from './lib/Recent.svelte'
+  import { matching, recall as recallRecent, remember as rememberRecent, withNewest } from './lib/recent'
   import { recall as recallLeft, remember, type Bench } from './lib/left'
   import PaneList from './lib/PaneList.svelte'
   import PaneView from './lib/PaneView.svelte'
@@ -680,14 +682,40 @@
     return all
   })
 
-  async function open(event: SubmitEvent) {
-    event.preventDefault()
+  // What was opened last is offered while the address is being given.
+  let recent = $state.raw(recallRecent())
+  let listing = $state(false)
+  let pointer = $state(-1)
+  const offered = $derived(listing ? matching(recent, entry === 'typing' ? address : '').filter((one) => entry === 'typing' || one !== place?.address) : [])
+  function list(on: boolean) {
+    listing = on
+    pointer = -1
+  }
+  function keepRecent(all: string[]) {
+    recent = all
+    rememberRecent(all)
+  }
+  function choose(event: KeyboardEvent) {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+    if (event.key === 'Escape' && offered.length > 0) list(false)
+    else if (step && !listing) list(true)
+    // Before the first is the field itself.
+    else if (step && offered.length > 0) pointer = ((pointer + 1 + step + offered.length + 1) % (offered.length + 1)) - 1
+    else if (event.key === 'Enter' && offered[pointer]) address = offered[pointer]
+    else return
+    if (event.key !== 'Enter') event.preventDefault()
+  }
+
+  async function open(event?: SubmitEvent) {
+    event?.preventDefault()
+    list(false)
     problem = ''
     const wanted = address
     entry = 'asked'
     try {
       const full = await Panes.Open(wanted)
       if (address === wanted) address = full
+      keepRecent(withNewest(recent, full))
       await locate()
     } catch (error) {
       problem = reason(error)
@@ -763,14 +791,39 @@
         aria-label="Address"
         bind:this={field}
         bind:value={address}
-        oninput={() => (entry = 'typing')}
-        onblur={() => (entry = entry === 'typing' ? 'none' : entry)}
+        oninput={() => {
+          entry = 'typing'
+          list(true)
+        }}
+        onfocus={() => list(true)}
+        onpointerdown={() => list(true)}
+        onblur={() => {
+          entry = entry === 'typing' ? 'none' : entry
+          list(false)
+        }}
+        onkeydown={choose}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={offered.length > 0}
+        aria-controls="recent"
+        aria-activedescendant={offered[pointer] ? `recent-${pointer}` : undefined}
         placeholder="localhost:5173"
         autocomplete="off"
         spellcheck="false"
         required
       />
       <button type="button" class="icon" aria-label="Open in your everyday browser" title="Open in your everyday browser" disabled={!place?.address} onclick={outside}><Icon name="outside" /></button>
+      {#if offered.length > 0}
+        <Recent
+          addresses={offered}
+          bind:at={pointer}
+          use={(one) => {
+            address = one
+            void open()
+          }}
+          clear={() => keepRecent([])}
+        />
+      {/if}
     </form>
     <button aria-haspopup="dialog" onclick={() => (finding = true)}>Find a tool <kbd>{command}K</kbd></button>
     <button class="icon" aria-label={isDark() ? 'Use the light window' : 'Use the dark window'} title={isDark() ? 'Light window' : 'Dark window'} onclick={flipTheme}>
@@ -1123,6 +1176,7 @@
   }
 
   form {
+    position: relative;
     display: flex;
     flex: 1;
     align-items: center;

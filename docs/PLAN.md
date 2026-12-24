@@ -17,7 +17,7 @@ In priority order:
 
 - Model calls made by the app itself. The agent is the user's own, and it connects from outside.
 - Accounts, sync, shared workspaces or any other cloud service.
-- General browsing. This is a browser for making sites, so nothing goes in just because browsers have it: no bookmarks, history or feeds.
+- General browsing. This is a browser for making sites, so nothing goes in just because browsers have it: no bookmarks, history or feeds. The last ten addresses are the exception, because they are what is being worked on.
 - Testing in Firefox or Safari engines. The panes are Chromium. Pretending to be another browser changes what a page is told, not how it's drawn.
 
 ## Who it's for
