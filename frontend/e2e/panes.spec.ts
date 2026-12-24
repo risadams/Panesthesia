@@ -87,7 +87,7 @@ test.describe('on a dense screen', () => {
 test('asks for no pictures of a pane out of sight', async ({ page, open }) => {
   await servePictures(page, Buffer.alloc(0))
   const backend = await open(answers)
-  await page.getByRole('button', { name: 'Row' }).click()
+  await page.getByRole('button', { name: 'Row', exact: true }).click()
   await page.getByRole('button', { name: 'Larger' }).click()
   while ((await page.getByLabel('Zoom').locator('output').textContent()) !== '200%') await page.getByRole('button', { name: 'Larger' }).click()
   const last = (id: number) => backend.calls.filter(([name, pane]) => name === 'panes.Show' && pane === id).at(-1)?.slice(2)

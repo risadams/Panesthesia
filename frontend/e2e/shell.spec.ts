@@ -90,7 +90,7 @@ test('all the panes are in sight, wrapped or in a row, unless a zoom is chosen',
     await page.setViewportSize(size)
     await page.getByRole('button', { name: 'Wrap' }).click()
     await expect.poll(() => allInSight(page)).toBe(true)
-    await page.getByRole('button', { name: 'Row' }).click()
+    await page.getByRole('button', { name: 'Row', exact: true }).click()
     await expect.poll(across).toBe(1)
     await expect.poll(() => allInSight(page)).toBe(true)
   }
