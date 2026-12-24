@@ -25,6 +25,11 @@ describe('shortcut', () => {
     expect([shortcut(key('c', 'c'), false, true), shortcut(key('c', 'm'), true, true)]).toEqual([undefined, undefined])
   })
 
+  it('opens the options with a comma, but for a page that is typed in', () => {
+    expect([shortcut(key(',', 'c'), false, false), shortcut(key(',', 'm'), true, false)]).toEqual(['options', 'options'])
+    expect([shortcut(key(',', 'c'), false, true), shortcut(key(','), false, false)]).toEqual([undefined, undefined])
+  })
+
   it('leaves Control and K to a page that is typed in, and has another key that always finds a tool', () => {
     for (const [mac, held] of [[false, 'c'], [true, 'm']] as const) {
       expect([shortcut(key('k', held), mac, false), shortcut(key('k', held), mac, true)]).toEqual(['find', undefined])

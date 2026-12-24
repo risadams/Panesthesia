@@ -151,6 +151,16 @@ export interface Declaration {
 }
 
 /**
+ * Device is a size that someone has given a name.
+ */
+export interface Device {
+    "name": string;
+    "width": number;
+    "height": number;
+    "touch": boolean;
+}
+
+/**
  * Element is something in a page, and what it is in every pane that is awake.
  */
 export interface Element {
@@ -627,6 +637,31 @@ export interface Option {
     "group": string;
     "disabled": boolean;
     "hidden": boolean;
+}
+
+/**
+ * Options is what someone has chosen for the app.
+ */
+export interface Options {
+    /**
+     * What opens: "left" is all of it as it was, "panes" is those without a page, and "set" is a set.
+     */
+    "start": string;
+
+    /**
+     * The set's name, if it is one.
+     */
+    "set": string;
+
+    /**
+     * "Chrome" or "Edge". Empty is whichever there is, Chrome first.
+     */
+    "browser": string;
+
+    /**
+     * Sizes to add a pane of, beside those that everyone has.
+     */
+    "devices": Device[] | null;
 }
 
 /**

@@ -103,7 +103,7 @@ test('a script is run in every pane, and the ones before are an arrow away', asy
   await field.press('ArrowDown')
   await expect(field).toHaveValue('')
   await page.getByRole('button', { name: 'Clear' }).click()
-  await expect.poll(() => backend.calls.at(-1)?.[0]).toBe('panes.ClearConsole')
+  await expect.poll(() => backend.calls.map(([name]) => name)).toContain('panes.ClearConsole')
 })
 
 test('only one bench is open at a time', async ({ page, open }) => {

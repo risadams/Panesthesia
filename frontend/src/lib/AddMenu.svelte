@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { DEVICES, ownSize, type Wanted } from './devices'
+  import { DEVICES, ofDevice, ownSize, type Wanted } from './devices'
+  import { mine } from './mine.svelte'
 
   interface Props {
     add: (wanted: Wanted) => void
@@ -40,7 +41,7 @@
 
 <svelte:window onpointerdown={leave} onkeydown={(event) => event.key === 'Escape' && close()} />
 
-<div class="menu" style:width="{(DEVICES.length + (open ? 1 : 0)) * 240}px" role="dialog" aria-label="Add a pane" bind:this={menu} {@attach take}>
+<div class="menu" style:width="{(DEVICES.length + (open ? 1 : 0) + (mine.devices.length > 0 ? 1 : 0)) * 240}px" role="dialog" aria-label="Add a pane" bind:this={menu} {@attach take}>
   {#if open}
     <section>
       <h3>Where the site changes</h3>
@@ -59,6 +60,14 @@
       {/each}
     </section>
   {/each}
+  {#if mine.devices.length > 0}
+    <section>
+      <h3>Your own</h3>
+      {#each mine.devices as device (device.name)}
+        <button title={device.name} onclick={() => add(ofDevice(device))}><span class="named">{device.name}</span> <span class="number">{device.width} × {device.height}</span></button>
+      {/each}
+    </section>
+  {/if}
   <form onsubmit={own}>
     <span>Your own size</span>
     <input aria-label="Width" type="number" min="200" max="4000" required bind:value={width} />
@@ -106,6 +115,17 @@
     width: 100%;
     border-color: transparent;
     background: none;
+  }
+
+  /* Someone's own name can be a long one. */
+  .named {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  section .number {
+    flex: none;
   }
 
   section button:hover {

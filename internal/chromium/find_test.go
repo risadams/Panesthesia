@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -42,5 +43,18 @@ func TestANamedBrowserHasToBeAProgram(t *testing.T) {
 	}
 	if _, err := At(t.TempDir()); err == nil {
 		t.Error("a folder was taken for a browser")
+	}
+}
+
+func TestOneOfEachBrowserIsFound(t *testing.T) {
+	chrome, edge := program(t, "chrome"), program(t, "edge")
+	got := allOf([]Installed{
+		{"Chrome", filepath.Join(t.TempDir(), "chrome")},
+		{"Chrome", chrome},
+		{"Chrome", program(t, "another")},
+		{"Edge", edge},
+	})
+	if !slices.Equal(got, []Installed{{"Chrome", chrome}, {"Edge", edge}}) {
+		t.Errorf("got %v", got)
 	}
 }

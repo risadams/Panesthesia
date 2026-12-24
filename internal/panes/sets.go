@@ -142,7 +142,7 @@ func (s *Service) RenameSet(from, to string) ([]Set, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.changeSets(func(all []Set) ([]Set, error) {
+	all, err := s.changeSets(func(all []Set) ([]Set, error) {
 		at := indexOf(all, from)
 		if at < 0 {
 			return nil, errNoSet
@@ -153,13 +153,21 @@ func (s *Service) RenameSet(from, to string) ([]Set, error) {
 		all[at].Name = to
 		return all, nil
 	})
+	if err == nil {
+		s.setIsNow(from, to)
+	}
+	return all, err
 }
 
 // RemoveSet forgets a set, and returns those that are left. The panes stay as they are.
 func (s *Service) RemoveSet(name string) ([]Set, error) {
-	return s.changeSets(func(all []Set) ([]Set, error) {
+	all, err := s.changeSets(func(all []Set) ([]Set, error) {
 		return slices.DeleteFunc(all, func(set Set) bool { return strings.EqualFold(set.Name, name) }), nil
 	})
+	if err == nil {
+		s.setIsNow(name, "")
+	}
+	return all, err
 }
 
 func (s *Service) changeSets(how func([]Set) ([]Set, error)) ([]Set, error) {

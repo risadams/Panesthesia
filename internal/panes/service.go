@@ -54,6 +54,7 @@ type Service struct {
 	questions questions
 	styles    styles
 	kept      kept
+	options   chosen
 	console   console
 	network   network
 	picked    picked
@@ -174,7 +175,8 @@ type Tell struct {
 	Followed func(Note)
 }
 
-// NewService returns the panes, which are those of the last launch if there was one. They are drawn
+// NewService returns the panes, which are those of the last launch if there was one, unless its
+// options say otherwise. They are drawn
 // by the browser that find returns. Its profile is in the folder named, and so is what is kept of
 // the panes.
 func NewService(find func() (chromium.Installed, error), folder string, tell Tell) *Service {
@@ -182,11 +184,8 @@ func NewService(find func() (chromium.Installed, error), folder string, tell Tel
 	s.network.clear()
 	s.kept.path = filepath.Join(folder, "panes.json")
 	s.sets.path = filepath.Join(folder, "sets.json")
-	var were bool
-	if s.panes, were = s.kept.read(); !were {
-		s.panes = slices.Clone(reference)
-	}
-	s.last = len(s.panes)
+	s.options.path = filepath.Join(folder, "options.json")
+	s.begin()
 	return s
 }
 
@@ -211,12 +210,12 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 			return slices.Clone(s.panes), nil
 		}
 	}
-	installed, err := s.find()
+	installed, profile, err := s.browserToUse()
 	if err != nil {
 		return nil, err
 	}
 	// The browser is the app's and outlives the call that starts it, so only the wait is ctx's.
-	browser, err := chromium.Start(ctx, installed, s.profile)
+	browser, err := chromium.Start(ctx, installed, profile)
 	if err != nil {
 		return nil, err
 	}
@@ -492,7 +491,7 @@ func (p *page) still(ctx context.Context) ([]byte, error) {
 
 // ServiceShutdown stops the browser when the app quits.
 func (s *Service) ServiceShutdown() error {
-	s.keepNow()
+	s.keepLast()
 	s.unwatch()
 	s.mu.Lock()
 	browser := s.browser

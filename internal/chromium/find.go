@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 )
 
 // ErrNoBrowser means there is no Chrome and no Edge where either is usually installed.
@@ -20,6 +21,24 @@ type Installed struct {
 // Find returns the browser to use: Chrome, or Edge when there is no Chrome.
 func Find() (Installed, error) {
 	return firstOf(candidates())
+}
+
+// All returns one of each browser that is on this computer, in the order that Find prefers them.
+func All() []Installed {
+	return allOf(candidates())
+}
+
+func allOf(candidates []Installed) []Installed {
+	var found []Installed
+	for _, candidate := range candidates {
+		if slices.ContainsFunc(found, func(other Installed) bool { return other.Name == candidate.Name }) {
+			continue
+		}
+		if installed, err := firstOf([]Installed{candidate}); err == nil {
+			found = append(found, installed)
+		}
+	}
+	return found
 }
 
 // At returns the browser whose program file is at path, for someone who has named their own.

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/risadams/panesthesia/internal/chromium"
 )
@@ -84,6 +85,19 @@ func TestThePanesAreThereAgain(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(s.kept.path), "*.new")); len(left) > 0 {
 		t.Errorf("%v was left behind", left)
+	}
+
+	// Nothing is written once the app has quit, whatever the panes still say.
+	if err := os.Remove(s.kept.path); err != nil {
+		t.Fatal(err)
+	}
+	s.keep()
+	time.Sleep(2 * soon)
+	if _, err := os.Stat(s.kept.path); err == nil {
+		t.Error("it was written after the app had quit")
+	}
+	if err := os.WriteFile(s.kept.path, written, 0o600); err != nil {
+		t.Fatal(err)
 	}
 
 	// The page and the folder come back when they are asked for, and only the first time.
