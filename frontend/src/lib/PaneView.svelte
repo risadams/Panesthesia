@@ -2,7 +2,10 @@
   import { devicePixelRatio } from 'svelte/reactivity/window'
   import { Service as Panes, type Ask, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import { painter, type Picture } from './frames'
+  import { across } from './layout'
   import { inputQueue, newestOnly, pointerEvent, type PaneEvent } from './input'
+  import { nameOf } from './devices'
+  import Icon from './Icon.svelte'
   import PaneSettings from './PaneSettings.svelte'
   import Picker from './Picker.svelte'
   import Suggestions from './Suggestions.svelte'
@@ -35,9 +38,13 @@
     tip: string
     /** Asks for the pane to be something else. It is once `pane` says so. */
     change: (wanted: Pane) => Promise<void>
+    /** Whether it has the canvas to itself. */
+    alone: boolean
+    focus: () => void
+    remove: () => void
   }
 
-  let { pane, zoom, pictures, together, synced = $bindable(), note, elsewhere, crashed, picked, use, ask, answered, tip, change }: Props = $props()
+  let { pane, zoom, pictures, together, synced = $bindable(), note, elsewhere, crashed, picked, use, ask, answered, tip, change, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -77,6 +84,7 @@
   // The pane is drawn over a whole number of the screen's own pixels. A picture stretched by even
   // half of one is blurred.
   const density = $derived(devicePixelRatio.current ?? 1)
+  const name = $derived(nameOf(pane))
   const pixels = $derived({ width: Math.round(pane.width * zoom * density), height: Math.round(pane.height * zoom * density) })
 
   // The browser makes pictures for the size they are drawn, and none for a pane out of sight.
@@ -182,13 +190,28 @@
   }
 </script>
 
-<figure>
-  <figcaption>
-    <strong>{pane.width} × {pane.height}</strong>
-    <PaneSettings {pane} {change} />
-    <label><input type="checkbox" bind:checked={synced} disabled={!together} aria-label="Sync the {pane.width} by {pane.height} pane" /> Sync</label>
-  </figcaption>
-  <div class:picked class:crashed style:width="{pixels.width / density}px">
+<figure id="pane-{pane.id}" class:alone class:picked class:crashed style:width={alone ? undefined : `${Math.max(across(pane, zoom), pixels.width / density)}px`}>
+  {#if !alone}
+    <figcaption>
+      <strong title={name}>{name}</strong>
+      {#if !name.startsWith(String(pane.width))}<span class="number">{pane.width}</span>{/if}
+      <span class="tools">
+        {#if pixels.width / density >= 240}
+          <button
+            class="icon small"
+            aria-label="Dark page in the {pane.width} by {pane.height} pane"
+            title="Ask the page for its dark colours"
+            aria-pressed={pane.scheme === 'dark'}
+            onclick={() => change({ ...pane, scheme: pane.scheme === 'dark' ? '' : 'dark' })}><Icon name="night" size={14} /></button
+          >
+        {/if}
+        <PaneSettings {pane} {change} {together} bind:synced />
+        <button class="icon small" aria-label="Focus on the {pane.width} by {pane.height} pane" title="Focus" onclick={focus}><Icon name="focus" size={14} /></button>
+        <button class="icon small" aria-label="Remove the {pane.width} by {pane.height} pane" title="Remove" onclick={remove}><Icon name="close" size={14} /></button>
+      </span>
+    </figcaption>
+  {/if}
+  <div class="glass" style:width="{pixels.width / density}px">
     <canvas
       bind:this={canvas}
       width="1"
@@ -220,45 +243,55 @@
         <Picker {ask} {zoom} {held} {choose} done={close} />
       {/key}
     {/if}
-    <span role="status">{status}</span>
+    <span class="status" role="status">{status}</span>
   </div>
 </figure>
 
 <style>
   /* The canvas has to start on a whole pixel, or its text is blurred. So nothing here is as large
-     as its text happens to be: the narrowest pane has room for the longest caption, and every
-     caption is as tall. */
+     as its text happens to be: lib/layout.ts says how large each part is. */
   figure {
+    position: relative;
+    isolation: isolate;
     flex: none;
-    min-width: 264px;
     margin: 0;
+  }
+
+  /* Its settings lie over the panes after it. */
+  figure:has(:global(details[open])) {
+    z-index: 5;
   }
 
   figcaption {
     position: relative;
     display: flex;
-    gap: 12px;
-    height: 22px;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
     margin-block-end: 8px;
-    color: var(--quiet);
     white-space: nowrap;
   }
 
   strong {
-    color: var(--ink);
+    overflow: hidden;
     font-size: 16px;
     font-weight: 500;
+    text-overflow: ellipsis;
   }
 
-  label {
+  .tools {
     display: flex;
-    align-items: center;
-    gap: 6px;
+    margin-inline-start: auto;
+  }
+
+  .tools [aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--paper);
   }
 
   /* It lies over the picture, because a narrow pane has no room above it and a line of its own
      would move the picture. */
-  span {
+  .status {
     position: absolute;
     inset-block-end: 0;
     inset-inline-start: 0;
@@ -270,22 +303,44 @@
     pointer-events: none;
   }
 
-  span:not(:empty) {
+  .status:not(:empty) {
     padding: 2px 8px;
   }
 
-  div {
+  .glass {
     position: relative;
     outline: 1px solid var(--edge);
   }
 
-  .picked,
-  div:focus-within {
+  .alone .glass {
+    outline: 0;
+  }
+
+  /* The ink that runs out of the pane that is used. */
+  .picked:not(.alone) .glass::before {
+    position: absolute;
+    z-index: -1;
+    inset: -28px -24px -20px;
+    background:
+      radial-gradient(closest-side at 46% 48%, var(--rose) 82%, transparent),
+      radial-gradient(closest-side at 55% 53%, var(--rose) 82%, transparent);
+    opacity: 0.2;
+    content: '';
+    pointer-events: none;
+  }
+
+  .picked:not(.alone) .glass,
+  .glass:focus-within {
     outline: 3px solid var(--rose);
   }
 
-  .crashed {
+  .alone .glass:focus-within {
+    outline: 0;
+  }
+
+  .crashed .glass {
     outline: 3px dashed var(--wrong);
+    outline-offset: -3px;
   }
 
   /* Takes the typing, and is never seen: what is typed shows in the picture. */

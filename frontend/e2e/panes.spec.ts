@@ -49,15 +49,23 @@ test('draws each picture in its own pane', async ({ page, open, stopped, errors 
   expect(errors).toEqual([])
 })
 
+/** Steps down from full size, which is what two small panes fit at. */
+async function half(page: Page) {
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Smaller' }).click()
+}
+
 test('asks for pictures at the size they are drawn', async ({ page, open }) => {
+  await page.setViewportSize({ width: 1500, height: 900 })
   await servePictures(page, Buffer.alloc(0))
   const backend = await open(answers)
   const last = (id: number) => backend.calls.filter(([name, pane]) => name === 'panes.Show' && pane === id).at(-1)?.slice(2)
 
+  await expect.poll(() => last(1)).toEqual([400, 300, 1])
+  await half(page)
   await expect.poll(() => last(1)).toEqual([200, 150, 1])
   await expect.poll(() => last(2)).toEqual([400, 300, 1])
 
-  await page.getByLabel('Zoom').selectOption('100%')
+  await page.getByRole('button', { name: 'Fit' }).click()
   await expect.poll(() => last(1)).toEqual([400, 300, 1])
 })
 
@@ -65,8 +73,10 @@ test.describe('on a dense screen', () => {
   test.use({ deviceScaleFactor: 2 })
 
   test("asks for pictures in the screen's own pixels", async ({ page, open }) => {
+    await page.setViewportSize({ width: 1500, height: 900 })
     await servePictures(page, Buffer.alloc(0))
     const backend = await open(answers)
+    await half(page)
     await expect.poll(() => backend.calls.filter(([name, pane]) => name === 'panes.Show' && pane === 1).at(-1)?.slice(2)).toEqual([400, 300, 2])
     // The canvas covers exactly that many of them.
     const box = await page.getByLabel('The page at 400 by 300').boundingBox()
@@ -75,15 +85,17 @@ test.describe('on a dense screen', () => {
 })
 
 test('asks for no pictures of a pane out of sight', async ({ page, open }) => {
-  await page.setViewportSize({ width: 340, height: 600 })
   await servePictures(page, Buffer.alloc(0))
   const backend = await open(answers)
+  await page.getByRole('button', { name: 'Row' }).click()
+  await page.getByRole('button', { name: 'Larger' }).click()
+  while ((await page.getByLabel('Zoom').locator('output').textContent()) !== '200%') await page.getByRole('button', { name: 'Larger' }).click()
   const last = (id: number) => backend.calls.filter(([name, pane]) => name === 'panes.Show' && pane === id).at(-1)?.slice(2)
 
-  await expect.poll(() => last(1)).toEqual([200, 150, 1])
-  await expect.poll(() => last(2)).toEqual([400, 300, 1])
+  await expect.poll(() => last(1)).toEqual([800, 600, 1])
+  await expect.poll(() => last(2)).toEqual([1600, 1200, 1])
 
-  await page.locator('main').evaluate((row) => row.scrollTo(1000, 0))
+  await page.locator('main').evaluate((row) => row.scrollTo(1500, 0))
   await expect.poll(() => last(1)).toEqual([0, 0, 1])
 })
 
@@ -96,10 +108,11 @@ test('each pane starts on a whole pixel, or its text is blurred', async ({ page,
 })
 
 test("passes the pointer on in the pane's own pixels", async ({ page, open }) => {
+  await page.setViewportSize({ width: 1500, height: 900 })
   await servePictures(page, Buffer.alloc(0))
   const backend = await open(answers)
   const canvas = page.getByLabel('The page at 400 by 300')
-  // Drawn at half size, so this is 100, 60 in the pane.
+  await half(page) // So this is 100, 60 in the pane.
   await canvas.dblclick({ position: { x: 50, y: 30 } })
   await page.mouse.wheel(0, 120)
 
@@ -133,7 +146,7 @@ test('opens an address, and says why one failed', async ({ page, open }) => {
   expect(backend.calls).toContainEqual(['panes.Open', 'example.com'])
 
   works = false
-  await page.getByRole('button', { name: 'Open' }).click()
+  await address.press('Enter')
   await expect(page.getByRole('alert')).toContainText("hat isn't a web address")
 })
 

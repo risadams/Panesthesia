@@ -52,12 +52,12 @@ test('a page opens in six panes, moves together, and an agent tries CSS in it', 
     // One press, and every pane has it.
     const pane = page.getByLabel('The page at 1024 by 768')
     await expect(async () => {
-      await pane.click({ position: { x: 50, y: 25 } })
+      await pane.click({ position: { x: 20, y: 10 } })
       await expect.poll(() => new Set(pressed).size, { timeout: 2000 }).toBe(6)
     }).toPass()
 
     // An agent connects with what the window shows, as one written in Node does.
-    await page.getByRole('button', { name: 'Agent' }).click()
+    await page.getByRole('button', { name: 'Agent', exact: true }).click()
     await page.getByRole('button', { name: 'Let an agent connect' }).click()
     const command = await page.getByText('claude mcp add').textContent()
     const [, at, token] = /(http:\S+) --header "Authorization: Bearer ([\w-]+)"/.exec(command ?? '') ?? []
@@ -73,11 +73,28 @@ test('a page opens in six panes, moves together, and an agent tries CSS in it', 
     expect(await use('restyle', { css: '.shelf { width: auto }', why: 'The shelf fits' })).toContain('.shelf finds 1')
     expect(await use('read', { panes: [1] })).not.toContain('scrolls sideways')
     await page.getByRole('button', { name: /^Undo change/ }).click()
-    await expect(page.getByRole('complementary')).toContainText('Undone')
+    await expect(page.getByRole('region', { name: 'Agent' })).toContainText('Undone')
     expect(await use('read', { panes: [1] })).toContain('scrolls sideways')
     await page.getByRole('button', { name: 'Stop the agent' }).click()
     await expect(page.getByRole('button', { name: 'Let an agent connect' })).toBeVisible()
     await expect(use('panes', {})).rejects.toThrow()
+
+    // One pane alone, which is as wide as the canvas. Then another of any size, and one fewer.
+    await page.getByLabel('Focus on the 1024 by 768 pane').click()
+    await expect(page.getByRole('figure')).toHaveCount(1)
+    await expect(page.getByText('1 awake, 5 asleep')).toBeVisible()
+    await page.getByRole('button', { name: 'Show all 6 panes' }).click()
+    await page.getByRole('button', { name: 'Add a pane' }).click()
+    await page.getByRole('button', { name: /^Desktop/ }).click()
+    await page.keyboard.press('Escape')
+    await page.getByLabel('Remove the 1024 by 768 pane').click()
+    await expect(page.getByRole('figure')).toHaveCount(6)
+    const added = page.getByLabel('The page at 1440 by 900')
+    pressed.length = 0
+    await expect(async () => {
+      await added.click({ position: { x: 20, y: 10 } })
+      await expect.poll(() => new Set(pressed).size, { timeout: 2000 }).toBe(6)
+    }).toPass()
   } finally {
     await page.close()
     app.kill()

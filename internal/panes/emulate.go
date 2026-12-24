@@ -178,11 +178,15 @@ func (p *page) emulate(ctx context.Context, pane Pane, own *chromium.Browser) er
 
 // size has the page be laid out for a pane of that size.
 func (p *page) size(ctx context.Context, pane Pane) error {
-	return p.Call(ctx, "Emulation.setDeviceMetricsOverride", map[string]any{
+	size := setting{"Emulation.setDeviceMetricsOverride", map[string]any{
 		"width": pane.Width, "height": pane.Height, "deviceScaleFactor": 1,
 		// This is what makes a page that wasn't made for phones wider than one.
 		"mobile": pane.Touch,
-	}, nil)
+	}}
+	p.drawing.mu.Lock()
+	p.drawing.size = size
+	p.drawing.mu.Unlock()
+	return p.Call(ctx, size.method, size.params, nil)
 }
 
 // tellFrames has every frame from another site told what the page is. Each runs apart from the

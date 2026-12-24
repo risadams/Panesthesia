@@ -33,6 +33,8 @@ Rose moves, teal holds still, and the rest is paper and ink.
 | Teal | `#1a5b6e` | `#5ba3b8` | What holds still: panes, rulers, breakpoints |
 | Paper | `#faf6ef` | `#1a1614` | The window |
 | Warm paper | `#f4ecdd` | `#241c19` | Toolbars and side panels |
+| Deep paper | `#ede3cf` | `#2a211c` | The strip at the bottom, and what the pointer is on |
+| Line | `#d8c9ad` | `#3a2d26` | Lines between parts of the window |
 | Ink | `#1a1614` | `#f4ecdd` | Text |
 | Quiet ink | `#6b625a` | `#a89e8f` | Sizes, times and labels |
 | Edge | `#7d6e54` | `#8c7f6d` | Outlines of panes and controls |
@@ -62,7 +64,8 @@ Both app faces have to ship inside it, because nothing may be fetched while it r
 - **A pane has square corners,** because a round one would hide part of the page.
 - **Its state is always in words,** never in the outline alone. At rest the outline is 1 pixel in edge. Picked, it's 3 in rose. When something is wrong, it's 3, dashed, in the wrong colour.
 - **On the width ruler,** teal marks where the site changes, and a rose dot is a pane.
-- **Fields are 44 tall** with corners of 4, and buttons at least 40. There is one rose button to a view.
+- **Fields are 36 tall** with corners of 4, and buttons 34. An icon in a pane's caption is 24, and nothing to press is smaller. There is one rose button to a view.
+- **The rail is dark in either window.** It holds only what works.
 - **Focus** is a 2 pixel rose outline, 3 away.
 - **The window can be dark while the page is light.** A pane only goes dark when that pane is asked to.
 

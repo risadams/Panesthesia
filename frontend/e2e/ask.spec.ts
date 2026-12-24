@@ -36,7 +36,8 @@ test.describe('with an engine that opens pickers', () => {
     await page.mouse.up()
     await expect.poll(() => list.evaluate((element) => element.matches(':open'))).toBe(true)
     const [box, around] = [await list.boundingBox(), await canvas(page).boundingBox()]
-    expect([box!.x - around!.x, box!.y - around!.y, box!.width, box!.height].map(Math.round)).toEqual([50, 20, 100, 15])
+    const zoom = around!.width / 800
+    for (const [got, inPage] of [[box!.x - around!.x, 100], [box!.y - around!.y, 40], [box!.width, 200], [box!.height, 30]]) expect(Math.abs(got - inPage * zoom)).toBeLessThan(1)
     expect(await list.evaluate((element: HTMLSelectElement) => [...element.options].map((o) => `${(o.parentElement as HTMLOptGroupElement).label ?? ''}:${o.label}${o.disabled ? '!' : ''}`))).toEqual([
       ':Choose one', 'Near:Belgium', 'Near:Netherlands', 'Far:New Zealand', 'Far:Antarctica!',
     ])

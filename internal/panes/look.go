@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/url"
 	"slices"
+	"sync"
 	"time"
 )
 
@@ -151,8 +152,50 @@ func (s *Service) Picture(ctx context.Context, id int, selector string) ([]byte,
 	return page.capture(ctx, pane, 1, map[string]any{"format": "jpeg", "quality": 80})
 }
 
+// drawing is what goes on while a pane is captured.
+type drawing struct {
+	one sync.Mutex // Held while a picture is taken. The browser scales the page for it, so two would mix.
+
+	mu     sync.Mutex
+	cancel context.CancelFunc // Gives up the picture being taken, if one is.
+	size   setting            // What the page was last told of its size.
+}
+
+// interrupted says that another page has come. If a picture was being taken of the one before, the
+// browser may have lost it, and left the new page scaled as it was for the picture.
+func (p *page) interrupted() {
+	p.drawing.mu.Lock()
+	defer p.drawing.mu.Unlock()
+	if p.drawing.cancel == nil {
+		return
+	}
+	p.drawing.cancel()
+	p.drawing.cancel = nil
+	_ = p.Send(p.drawing.size.method, p.drawing.size.params)
+}
+
 // capture draws what a pane shows, at scale times its size. The page can't tell.
 func (p *page) capture(ctx context.Context, pane Pane, scale float64, as map[string]any) ([]byte, error) {
+	p.drawing.one.Lock()
+	defer p.drawing.one.Unlock()
+	for {
+		once, cancel := context.WithCancel(ctx)
+		p.drawing.mu.Lock()
+		p.drawing.cancel = cancel
+		p.drawing.mu.Unlock()
+		data, err := p.captureOnce(once, pane, scale, as)
+		again := once.Err() != nil && ctx.Err() == nil
+		p.drawing.mu.Lock()
+		p.drawing.cancel = nil
+		p.drawing.mu.Unlock()
+		cancel()
+		if !again {
+			return data, err
+		}
+	}
+}
+
+func (p *page) captureOnce(ctx context.Context, pane Pane, scale float64, as map[string]any) ([]byte, error) {
 	var metrics struct {
 		View struct {
 			X     float64 `json:"pageX"`

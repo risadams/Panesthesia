@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 const styles = Object.values(import.meta.glob<string>('../style.css', { query: '?raw', import: 'default', eager: true }))[0]
 
-/** The colours that a block of the stylesheet names. */
-function colours(block: string): Record<string, string> {
-  return Object.fromEntries([...block.matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)].map(([, name, value]) => [name, value]))
+/** The colours that the stylesheet names, for a light window or a dark one. */
+function colours(dark: boolean): Record<string, string> {
+  return Object.fromEntries([...styles.matchAll(/--([\w-]+): light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\);/g)].map(([, name, ...values]) => [name, values[Number(dark)]]))
 }
 
 function brightness(colour: string): number {
@@ -20,16 +20,15 @@ function contrast(one: string, other: string): number {
   return (light + 0.05) / (dark + 0.05)
 }
 
-const [light, dark] = styles.split('@media (prefers-color-scheme: dark)').map(colours)
-
 describe.each([
-  ['light', light],
-  ['dark', { ...light, ...dark }],
+  ['light', colours(false)],
+  ['dark', colours(true)],
 ])('the %s colours', (_, all) => {
   // Rose and teal text is only for paper.
   it.each([
     ['paper', ['ink', 'quiet', 'wrong', 'rose', 'teal']],
     ['warm', ['ink', 'quiet', 'wrong']],
+    ['deep', ['ink', 'quiet', 'wrong']],
   ])('can be read on %s', (ground, texts) => {
     for (const text of texts) expect(contrast(all[text], all[ground]), text).toBeGreaterThanOrEqual(4.5)
     expect(contrast(all.edge, all[ground]), 'edge').toBeGreaterThanOrEqual(3)

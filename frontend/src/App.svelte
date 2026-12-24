@@ -5,23 +5,32 @@
   import { Service as Panes, type Ask, type Pane, type Place, type Question, type Tip } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
+  import AddMenu from './lib/AddMenu.svelte'
   import Agent from './lib/Agent.svelte'
+  import { nameOf, type Wanted } from './lib/devices'
   import Icon from './lib/Icon.svelte'
+  import { newestOnly } from './lib/input'
+  import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
+  import PaneList from './lib/PaneList.svelte'
   import PaneView from './lib/PaneView.svelte'
   import Questions from './lib/Questions.svelte'
   import { onMac, shortcut } from './lib/shortcuts'
+  import { flipTheme, isDark } from './lib/theme.svelte'
 
   const version = About.Version()
 
-  let panes = $state(load())
+  let panes = $state<Pane[]>([])
+  /** The browser is starting, or the panes are there, or this is why they aren't. */
+  let browser = $state<'starting' | 'ready' | { failed: string }>('starting')
   let address = $state('')
-  let zoom = $state(0.5)
   let problem = $state('')
+  /** What was done last, for the strip at the bottom. */
+  let said = $state('')
 
   // Where the panes are, and which of them was used last. The address is that one's.
   let places = $state<Record<number, Place>>({})
   let used = $state<number>()
-  const place = $derived<Place | undefined>(places[used ?? 0] ?? Object.values(places)[0])
+  const place = $derived<Place | undefined>(places[used ?? 0] ?? places[panes.find(({ id }) => places[id])?.id ?? 0])
   let field = $state<HTMLInputElement>()
   // Nothing takes away what is being typed. Once it is asked for, it stays until the pane goes there.
   let entry = $state<'none' | 'typing' | 'asked'>('none')
@@ -51,20 +60,24 @@
   let stopped = $state(false)
   $effect(() => Events.On('stopped', () => void (stopped = true)))
 
-  async function restart(all: Promise<Pane[]>) {
-    stopped = false
+  /** Starts the browser, and goes where the panes were if it had stopped. */
+  async function start() {
     const was = place?.address
+    stopped = false
+    browser = 'starting'
     places = {}
-    question = ask = undefined
-    panes = all
+    question = ask = focus = undefined
     try {
-      await all
+      panes = (await Panes.Panes()) ?? []
+      await Panes.Focus(0, 0, 0) // A window that is loaded again has forgotten which pane had it.
+      browser = 'ready'
+      void locate()
       if (was) await Panes.Open(was)
     } catch (error) {
-      problem = reason(error)
+      if (browser === 'ready') problem = reason(error)
+      else browser = { failed: reason(error) }
     }
   }
-
   async function go(where: string) {
     problem = ''
     try {
@@ -74,23 +87,103 @@
     }
   }
 
-  /** The panes, to be changed in place. */
-  async function load() {
-    const all = $state((await Panes.Panes()) ?? [])
-    void locate()
-    return all
-  }
-
   /** Has a pane be what it is asked to be. If it can't, it stays as it was. */
-  async function change(all: Pane[], wanted: Pane) {
+  async function change(wanted: Pane) {
     problem = ''
     try {
       await Panes.Change(wanted)
-      all[all.findIndex(({ id }) => id === wanted.id)] = wanted
+      panes[panes.findIndex(({ id }) => id === wanted.id)] = wanted
     } catch (error) {
       problem = reason(error)
     }
   }
+
+  async function add(wanted: Wanted) {
+    problem = ''
+    try {
+      const pane = await Panes.Add({ id: 0, ...wanted })
+      panes.push(pane)
+      used = pane.id
+      if (focus) focus = pane.id
+      say(`Added ${nameOf(pane)}, ${pane.width} wide.`)
+    } catch (error) {
+      problem = reason(error)
+    }
+  }
+
+  async function remove(...ids: number[]) {
+    problem = ''
+    for (const id of ids) {
+      const pane = panes.find((pane) => pane.id === id)
+      if (!pane) continue
+      if (focus === id) focus = undefined
+      try {
+        await Panes.Remove(id)
+      } catch (error) {
+        problem = reason(error)
+        return
+      }
+      panes.splice(panes.indexOf(pane), 1)
+      delete places[id]
+      delete notes[id]
+      alone.delete(id)
+      if (used === id) used = undefined
+      say(`Removed ${nameOf(pane)}.`)
+    }
+  }
+
+  function say(what: string) {
+    said = what
+  }
+
+  // One pane can have the canvas to itself. The others sleep until all are shown again.
+  let focus = $state<number>()
+  let keeps = $state(false)
+  const shown = $derived(focus ? panes.filter(({ id }) => id === focus) : panes)
+  let canvas = $state({ width: 0, height: 0 })
+  const alight = $derived.by(() => {
+    const pane = shown[0]
+    return focus && pane && canvas.width > 0 && canvas.height > 0 ? focused(pane, canvas, keeps) : undefined
+  })
+  const focusing = newestOnly(async (on: { id: number; width: number; height: number }) => {
+    try {
+      await Panes.Focus(on.id, on.width, on.height)
+    } catch (error) {
+      problem = reason(error)
+    }
+  })
+  let asked = false
+  $effect(() => {
+    if (focus && alight) focusing({ id: focus, width: alight.width, height: alight.height })
+    else if (!focus && asked) focusing({ id: 0, width: 0, height: 0 })
+    asked = focus !== undefined
+  })
+
+  function focusOn(id: number) {
+    focus = used = id
+    adding = false
+    const others = panes.length - 1
+    const pane = panes.find((pane) => pane.id === id)
+    if (pane) say(`Focused on ${nameOf(pane)}.${others ? ` ${others === 1 ? 'The other is' : `The other ${others} are`} asleep.` : ''}`)
+  }
+
+  function pick(id: number) {
+    if (focus) return focusOn(id)
+    used = id
+    document.getElementById(`pane-${id}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+
+  // How the panes lie on the canvas. Unless a zoom is chosen, it is the largest that shows them all.
+  let row = $state(false)
+  let chosen = $state<number>()
+  let inside = $state(0) // The width that a scroll bar leaves.
+  const room = $derived({ width: canvas.width - 2 * EDGE, height: canvas.height - 2 * EDGE })
+  const zoom = $derived(alight?.zoom ?? chosen ?? fit(panes, room, row))
+  const packed = $derived(pack(panes, zoom, Math.min(inside, canvas.width) - 2 * EDGE, row))
+  const margin = $derived(Math.max(0, Math.floor((inside - 2 * EDGE - packed.width) / 8) * 4))
+
+  let adding = $state(false)
+  let lists = $state(false)
 
   // What is done in one pane is done in all of them, but for those that are on their own.
   let together = $state(true)
@@ -121,11 +214,17 @@
     work.catch((error: unknown) => (problem = reason(error)))
   }
 
-  function sync(all: Pane[]) {
-    return () => {
-      if (all.length > 0) void Panes.Together(all.map(({ id }) => id).filter((id) => together && !alone.has(id)))
-    }
+  $effect(() => {
+    if (panes.length > 0) void Panes.Together(panes.map(({ id }) => id).filter((id) => together && !alone.has(id)))
+  })
+
+  /** What the list says of a pane. */
+  function standing({ id, width }: Pane) {
+    if (focus && focus !== id) return 'asleep'
+    if (places[id]?.crashed) return 'crashed'
+    return alone.has(id) ? 'on its own' : String(width)
   }
+  const crashed = $derived(panes.filter(({ id }) => places[id]?.crashed))
 
   const shows: Record<number, ((picture: Picture) => void) | undefined> = {}
 
@@ -184,14 +283,43 @@
     event.preventDefault()
     if (event.type === 'mouseup') void go(where)
   }
+
+  void start()
 </script>
 
 <svelte:window onkeydown={keys} onmousedown={side} onmouseup={side} />
 
-<header>
-  <h1>Panesthesia</h1>
-  <form onsubmit={open}>
-    <div>
+<div class="window">
+  <nav aria-label="Tools">
+    <svg class="mark" width="46" height="37" viewBox="206 270 612 484" aria-hidden="true">
+      <defs>
+        <clipPath id="panes">
+          <rect x="218" y="367" width="120" height="290" rx="30" />
+          <rect x="366" y="282" width="180" height="460" rx="30" />
+          <rect x="574" y="326" width="232" height="372" rx="30" />
+        </clipPath>
+      </defs>
+      <g fill="#5ba3b8">
+        <rect x="218" y="367" width="120" height="290" rx="30" />
+        <rect x="366" y="282" width="180" height="460" rx="30" />
+        <rect x="574" y="326" width="232" height="372" rx="30" />
+      </g>
+      <g clip-path="url(#panes)">
+        <circle cx="456" cy="512" r="190" fill="#14100e" />
+        <circle cx="456" cy="512" r="168" fill="#e24a8a" />
+      </g>
+    </svg>
+    <button aria-pressed={lists} onclick={() => (lists = !lists)}><Icon name="panes" size={24} />Panes</button>
+    {#if agent}
+      <button aria-pressed={agentShows} onclick={() => (agentShows = !agentShows)}>
+        <Icon name="agent" size={24} />Agent{#if agent.on}<b aria-hidden="true"></b>{/if}
+      </button>
+    {/if}
+  </nav>
+
+  <header>
+    <h1>Panesthesia</h1>
+    <form onsubmit={open}>
       <button type="button" class="icon" aria-label="Back" title="Back" disabled={!place?.back} onclick={() => go('back')}><Icon name="back" /></button>
       <button type="button" class="icon" aria-label="Forward" title="Forward" disabled={!place?.forward} onclick={() => go('forward')}><Icon name="forward" /></button>
       {#if place?.loading}
@@ -199,185 +327,432 @@
       {:else}
         <button type="button" class="icon" aria-label="Reload" title="Reload" disabled={!place?.address} onclick={() => go('reload')}><Icon name="reload" /></button>
       {/if}
-    </div>
-    <input
-      data-stop
-      aria-label="Address"
-      bind:this={field}
-      bind:value={address}
-      oninput={() => (entry = 'typing')}
-      onblur={() => (entry = entry === 'typing' ? 'none' : entry)}
-      placeholder="localhost:5173"
-      autocomplete="off"
-      spellcheck="false"
-      required
-    />
-    <button class="main">Open</button>
-  </form>
-  <label>
-    Zoom
-    <select bind:value={zoom}>
-      {#each [0.25, 0.5, 0.75, 1] as size (size)}
-        <option value={size}>{size * 100}%</option>
-      {/each}
-    </select>
-  </label>
-  <label><input type="checkbox" bind:checked={together} /> Sync panes</label>
-  {#if agent}
-    <button aria-expanded={agentShows} onclick={() => (agentShows = !agentShows)}>Agent{agent.on ? `: ${agent.agent || 'waiting'}` : ''}</button>
-    {#if agent.on && !agentShows}<button onclick={() => attempt(AgentService.Stop())}>Stop the agent</button>{/if}
-  {/if}
-  {#await version then value}
-    <small>Version {value}</small>
-  {:catch}
-    <p role="alert">The backend didn't answer.</p>
-  {/await}
-</header>
+      <input
+        data-stop
+        aria-label="Address"
+        bind:this={field}
+        bind:value={address}
+        oninput={() => (entry = 'typing')}
+        onblur={() => (entry = entry === 'typing' ? 'none' : entry)}
+        placeholder="localhost:5173"
+        autocomplete="off"
+        spellcheck="false"
+        required
+      />
+    </form>
+    <button class="icon" aria-label={isDark() ? 'Use the light window' : 'Use the dark window'} title={isDark() ? 'Light window' : 'Dark window'} onclick={flipTheme}>
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8" />
+        <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
+      </svg>
+    </button>
+  </header>
 
-{#if question}
-  {@const { id } = question}
-  {#key id}
-    <Questions {question} answer={(answer) => void Panes.Answer(id, answer)} />
-  {/key}
-{/if}
+  <div class="notices">
+    {#if question}
+      {@const { id } = question}
+      {#key id}
+        <Questions {question} answer={(answer) => void Panes.Answer(id, answer)} />
+      {/key}
+    {/if}
 
-{#if agent?.wants}
-  {@const { id, site, address } = agent.wants}
-  <section class="notice" role="alert">
-    <p>{agent.agent} wants to open {site} in the panes. It could then read what you see there.</p>
-    <code>{address}</code>
-    <button onclick={() => attempt(AgentService.Allow(id, true))}>Allow</button>
-    <button onclick={() => attempt(AgentService.Allow(id, false))}>Don't allow</button>
-  </section>
-{/if}
+    {#if agent?.wants}
+      {@const { id, site, address } = agent.wants}
+      <section class="notice" role="alert">
+        <p>{agent.agent} wants to open {site} in the panes. It could then read what you see there.</p>
+        <code>{address}</code>
+        <button onclick={() => attempt(AgentService.Allow(id, true))}>Allow</button>
+        <button onclick={() => attempt(AgentService.Allow(id, false))}>Don't allow</button>
+      </section>
+    {/if}
 
-{#if stopped}
-  <section class="notice" role="alert">
-    <p>The browser that draws the panes has stopped.</p>
-    <button onclick={() => restart(load())}>Start it again</button>
-  </section>
-{/if}
+    {#if stopped}
+      <section class="notice" role="alert">
+        <p>The browser that draws the panes has stopped.</p>
+        <button onclick={start}>Start it again</button>
+      </section>
+    {/if}
 
-{#if problem}
-  <p class="notice" role="alert">{problem}</p>
-{/if}
+    {#if problem}
+      <section class="notice wrong" role="alert">
+        <p>{problem}</p>
+        <button class="icon" aria-label="Close" onclick={() => (problem = '')}><Icon name="close" /></button>
+      </section>
+    {/if}
+  </div>
 
-<div class="work">
-  {#await panes}
-    <p>Starting the browser…</p>
-  {:then all}
-    <main {@attach follow} {@attach sync(all)}>
-      {#each all as pane (pane.id)}
-        <PaneView
-          {pane}
-          {zoom}
-          {pictures}
-          {together}
-          note={notes[pane.id]}
-          ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
-          elsewhere={elsewhere(pane.id)}
-          crashed={places[pane.id]?.crashed ?? false}
-          use={() => (used = pane.id)}
-          picked={used === pane.id}
-          answered={() => (ask = undefined)}
-          tip={tip?.pane === pane.id ? tip.text : ''}
-          change={(wanted) => change(all, wanted)}
-          bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
+  <div class="middle">
+    {#if lists}
+      <PaneList {panes} {used} {focus} state={standing} {pick} {focusOn} remove={(id) => void remove(id)} />
+    {/if}
+    <div class="stage">
+      <div class="toolbar" role="toolbar" aria-label="Canvas">
+        {#if focus}
+          <button class="main" onclick={() => (focus = undefined)}>{panes.length === 1 ? 'Back to the canvas' : `Show all ${panes.length} panes`}</button>
+          <div class="group chips" role="group" aria-label="Focus on">
+            {#each panes as pane (pane.id)}
+              <button aria-pressed={pane.id === focus} onclick={() => focusOn(pane.id)}>{nameOf(pane)}</button>
+            {/each}
+          </div>
+          <div class="group" role="group" aria-label="Its size">
+            <button aria-pressed={!keeps} onclick={() => (keeps = false)}>Fill</button>
+            <button aria-pressed={keeps} onclick={() => (keeps = true)}>Its own width</button>
+          </div>
+          {#if alight}<span class="number">{alight.width} × {alight.height}</span>{/if}
+        {:else}
+          <button aria-expanded={adding} disabled={browser !== 'ready'} onclick={() => (adding = !adding)}><Icon name="plus" size={16} />Add a pane</button>
+          <div class="group" role="group" aria-label="Layout">
+            <button aria-pressed={!row} onclick={() => (row = false)}>Wrap</button>
+            <button aria-pressed={row} onclick={() => (row = true)}>Row</button>
+          </div>
+          <div class="group zoom" role="group" aria-label="Zoom">
+            <button aria-label="Smaller" title="Smaller" disabled={zoom <= LEAST} onclick={() => (chosen = step(zoom, false))}><Icon name="minus" size={14} /></button>
+            <output class="number">{Math.round(zoom * 100)}%</output>
+            <button aria-label="Larger" title="Larger" disabled={zoom >= MOST} onclick={() => (chosen = step(zoom, true))}><Icon name="plus" size={14} /></button>
+            <button aria-pressed={!chosen} title="As large as shows them all" onclick={() => (chosen = undefined)}>Fit</button>
+          </div>
+        {/if}
+        <label class="end"><input type="checkbox" bind:checked={together} /> Move together</label>
+      </div>
+      {#if adding && !focus}
+        <AddMenu
+          add={(wanted) => void add(wanted)}
+          keepOne={used && panes.length > 1 ? () => void remove(...panes.map(({ id }) => id).filter((id) => id !== used)) : undefined}
+          close={() => (adding = false)}
         />
-      {/each}
-    </main>
-  {:catch error}
-    <section>
-      <p role="alert">{reason(error)}</p>
-      <button onclick={() => restart(load())}>Try again</button>
-    </section>
-  {/await}
+      {/if}
+      <main class:focused={focus} bind:offsetWidth={() => canvas.width, (width) => (canvas.width = width)} bind:offsetHeight={() => canvas.height, (height) => (canvas.height = height)} bind:clientWidth={inside}>
+        {#if browser === 'starting'}
+          <p class="none">Starting the browser…</p>
+        {:else if browser !== 'ready'}
+          <section class="none">
+            <p role="alert">{browser.failed}</p>
+            <button onclick={start}>Try again</button>
+          </section>
+        {:else if panes.length === 0}
+          <section class="none">
+            <h2>No panes</h2>
+            <p>Add as many as you need.</p>
+          </section>
+        {:else}
+          <div
+            class="panes"
+            class:row
+            style:width={focus ? undefined : `${packed.width + 1}px`}
+            style:margin-inline-start={focus ? `${Math.max(0, Math.floor((canvas.width - (alight?.width ?? 0) * zoom) / 8) * 4)}px` : `${margin}px`}
+            {@attach follow}
+          >
+            {#each shown as pane (pane.id)}
+              <PaneView
+                pane={alight ? { ...pane, width: alight.width, height: alight.height } : pane}
+                {zoom}
+                {pictures}
+                {together}
+                alone={focus === pane.id}
+                note={notes[pane.id]}
+                ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
+                elsewhere={elsewhere(pane.id)}
+                crashed={places[pane.id]?.crashed ?? false}
+                use={() => (used = pane.id)}
+                picked={used === pane.id}
+                answered={() => (ask = undefined)}
+                tip={tip?.pane === pane.id ? tip.text : ''}
+                {change}
+                focus={() => focusOn(pane.id)}
+                remove={() => void remove(pane.id)}
+                bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
+              />
+            {/each}
+          </div>
+        {/if}
+      </main>
+    </div>
+  </div>
+
   {#if agent && agentShows}
     <Agent {agent} {attempt} close={() => (agentShows = false)} />
   {/if}
+
+  <footer>
+    {#if agent?.on}
+      <button onclick={() => (agentShows = true)}>Agent: {agent.agent || 'waiting'}</button>
+      {#if !agentShows}<button onclick={() => attempt(AgentService.Stop())}>Stop the agent</button>{/if}
+    {/if}
+    {#if crashed.length > 0}
+      <button class="wrong" onclick={() => pick(crashed[0].id)}>{crashed.length === 1 ? 'A page crashed' : `${crashed.length} pages crashed`}</button>
+    {/if}
+    <span role="status">{said}</span>
+    {#if browser === 'ready'}<span class="number">{focus ? `1 awake, ${panes.length - 1} asleep` : `${panes.length} awake`}</span>{/if}
+    {#await version then value}
+      <span class="number">Version {value}</span>
+    {:catch}
+      <span role="alert">The backend didn't answer.</span>
+    {/await}
+  </footer>
 </div>
 
 <style>
+  .window {
+    display: grid;
+    grid-template: 52px auto minmax(0, 1fr) auto 28px / 72px minmax(0, 1fr);
+    height: 100%;
+    overflow: hidden;
+  }
+
+  /* The rail is dark in either window, so its colours are its own. */
+  nav {
+    display: flex;
+    grid-row: 1 / -1;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+    padding-block: 8px;
+    background: #14100e;
+    color: #a89e8f;
+  }
+
+  .mark {
+    margin-block-end: 12px;
+  }
+
+  nav button {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    width: 68px;
+    padding: 8px 0 6px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  nav button:hover,
+  nav button[aria-pressed='true'] {
+    color: #f4ecdd;
+  }
+
+  nav button[aria-pressed='true'] {
+    background: #2e2521;
+  }
+
+  nav button[aria-pressed='true']::before {
+    position: absolute;
+    inset-block: 12px;
+    inset-inline-start: -2px;
+    width: 4px;
+    border-radius: 2px;
+    background: #e24a8a;
+    content: '';
+  }
+
+  nav button:focus-visible {
+    outline-color: #e24a8a;
+    outline-offset: -2px;
+  }
+
+  nav b {
+    position: absolute;
+    inset-block-start: 6px;
+    inset-inline-end: 14px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #e24a8a;
+  }
+
   header {
     display: flex;
-    flex: none;
-    flex-wrap: wrap;
+    gap: 16px;
     align-items: center;
-    gap: 8px 16px;
-    padding: 8px 20px;
-    border-bottom: 1px solid var(--edge);
+    padding-inline: 20px 12px;
     background: var(--warm);
+  }
+
+  h1 {
+    font-size: 18px;
+    line-height: 24px;
   }
 
   form {
     display: flex;
-    flex: 1 1 26rem;
+    flex: 1;
     align-items: center;
-    gap: 8px;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 36px;
+    padding-inline: 2px;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--paper);
   }
 
-  form div {
-    display: flex;
-    flex: none;
+  form:focus-within {
+    border-color: var(--rose);
+    outline: 1px solid var(--rose);
   }
 
-  form input {
+  form .icon {
+    width: 30px;
+    min-height: 30px;
+  }
+
+  form input:not([type='checkbox']) {
     flex: 1;
     min-width: 0;
+    height: 32px;
+    border: 0;
+    outline: 0;
+    background: none;
     font: 400 14px/20px var(--code);
   }
 
-  .icon {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    padding: 0;
-    border-color: transparent;
-    background: none;
-  }
-
-  label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    white-space: nowrap;
+  .notices {
+    grid-row: 2;
+    border-block-start: 1px solid var(--line);
   }
 
   .notice {
     display: flex;
-    flex: none;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 16px;
-    padding: 10px 20px;
-    border-bottom: 1px solid var(--edge);
+    padding: 8px 20px;
+    border-block-end: 1px solid var(--line);
+    background: var(--deep);
   }
 
-  section:not(.notice) {
-    padding: 20px;
-  }
-
-  p.notice {
+  .wrong {
     color: var(--wrong);
   }
 
-  .work {
+  .notice .icon {
+    margin-inline-start: auto;
+  }
+
+  .middle {
     display: flex;
-    flex: 1;
+    min-width: 0;
     min-height: 0;
   }
 
-  .work > p {
-    padding: 20px;
+  .stage {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .toolbar {
+    display: flex;
+    flex: none;
+    gap: 12px;
+    align-items: center;
+    box-sizing: border-box;
+    height: 48px;
+    padding-inline: 12px 16px;
+    border-block-end: 1px solid var(--line);
+    white-space: nowrap;
+  }
+
+  .toolbar > button {
+    display: flex;
+    flex: none;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .chips {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .zoom {
+    align-items: center;
+  }
+
+  .zoom output {
+    min-width: 40px;
+    text-align: center;
+  }
+
+  .end {
+    display: flex;
+    flex: none;
+    gap: 8px;
+    align-items: center;
+    margin-inline-start: auto;
   }
 
   main {
-    display: flex;
     flex: 1;
-    gap: 24px;
-    align-items: start;
-    min-width: 0;
-    padding: 20px;
+    min-height: 0;
     overflow: auto;
+    background: radial-gradient(light-dark(#1a5b6e33, #5ba3b833) 1px, transparent 1.4px) 0 0 / 20px 20px;
+  }
+
+  main:not(.focused) .panes {
+    padding: 24px;
+  }
+
+  main.focused {
+    overflow: hidden;
+  }
+
+  .panes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px 24px;
+    align-items: start;
+  }
+
+  .panes.row {
+    flex-wrap: nowrap;
+  }
+
+  .none {
+    display: grid;
+    gap: 12px;
+    justify-items: center;
+    max-width: 32rem;
+    margin: 20vh auto 0;
+    padding-inline: 20px;
+    text-align: center;
+  }
+
+  footer {
+    display: flex;
+    grid-column: 2;
+    grid-row: 5;
+    gap: 8px 16px;
+    align-items: center;
+    padding-inline: 12px 16px;
+    overflow: hidden;
+    background: var(--deep);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  footer button {
+    min-height: 24px;
+    padding: 0 8px;
+    border: 0;
+    background: none;
+    font-size: 14px;
+  }
+
+  footer button:hover {
+    background: var(--line);
+  }
+
+  footer [role='status'] {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 </style>

@@ -1,0 +1,50 @@
+import type { Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+
+/** A pane that can be added, before it has a number. */
+export type Wanted = Omit<Pane, 'id'>
+
+const plain = { touch: false, scheme: '', motion: '', agent: '' }
+const touch = (agent: string) => ({ ...plain, touch: true, agent })
+
+export const DEVICES: { group: string; all: { name: string; pane: Wanted }[] }[] = [
+  {
+    group: 'Phones',
+    all: [
+      { name: 'Small phone', pane: { width: 360, height: 740, ...touch('android') } },
+      { name: 'Phone', pane: { width: 390, height: 844, ...touch('iphone') } },
+      { name: 'Large phone', pane: { width: 430, height: 932, ...touch('iphone') } },
+    ],
+  },
+  {
+    group: 'Tablets',
+    all: [
+      { name: 'Tablet', pane: { width: 768, height: 1024, ...touch('safari') } },
+      { name: 'Large tablet', pane: { width: 834, height: 1194, ...touch('safari') } },
+    ],
+  },
+  {
+    group: 'Desktops',
+    all: [
+      { name: 'Small laptop', pane: { width: 1024, height: 768, ...plain } },
+      { name: 'Laptop', pane: { width: 1280, height: 800, ...plain } },
+      { name: 'Desktop', pane: { width: 1440, height: 900, ...plain } },
+      { name: 'Wide', pane: { width: 1920, height: 1080, ...plain } },
+    ],
+  },
+]
+
+/** A pane of any other size. It is a phone or a tablet if it is as narrow as one. */
+export function ownSize(width: number, height: number): Wanted {
+  return { width, height, ...plain, touch: width < 1000 }
+}
+
+/** What to call a pane: the device it is the size of, whichever way that is held. */
+export function nameOf(pane: Pick<Pane, 'width' | 'height' | 'scheme'>): string {
+  const { width, height } = pane
+  const devices = DEVICES.flatMap(({ all }) => all)
+  const found =
+    devices.find((device) => device.pane.width === width && device.pane.height === height)?.name ??
+    devices.find((device) => device.pane.touch && device.pane.width === height && device.pane.height === width)?.name.concat(', on its side')
+  const name = found ?? `${width} × ${height}`
+  return pane.scheme ? `${name}, ${pane.scheme}` : name
+}

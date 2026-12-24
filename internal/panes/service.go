@@ -74,6 +74,7 @@ type page struct {
 	id      int
 	settler *settler
 	told    told
+	drawing drawing
 
 	mu            sync.Mutex // Held while the pane or its capture changes, so that two changes never mix.
 	pane          Pane

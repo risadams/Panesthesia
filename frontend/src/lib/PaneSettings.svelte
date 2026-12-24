@@ -1,12 +1,16 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import type { Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
 
   interface Props {
     pane: Pane
+    /** Whether it does what the others do, and whether any do. */
+    synced: boolean
+    together: boolean
     change: (wanted: Pane) => Promise<void>
   }
 
-  const { pane, change }: Props = $props()
+  let { pane, synced = $bindable(), together, change }: Props = $props()
 
   let panel: HTMLDetailsElement
   const name = $derived(`${pane.width} by ${pane.height}`)
@@ -25,6 +29,18 @@
     else field.value = String(pane[key])
   }
 
+  // It lies over the window rather than in the canvas, where an edge would cut it off.
+  let place = $state({ x: 0, y: 0 })
+  function open() {
+    if (!panel.open) return
+    const button = panel.getBoundingClientRect()
+    const inside = panel.querySelector('div')!.getBoundingClientRect()
+    place = {
+      x: Math.max(8, Math.min(button.left, innerWidth - inside.width - 8)),
+      y: Math.max(8, Math.min(button.bottom + 4, innerHeight - inside.height - 8)),
+    }
+  }
+
   function close(event: KeyboardEvent) {
     if (event.key !== 'Escape' || !panel.open || !panel.contains(document.activeElement)) return
     panel.open = false
@@ -39,9 +55,9 @@
 
 <svelte:window onpointerdown={leave} onkeydown={close} />
 
-<details bind:this={panel}>
-  <summary aria-label="Settings of the {name} pane">Settings</summary>
-  <div>
+<details bind:this={panel} ontoggle={open}>
+  <summary aria-label="Settings of the {name} pane" title="Settings"><Icon name="settings" size={16} /></summary>
+  <div style:left="{place.x}px" style:top="{place.y}px">
     <label>
       Width
       <input type="number" min={LEAST} max={MOST} required value={pane.width} onchange={(event) => set(event, 'width')} />
@@ -80,32 +96,48 @@
         <option value="android">Chrome on Android</option>
       </select>
     </label>
+    <label class="check">
+      <input type="checkbox" bind:checked={synced} disabled={!together} aria-label="Move the {name} pane with the others" />
+      Moves with the others
+    </label>
     <p>Changing the touch screen or the browser loads the page again. Every pane is drawn by Chromium, whatever it says it is.</p>
   </div>
 </details>
 
 <style>
   summary {
-    border-radius: 2px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    color: var(--quiet);
     cursor: default;
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
   }
 
   summary:hover {
+    background: var(--deep);
     color: var(--ink);
   }
 
   div {
-    position: absolute;
-    z-index: 1;
-    inset-block-start: 100%;
-    inset-inline-start: 0;
+    position: fixed;
+    z-index: 7;
+    box-sizing: border-box;
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
     display: grid;
     gap: 10px;
     width: 300px;
     padding: 16px;
     border: 1px solid var(--edge);
     border-radius: 4px;
-    background: var(--warm);
+    background: var(--paper);
     color: var(--ink);
     white-space: normal;
   }
