@@ -55,7 +55,10 @@ func TestWhatThePagesAskForIsOneList(t *testing.T) {
 			clear(all)
 			for _, request := range s.Requests() {
 				all[request.Name] = append(all[request.Name], request)
-				if slices.ContainsFunc(request.By, func(by Fetched) bool { return by.State == "waiting" }) {
+				// What a script fetches and doesn't read stays answered. The rest is done a moment later.
+				if slices.ContainsFunc(request.By, func(by Fetched) bool {
+					return by.State == "waiting" || by.State == "answered" && request.Kind != "Fetch"
+				}) {
 					return false
 				}
 			}
