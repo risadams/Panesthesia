@@ -39,6 +39,11 @@ export const Logged = "logged";
 export const Questioned = "questioned";
 
 /**
+ * Name of the custom event "shaped".
+ */
+export const Shaped = "shaped";
+
+/**
  * Name of the custom event "stopped".
  */
 export const Stopped = "stopped";

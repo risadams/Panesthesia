@@ -2,7 +2,7 @@
   import { Events } from '@wailsio/runtime'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Line, type Pane, type Place, type Question, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Element, type Line, type Pane, type Place, type Question, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
   import AddMenu from './lib/AddMenu.svelte'
@@ -13,6 +13,7 @@
   import FindTool from './lib/FindTool.svelte'
   import Icon from './lib/Icon.svelte'
   import { newestOnly } from './lib/input'
+  import Inspector from './lib/Inspector.svelte'
   import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
   import PaneList from './lib/PaneList.svelte'
   import PaneView from './lib/PaneView.svelte'
@@ -91,9 +92,10 @@
     browser = 'starting'
     places = {}
     wide = {}
-    question = ask = focus = undefined
+    question = ask = focus = picked = undefined
     try {
       panes = (await Panes.Panes()) ?? []
+      void Panes.Unpick()
       await Panes.Focus(0, 0, 0) // A window that is loaded again has forgotten which pane had it.
       browser = 'ready'
       void locate()
@@ -269,6 +271,51 @@
     return stop
   })
 
+  // The inspector. While it aims, the panes show what the pointer is on, and a press picks that.
+  let inspects = $state(false)
+  let aiming = $state(false)
+  let pointed = $state.raw<{ pane: number; element: Element }>()
+  let picked = $state.raw<Element>()
+  $effect(() =>
+    Events.On('shaped', ({ data }) => {
+      if (!picked) return
+      const shapes = picked.shapes ?? []
+      const others = shapes.filter(({ pane }) => pane !== data.pane)
+      const order = panes.map(({ id }) => id)
+      picked = { ...picked, shapes: [...others, data].sort((a, b) => order.indexOf(a.pane) - order.indexOf(b.pane)) }
+    }),
+  )
+
+  function inspect(on: boolean) {
+    inspects = on
+    if (on) return aim(!picked)
+    aim(false)
+    picked = undefined
+    void Panes.Unpick()
+  }
+  function aim(on: boolean) {
+    aiming = on
+    pointed = undefined
+  }
+
+  type Aimed = { pane: number; x: number; y: number; pick: boolean } | undefined
+  let latest: Aimed
+  const pointing = newestOnly(async (at: Aimed) => {
+    if (!at) return
+    const element = await Panes.Point(at.pane, at.x, at.y, at.pick)
+    if (at.pick) {
+      picked = element
+      if (!element.name) aim(true) // There is nothing to be had of it, so another can be tried.
+    } else if (aiming && latest === at) pointed = { pane: at.pane, element }
+  })
+  function point(pane: number, at: { x: number; y: number; pick: boolean } | undefined) {
+    if (latest?.pick && !at?.pick && !aiming) return // The press was the last of it.
+    latest = at && { pane, ...at }
+    if (!at) pointed = undefined
+    if (at?.pick) aim(false)
+    pointing(latest)
+  }
+
   // What the pages say in the console. Only how many errors there are is told, and the rest is asked
   // for while it shows.
   let errors = $state(0)
@@ -328,6 +375,12 @@
   // Every key goes to the page being typed in, Tab included, but for a few that a browser keeps for
   // itself. F6 is the way out, as it is between the parts of a browser's own window.
   const mac = onMac()
+  function escape(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || !aiming || finding) return
+    event.preventDefault()
+    event.stopPropagation() // The page being typed in doesn't get this one.
+    aim(false)
+  }
   function keys(event: KeyboardEvent) {
     const does = shortcut(event, mac, event.target instanceof Element && event.target.closest('figure textarea') !== null)
     if (!does || does === 'system') return
@@ -335,6 +388,7 @@
     if (does === 'find') return void (finding = true)
     if (finding) return // What is behind it waits.
     if (does === 'address') return field?.select()
+    if (does === 'inspect') return browser === 'ready' ? (inspects ? aim(!aiming) : inspect(true)) : undefined
     if (does !== 'parts') return event.repeat ? undefined : void go(does)
     const stops = [...document.querySelectorAll<HTMLElement>('[data-stop]')]
     const at = stops.indexOf(document.activeElement as HTMLElement)
@@ -381,6 +435,7 @@
     }
     all.push({ name: together ? 'Stop moving together' : 'Move together', words: 'sync scroll', go: () => (together = !together) })
     all.push({ name: lists ? 'Hide the list of panes' : 'List the panes', words: 'show side', go: () => (lists = !lists) })
+    if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect(true)) })
     all.push({ name: bench === 'console' ? 'Hide the console' : 'Show the console', words: 'debug errors log script javascript', go: () => flip('console') })
     if (agent) {
       all.push({ name: bench === 'agent' ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => flip('agent') })
@@ -415,7 +470,7 @@
   void start()
 </script>
 
-<svelte:window onkeydown={keys} onmousedown={side} onmouseup={side} />
+<svelte:window onkeydowncapture={escape} onkeydown={keys} onmousedown={side} onmouseup={side} />
 
 <div class="window">
   <nav aria-label="Tools">
@@ -438,6 +493,7 @@
       </g>
     </svg>
     <button aria-pressed={lists} onclick={() => (lists = !lists)}><Icon name="panes" size={24} />Panes</button>
+    <button aria-pressed={inspects} disabled={browser !== 'ready'} onclick={() => inspect(!inspects)}><Icon name="build" size={24} />Build</button>
     <button aria-pressed={bench === 'console'} aria-label={errors > 0 ? `Debug, ${errors === 1 ? '1 error' : `${errors} errors`}` : 'Debug'} onclick={() => flip('console')}>
       <Icon name="debug" size={24} />Debug{#if errors > 0}<b class="count">{errors > 99 ? '99+' : errors}</b>{/if}
     </button>
@@ -605,6 +661,11 @@
                 answered={() => (ask = undefined)}
                 tip={tip?.pane === pane.id ? tip.text : ''}
                 change={(part) => change(pane.id, part)}
+                {aiming}
+                point={(at) => point(pane.id, at)}
+                pointed={pointed?.element.shapes?.find((shape) => shape.pane === pane.id)}
+                pointedName={pointed?.pane === pane.id ? pointed.element.name : undefined}
+                shape={picked?.shapes?.find((shape) => shape.pane === pane.id)}
                 focus={() => focusOn(pane.id)}
                 remove={() => void remove(pane.id)}
                 bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
@@ -614,6 +675,9 @@
         {/if}
       </main>
     </div>
+    {#if inspects}
+      <Inspector panes={shown} {used} element={picked} {aiming} {aim} {pick} close={() => inspect(false)} />
+    {/if}
   </div>
 
   {#if bench === 'console'}

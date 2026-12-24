@@ -52,6 +52,36 @@ export interface Ask {
 }
 
 /**
+ * Box is a part of a pane.
+ */
+export interface Box {
+    "x": number;
+    "y": number;
+    "width": number;
+    "height": number;
+}
+
+/**
+ * Element is something in a page, and what it is in every pane that is awake.
+ */
+export interface Element {
+    /**
+     * Its tag, with its id or its classes.
+     */
+    "name": string;
+
+    /**
+     * What it is in, from the outside.
+     */
+    "path": string[] | null;
+
+    /**
+     * In the order of the panes.
+     */
+    "shapes": Shape[] | null;
+}
+
+/**
  * Event is something done in a pane, with the pointer or the keyboard. Which fields count depends
  * on its kind.
  */
@@ -292,6 +322,49 @@ export interface Question {
 export interface Said {
     "pane": number;
     "times": number;
+}
+
+/**
+ * Shape is what an element is in one pane.
+ */
+export interface Shape {
+    "pane": number;
+
+    /**
+     * Why the pane has nothing to show, if it hasn't: "missing", "hidden", "frame", "busy",
+     * "crashed" or "asking".
+     */
+    "problem": string;
+
+    /**
+     * Where it is, in the pane's pixels.
+     */
+    "box": Box;
+
+    /**
+     * Top, right, bottom and left, in the page's, as are the next two.
+     */
+    "margin": number[];
+    "border": number[];
+    "padding": number[];
+
+    /**
+     * How many of the pane's pixels make one of the page's.
+     */
+    "scale": number;
+
+    /**
+     * What its CSS comes to.
+     */
+    "styles": Style[] | null;
+}
+
+/**
+ * Style is a CSS property and its value.
+ */
+export interface Style {
+    "name": string;
+    "value": string;
 }
 
 /**

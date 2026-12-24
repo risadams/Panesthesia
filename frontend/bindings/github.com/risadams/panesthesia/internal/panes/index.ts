@@ -9,6 +9,8 @@ export {
 export type {
     Answer,
     Ask,
+    Box,
+    Element,
     Event,
     Fits,
     Line,
@@ -18,6 +20,8 @@ export type {
     Place,
     Question,
     Said,
+    Shape,
+    Style,
     Tip,
     Turn
 } from "./models.js";

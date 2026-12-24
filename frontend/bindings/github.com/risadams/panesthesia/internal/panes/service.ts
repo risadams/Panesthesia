@@ -109,6 +109,15 @@ export function Places(): $CancellablePromise<$models.Place[] | null> {
 }
 
 /**
+ * Point returns what is at a point of a pane, in the pane's pixels, and the same element in the
+ * others. If it is picked, the window goes on being told where it is and what it looks like, and
+ * the panes where it is out of sight scroll to it.
+ */
+export function Point(id: number, x: number, y: number, pick: boolean): $CancellablePromise<$models.Element> {
+    return $Call.ByID(2836576015, id, x, y, pick);
+}
+
+/**
  * Remove closes a pane. If there was focus on it, the others wake.
  */
 export function Remove(id: number): $CancellablePromise<void> {
@@ -144,4 +153,11 @@ export function Together(ids: number[] | null): $CancellablePromise<void> {
  */
 export function Turns(id: number): $CancellablePromise<$models.Turn[] | null> {
     return $Call.ByID(1869855349, id);
+}
+
+/**
+ * Unpick ends it.
+ */
+export function Unpick(): $CancellablePromise<void> {
+    return $Call.ByID(3305840657);
 }

@@ -1,0 +1,289 @@
+<script lang="ts">
+  import type { Element, Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { nameOf } from './devices'
+  import Icon from './Icon.svelte'
+  import { differences, telling } from './inspect'
+
+  interface Props {
+    /** Those that are awake. */
+    panes: Pane[]
+    /** The pane whose box is shown, if the element is there. */
+    used?: number
+    /** What is picked, if anything is. */
+    element?: Element
+    /** Whether the next press in a pane picks. */
+    aiming: boolean
+    aim: (on: boolean) => void
+    pick: (id: number) => void
+    close: () => void
+  }
+
+  const { panes, used, element, aiming, aim, pick, close }: Props = $props()
+
+  const PROBLEMS: Record<string, string> = {
+    missing: 'Not in this pane',
+    hidden: 'Hidden',
+    frame: 'In a frame from another site',
+    busy: 'The page is too busy to say',
+    crashed: 'The page has crashed',
+    asking: 'The page waits for an answer',
+  }
+
+  const shapes = $derived((element?.shapes ?? []).filter(({ pane }) => panes.some(({ id }) => id === pane)))
+  const there = $derived(shapes.filter(({ problem }) => !problem))
+  const shape = $derived(there.find(({ pane }) => pane === used) ?? there[0])
+  const differ = $derived(differences(shapes))
+  const paneOf = (id: number) => panes.find((pane) => pane.id === id)
+  const round = (value: number) => String(Math.round(value * 10) / 10)
+
+  /** Four sides as CSS writes them. */
+  function sides([top, right, bottom, left]: number[]) {
+    const all = [top, right, bottom, left].map(round)
+    if (all[1] === all[3]) all.pop()
+    if (all.length === 3 && all[0] === all[2]) all.pop()
+    if (all.length === 2 && all[0] === all[1]) all.pop()
+    return all.join(' ')
+  }
+  const inner = (whole: number, scale: number, from: number, to: number) => round(whole / scale - from - to)
+</script>
+
+<aside aria-label="Inspector">
+  <header>
+    <h2>Inspector</h2>
+    <button aria-pressed={aiming} onclick={() => aim(!aiming)}><Icon name="pick" size={16} />Pick an element</button>
+    <button class="icon" aria-label="Close the inspector" title="Close" onclick={close}><Icon name="close" /></button>
+  </header>
+  {#if !element?.name}
+    <p>{aiming ? 'Press anything in a pane, and it is found in the others too.' : 'Nothing is picked.'}</p>
+    {#if element && shapes[0]?.problem}<p class="wrong">{PROBLEMS[shapes[0].problem]}, so it can't be picked.</p>{/if}
+  {:else}
+    <section>
+      <h3 class="name">{element.name}</h3>
+      <p class="path">{element.path?.join(' › ')}</p>
+    </section>
+
+    {#if shape}
+      <section>
+        <h3>Box <span class="number">{paneOf(shape.pane)?.width}</span></h3>
+        <div class="box margin">
+          <span>margin</span><span>{sides(shape.margin)}</span>
+          <div class="box border">
+            <span>border</span><span>{sides(shape.border)}</span>
+            <div class="box padding">
+              <span>padding</span><span>{sides(shape.padding)}</span>
+              <div class="box content">
+                {inner(shape.box.width, shape.scale, shape.border[1] + shape.padding[1], shape.border[3] + shape.padding[3])} ×
+                {inner(shape.box.height, shape.scale, shape.border[0] + shape.padding[0], shape.border[2] + shape.padding[2])}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    {/if}
+
+    <section>
+      <h3>In every pane</h3>
+      <table>
+        <tbody>
+          {#each shapes as { pane, problem, box, scale } (pane)}
+            {@const own = paneOf(pane)}
+            {#if own}
+              <tr class:on={pane === shape?.pane}>
+                <th scope="row"><button aria-label="Pick {nameOf(own)}" title={nameOf(own)} onclick={() => pick(pane)}>{own.width}</button></th>
+                <td class:wrong={problem}>{problem ? (PROBLEMS[problem] ?? problem) : `${round(box.width / scale)} × ${round(box.height / scale)}`}</td>
+              </tr>
+            {/if}
+          {/each}
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h3>What differs</h3>
+      {#each differ as { name, values } (name)}
+        <dl>
+          <dt>{name}</dt>
+          {#each values as { value, panes: having } (value)}
+            <dd><code>{value || 'none'}</code> <span class="number">{having.map((id) => paneOf(id)?.width).join(', ')}</span></dd>
+          {/each}
+        </dl>
+      {:else}
+        <p>{there.length > 1 ? 'Only its size, if anything.' : 'It shows in one pane only.'}</p>
+      {/each}
+    </section>
+
+    {#if shape}
+      <section>
+        <details>
+          <summary>All its styles <span class="number">{paneOf(shape.pane)?.width}</span></summary>
+          {#each telling(shape) as { name, value } (name)}
+            <dl class="line"><dt>{name}</dt><dd><code>{value}</code></dd></dl>
+          {/each}
+        </details>
+      </section>
+    {/if}
+  {/if}
+</aside>
+
+<style>
+  aside {
+    flex: none;
+    box-sizing: border-box;
+    width: 340px;
+    overflow: auto;
+    border-inline-start: 1px solid var(--line);
+    background: var(--warm);
+    user-select: text;
+  }
+
+  header {
+    position: sticky;
+    z-index: 1;
+    inset-block-start: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 48px;
+    padding-inline: 16px 8px;
+    border-block-end: 1px solid var(--line);
+    background: var(--warm);
+  }
+
+  h2 {
+    flex: 1;
+    font-size: 18px;
+    line-height: 24px;
+  }
+
+  header button:not(.icon) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-inline: 10px;
+  }
+
+  header [aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  aside > p {
+    padding: 12px 16px 0;
+  }
+
+  section {
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--line);
+  }
+
+  h3 {
+    margin-block-end: 6px;
+  }
+
+  .name {
+    margin: 0;
+    font: 500 15px/22px var(--code);
+    overflow-wrap: anywhere;
+  }
+
+  .path {
+    color: var(--quiet);
+    font: 400 12px/20px var(--code);
+  }
+
+  .wrong {
+    color: var(--wrong);
+  }
+
+  .box {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    padding: 4px 8px 8px;
+    border: 1px solid var(--edge);
+    background: var(--paper);
+    font: 400 12px/20px var(--code);
+  }
+
+  .box > .box {
+    grid-column: 1 / -1;
+  }
+
+  .margin {
+    border-style: dashed;
+  }
+
+  .content {
+    display: block;
+    padding-block: 6px;
+    text-align: center;
+  }
+
+  table {
+    width: 100%;
+    border-spacing: 0;
+    font: 400 12px/20px var(--code);
+  }
+
+  th {
+    width: 64px;
+    padding: 0;
+    text-align: start;
+  }
+
+  th button {
+    width: 56px;
+    min-height: 24px;
+    padding: 0 6px;
+    border-color: transparent;
+    background: none;
+    font: inherit;
+    text-align: start;
+  }
+
+  .on th button {
+    border-color: var(--rose);
+  }
+
+  dl {
+    margin: 0 0 8px;
+  }
+
+  dt {
+    font: 500 12px/20px var(--code);
+  }
+
+  dd {
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+    margin: 0;
+    padding-inline-start: 12px;
+  }
+
+  dd code {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  dd .number {
+    flex: none;
+    max-width: 50%;
+    text-align: end;
+  }
+
+  .line {
+    display: grid;
+    grid-template-columns: 130px 1fr;
+    margin: 0;
+  }
+
+  summary {
+    font-size: 16px;
+    font-weight: 500;
+  }
+
+  details dl:first-of-type {
+    margin-block-start: 6px;
+  }
+</style>

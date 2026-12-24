@@ -110,7 +110,7 @@ func running(t *testing.T) (context.Context, *Service, string) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	t.Cleanup(cancel)
 	s := NewService(chromium.Find, t.TempDir(), Tell{
-		Copied: func(string) {}, Followed: func(Note) {}, Asked: func(Ask) {}, Tipped: func(Tip) {}, Questioned: func(Question) {}, Went: func(Place) {}, Stopped: func() {}, Fitted: func(Fits) {}, Logged: func(int) {},
+		Copied: func(string) {}, Followed: func(Note) {}, Asked: func(Ask) {}, Tipped: func(Tip) {}, Questioned: func(Question) {}, Went: func(Place) {}, Stopped: func() {}, Fitted: func(Fits) {}, Logged: func(int) {}, Shaped: func(Shape) {},
 		ChooseFiles: func(Files) ([]string, error) { return nil, nil },
 	})
 	t.Cleanup(func() { _ = s.ServiceShutdown() })
