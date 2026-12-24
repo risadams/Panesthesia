@@ -236,6 +236,15 @@ export function Requests(): $CancellablePromise<$models.Request[] | null> {
 }
 
 /**
+ * Resume opens the page that was open in the last launch, and watches the folder that was watched. It
+ * returns the address, which is empty if there was none. It does so once: a window that loads again
+ * finds everything as it is.
+ */
+export function Resume(): $CancellablePromise<string> {
+    return $Call.ByID(2555123500);
+}
+
+/**
  * Revert puts a rule back as it was in the site's own CSS. 0 does it to all of them.
  */
 export function Revert(id: number): $CancellablePromise<void> {

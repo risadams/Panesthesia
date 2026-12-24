@@ -27,6 +27,7 @@
   import Tree from './lib/Tree.svelte'
   import { atRight, pin, tray, type Tabs } from './lib/Bench.svelte'
   import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
+  import { recall as recallLeft, remember, type Bench } from './lib/left'
   import PaneList from './lib/PaneList.svelte'
   import PaneView from './lib/PaneView.svelte'
   import Questions from './lib/Questions.svelte'
@@ -97,6 +98,29 @@
   let stopped = $state(false)
   $effect(() => Events.On('stopped', () => void (stopped = true)))
 
+  // The window comes back as it was left, but for what was changed in the pages.
+  let resumed = $state(false)
+  /** Puts it as it was left, the first time, and returns what the tray showed. */
+  function resume() {
+    if (resumed) return
+    const left = recallLeft(panes.length)
+    row = left.row
+    chosen = left.zoom
+    focus = used = left.focus === undefined ? undefined : panes[left.focus].id
+    for (const at of left.alone) alone.add(panes[at].id)
+    together = left.together
+    lists = left.lists
+    if (left.bench !== 'devtools') bench = left.bench
+    if (debugs) debug = DEBUG.find((name) => name === bench) ?? debug
+    resumed = true
+    return left.bench
+  }
+  $effect(() => {
+    if (!resumed || browser !== 'ready') return
+    const at = (id: number) => panes.findIndex((pane) => pane.id === id)
+    remember({ row, zoom: chosen, focus: focus && at(focus), alone: [...alone].map(at), together, lists, bench })
+  })
+
   /** Starts the browser, and goes where the panes were if it had stopped. */
   async function start() {
     const was = place?.address
@@ -113,12 +137,24 @@
       void recall()
       void Panes.Watched().then((now) => (watched = now))
       Panes.Sets().then((all) => (sets = all ?? []), () => undefined) // Whoever saves or uses one is told why not.
-      await Panes.Focus(0, 0, 0) // A window that is loaded again has forgotten which pane had it.
+      await Panes.Focus(0, 0, 0) // Until it is known below which pane had it, if any.
+      const tray = resume()
       browser = 'ready'
       void locate()
       for (const fits of (await Panes.Fitting()) ?? []) wide[fits.pane] ??= fits.wide
       errors = ((await Panes.Console()) ?? []).filter(({ kind }) => kind === 'error').length
       if (was) await Panes.Open(was)
+      else {
+        try {
+          const full = await Panes.Resume()
+          if (full && entry === 'none') address = full
+        } finally {
+          watched = await Panes.Watched()
+          await locate()
+        }
+      }
+      // The browser's own tools are for a page that is there.
+      if (tray === 'devtools' && !bench) devtools()
     } catch (error) {
       if (browser === 'ready') problem = reason(error)
       else browser = { failed: reason(error) }
@@ -334,7 +370,7 @@
   /** How tall the canvas's toolbar is. It takes two rows when there is little room. */
   let bar = $state(48)
   /** What the bench shows, if it is open. It is at the bottom or at the right. */
-  let bench = $state<'Console' | 'Network' | 'Speed' | 'Stored' | 'agent' | 'devtools' | 'share' | 'check'>()
+  let bench = $state<Bench>()
   const flip = (which: typeof bench) => (bench = bench === which ? undefined : which)
   // Debug opens the one that was open last.
   const DEBUG = ['Console', 'Network', 'Speed', 'Stored'] as const

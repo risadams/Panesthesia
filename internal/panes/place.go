@@ -213,6 +213,7 @@ func (s *Service) locate(p *page) {
 			w.mu.Unlock()
 			if news {
 				s.say(func() { s.tell.Went(now) })
+				s.keep()
 			}
 		}
 	}()

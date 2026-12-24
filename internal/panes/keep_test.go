@@ -59,7 +59,12 @@ func TestThePanesAreThereAgain(t *testing.T) {
 	if err := s.Focus(ctx, 1, 1100, 700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Open(ctx, url+"/?secret"); err != nil {
+	if _, err := s.Open(ctx, strings.Replace(url, "://", "://baker:secret@", 1)+"/?loaf=rye"); err != nil {
+		t.Fatal(err)
+	}
+	s.Settle(ctx)
+	site := t.TempDir()
+	if _, err := s.watchFolder(ctx, site); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.ServiceShutdown(); err != nil {
@@ -69,7 +74,7 @@ func TestThePanesAreThereAgain(t *testing.T) {
 	for i := range want {
 		want[i].ID = i + 1
 	}
-	next := NewService(chromium.Find, filepath.Dir(s.kept.path), Tell{})
+	next := NewService(chromium.Find, filepath.Dir(s.kept.path), s.tell)
 	if !slices.Equal(next.panes, want) {
 		t.Errorf("next time there are %v, not %v", next.panes, want)
 	}
@@ -79,5 +84,48 @@ func TestThePanesAreThereAgain(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(s.kept.path), "*.new")); len(left) > 0 {
 		t.Errorf("%v was left behind", left)
+	}
+
+	// The page and the folder come back when they are asked for, and only the first time.
+	next.keepNow()
+	if _, err := next.Panes(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = next.ServiceShutdown() })
+	if at, err := next.Resume(ctx); at != url+"/?loaf=rye" || err != nil {
+		t.Errorf("it opened %q, %v", at, err)
+	}
+	next.Settle(ctx)
+	if at, folder := next.common(), next.Watched().Folder; at != url+"/?loaf=rye" || folder != site {
+		t.Errorf("it is at %q and watches %q", at, folder)
+	}
+	if at, err := next.Resume(ctx); at != "" || err != nil {
+		t.Errorf("a second time it opened %q, %v", at, err)
+	}
+
+	// Neither a site that is down nor a folder that is gone stays unsaid.
+	gone := NewService(chromium.Find, t.TempDir(), s.tell)
+	gone.kept.address, gone.kept.folder = "http://127.0.0.1:1/", filepath.Join(site, "gone")
+	if _, err := gone.Panes(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = gone.ServiceShutdown() })
+	if at, err := gone.Resume(ctx); at != "http://127.0.0.1:1/" || err == nil || !strings.Contains(err.Error(), "there is no folder") || !strings.Contains(err.Error(), ". Also, ") {
+		t.Errorf("it opened %q, %v", at, err)
+	}
+}
+
+func TestWhatIsWorthGoingBackTo(t *testing.T) {
+	for address, want := range map[string]string{
+		"http://localhost:5173/a?b=c#d": "http://localhost:5173/a?b=c#d",
+		"https://me:pass@example.com/":  "https://example.com/",
+		"chrome-error://chromewebdata/": "",
+		"file:///c:/bread.html":         "",
+		"javascript:alert(1)":           "",
+		"":                              "",
+	} {
+		if got := openable(address); got != want {
+			t.Errorf("%q is kept as %q", address, got)
+		}
 	}
 }
