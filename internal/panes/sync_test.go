@@ -182,6 +182,57 @@ func everyPress(t *testing.T, panes []Pane) {
 	}
 }
 
+// After a scroll the panes find the pointer's place again, a moment later. By then it may be
+// somewhere else: in one of them.
+func TestThePointerStaysInThePaneThatIsUsed(t *testing.T) {
+	ctx, s, site := running(t)
+	withMice(ctx, t, s)
+	if _, err := s.Open(ctx, site+"/repeated"); err != nil {
+		t.Fatal(err)
+	}
+	for _, pane := range reference {
+		ready(ctx, t, s, pane.ID, "/repeated")
+	}
+	spot := func(id int, name string) Event {
+		var at struct{ X, Y float64 }
+		evaluate(ctx, t, s, id, fmt.Sprintf(`(() => { const box = document.querySelector('[data-fixture="%s"]').getBoundingClientRect(); return { x: box.left + 30, y: box.top + 8 } })()`, name), &at)
+		return Event{Kind: "move", X: at.X, Y: at.Y}
+	}
+	on := func(id int, name string) func() bool {
+		return func() bool {
+			return ask(ctx, t, s, id, `[...document.querySelectorAll('[data-fixture]:hover')].at(-1)?.dataset.fixture`) == fmt.Sprintf("%q", name)
+		}
+	}
+	act(ctx, t, s, 4, spot(4, "row-3"))
+	eventually(ctx, t, "the others follow", on(5, "row-3"))
+	s.sync.mu.Lock()
+	late := *s.sync.pointer
+	s.sync.mu.Unlock()
+	act(ctx, t, s, 5, spot(5, "row-1"))
+	eventually(ctx, t, "it is where it was put", on(5, "row-1"))
+	if err := late.leader.inWorld(ctx, "describe", &late.target, late.event.X, late.event.Y); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int{5, 6} {
+		page, err := s.page(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.repeat(ctx, page, late, false)
+	}
+	late.target = nil // Or the pane was too busy to say what it was on.
+	used, err := s.page(5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.repeat(ctx, used, late, false)
+	eventually(ctx, t, "one that isn't used is moved", on(6, "row-3"))
+	time.Sleep(100 * time.Millisecond)
+	if !on(5, "row-1")() {
+		t.Error("another pane moved the pointer in the one that is used")
+	}
+}
+
 func TestTypingAndThePointerAreFollowed(t *testing.T) {
 	ctx, s, site := running(t)
 	withMice(ctx, t, s)

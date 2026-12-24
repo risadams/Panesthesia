@@ -57,6 +57,8 @@ func (s *Service) Input(ctx context.Context, id int, events []Event) error {
 	}
 	page.settler.touch()
 	followed := s.sync.lead(id)
+	page.pointing.Lock()   // From here on, no other pane moves the pointer in this one.
+	page.pointing.Unlock() //nolint:staticcheck // It only waits for one that is doing so.
 	shrunk := page.told.shrunk()
 	for _, event := range events {
 		event.X, event.Y = event.X/shrunk, event.Y/shrunk

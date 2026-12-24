@@ -151,11 +151,16 @@ func (s *Service) Undress(ctx context.Context, style int) error {
 	sites := s.styles.all[at].sites
 	s.styles.all = slices.Delete(s.styles.all, at, at+1)
 	s.styles.mu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, describing)
+	defer cancel()
+	var all sync.WaitGroup
 	for id := range sites {
 		if page, err := s.page(id); err == nil && !s.Sleeps(id) { // Those are seen to when they wake.
-			_, _ = s.dress(ctx, page, 0) // One that can't be reached won't have it when it can.
+			// One that is too busy to answer deals with it when it can.
+			all.Go(func() { _, _ = s.dress(ctx, page, 0) })
 		}
 	}
+	all.Wait()
 	return nil
 }
 

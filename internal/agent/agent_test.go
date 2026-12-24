@@ -346,11 +346,24 @@ func TestAnAgentAtWork(t *testing.T) {
 	if result, _ := use("undo", map[string]any{"change": change.ID}); !result.IsError {
 		t.Error("the agent undid what the user kept")
 	}
-	if err := s.Undo(ctx, change.ID); err != nil {
-		t.Fatal(err)
+	undone := make(chan error, 1)
+	go func() { undone <- s.Undo(ctx, change.ID) }()
+	// As soon as anyone is told, it has to be true.
+	for state := ""; state != "undone" && ctx.Err() == nil; {
+		for _, did := range s.State().Did {
+			if did.ID == change.ID {
+				state = did.State
+			}
+		}
 	}
 	if fits() {
 		t.Error("it was undone, and is still there")
+	}
+	if err := <-undone; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Undo(ctx, change.ID); err == nil {
+		t.Error("it was undone twice")
 	}
 	_, said = use("changes", nil)
 	contains(t, said, "undone")

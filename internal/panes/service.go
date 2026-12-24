@@ -77,8 +77,10 @@ type page struct {
 	settler *settler
 	told    told
 	drawing drawing
-	fitting fitting
-	reading sync.Mutex // Held while its stylesheets are read.
+	// pointing is held while the pointer is put where another pane has it.
+	pointing sync.Mutex
+	fitting  fitting
+	reading  sync.Mutex // Held while its stylesheets are read.
 
 	mu            sync.Mutex // Held while the pane or its capture changes, so that two changes never mix.
 	pane          Pane

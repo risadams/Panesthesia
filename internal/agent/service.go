@@ -46,6 +46,7 @@ type Did struct {
 	Why     string `json:"why"`     // What the agent says a change is for.
 	CSS     string `json:"css"`     // The change itself.
 	style   int    // The panes' number for it.
+	going   bool   // It is being undone.
 }
 
 // The window keeps this much of what was done. Changes that can still be undone are always kept.
@@ -165,7 +166,7 @@ func (s *Service) Allow(want int, allowed bool) {
 // Keep says that a change is wanted. It stays in the panes either way, and the agent is told.
 func (s *Service) Keep(id int) {
 	s.change(func() {
-		if did := s.did(id); did != nil && did.State == "tried" {
+		if did := s.did(id); did != nil && did.State == "tried" && !did.going {
 			did.State = "kept"
 		}
 	})
@@ -181,14 +182,17 @@ func (s *Service) Undo(ctx context.Context, id int) error {
 func (s *Service) undo(ctx context.Context, id int, from ...string) error {
 	style := 0
 	s.change(func() {
-		if did := s.did(id); did != nil && slices.Contains(from, did.State) {
-			did.State, style = "undone", did.style
+		if did := s.did(id); did != nil && !did.going && slices.Contains(from, did.State) {
+			did.going, style = true, did.style
 		}
 	})
 	if style == 0 {
 		return errNoChange
 	}
-	return s.panes.Undress(ctx, style)
+	// It is out of the pages before anyone is told that it is.
+	err := s.panes.Undress(ctx, style)
+	s.end(id, func(did *Did) { did.State = "undone" })
+	return err
 }
 
 func (s *Service) did(id int) *Did {
