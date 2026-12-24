@@ -25,7 +25,7 @@ test('each setting changes its own pane and nothing else', async ({ page, open }
   await first(page).getByLabel('Touch screen').uncheck()
   await expect.poll(last).toEqual({ ...phone, scheme: 'dark', motion: 'reduce', agent: 'android', touch: false })
 
-  await first(page).getByLabel('Width').fill('500')
+  await first(page).getByRole('spinbutton', { name: 'Width' }).fill('500')
   await page.keyboard.press('Enter')
   await expect(page.getByLabel('The page at 500 by 300')).toBeVisible()
   await first(page).getByRole('button', { name: 'Turn on its side' }).click()
@@ -40,9 +40,9 @@ test('each setting changes its own pane and nothing else', async ({ page, open }
 test("a size that can't be is not asked for", async ({ page, open }) => {
   const backend = await open(answers)
   await page.getByLabel('Settings of the 390 by 300 pane').click()
-  await first(page).getByLabel('Width').fill('20')
+  await first(page).getByRole('spinbutton', { name: 'Width' }).fill('20')
   await page.keyboard.press('Enter')
-  await expect(first(page).getByLabel('Width')).toHaveJSProperty('validity.valid', false)
+  await expect(first(page).getByRole('spinbutton', { name: 'Width' })).toHaveJSProperty('validity.valid', false)
   expect(backend.calls.filter(([name]) => name === 'panes.Change')).toEqual([])
 })
 

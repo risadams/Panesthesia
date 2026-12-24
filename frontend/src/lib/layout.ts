@@ -2,8 +2,8 @@
  *  system uses, a pane starts on one of the screen's own pixels. Text drawn across two is blurred. */
 export const EDGE = 24
 export const GAP = 24
-/** The room above a pane for its caption, and below it for the next one. */
-export const CAPTION = 32
+/** The room above a pane for its caption and its ruler, and below it for the next one. */
+export const CAPTION = 52
 export const BELOW = 20
 /** The narrowest that a pane's caption can be. */
 export const NARROWEST = 204
