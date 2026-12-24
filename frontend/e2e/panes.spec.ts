@@ -75,7 +75,7 @@ test.describe('on a dense screen', () => {
 })
 
 test('asks for no pictures of a pane out of sight', async ({ page, open }) => {
-  await page.setViewportSize({ width: 300, height: 600 })
+  await page.setViewportSize({ width: 340, height: 600 })
   await servePictures(page, Buffer.alloc(0))
   const backend = await open(answers)
   const last = (id: number) => backend.calls.filter(([name, pane]) => name === 'panes.Show' && pane === id).at(-1)?.slice(2)
@@ -85,6 +85,14 @@ test('asks for no pictures of a pane out of sight', async ({ page, open }) => {
 
   await page.locator('main').evaluate((row) => row.scrollTo(1000, 0))
   await expect.poll(() => last(1)).toEqual([0, 0, 1])
+})
+
+test('each pane starts on a whole pixel, or its text is blurred', async ({ page, open }) => {
+  await servePictures(page, Buffer.alloc(0))
+  await open(answers)
+  const starts = await page.locator('canvas').evaluateAll((all) => all.map((canvas) => canvas.getBoundingClientRect()).flatMap(({ x, y }) => [x, y]))
+  expect(starts.length).toBeGreaterThan(0)
+  expect(starts).toEqual(starts.map(Math.round))
 })
 
 test("passes the pointer on in the pane's own pixels", async ({ page, open }) => {

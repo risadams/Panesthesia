@@ -225,8 +225,12 @@
 </figure>
 
 <style>
+  /* The canvas has to start on a whole pixel, or its text is blurred. So nothing here is as large
+     as its text happens to be: the narrowest pane has room for the longest caption, and every
+     caption is as tall. */
   figure {
     flex: none;
+    min-width: 264px;
     margin: 0;
   }
 
@@ -234,7 +238,8 @@
     position: relative;
     display: flex;
     gap: 12px;
-    padding-block-end: 8px;
+    height: 22px;
+    margin-block-end: 8px;
     color: var(--quiet);
     white-space: nowrap;
   }
