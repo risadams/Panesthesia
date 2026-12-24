@@ -64,11 +64,12 @@ The maintainer first, as a daily tool on Windows. Nothing in the design may bloc
 Each step ends in something that runs, and each is a milestone.
 
 1. **0.1.0 First cut.** The [four proofs](#the-four-proofs), joined up: open an address in several panes, move them together, change what each one emulates, and let an agent look and try CSS.
-2. **0.2.0 Panes.** Device presets, panes from the site's own breakpoints, layouts, saved workspaces, and reloading when files change.
-3. **0.3.0 Agent.** The full set of MCP tools, permissions for each site, and an activity log with undo.
-4. **0.4.0 Inspect.** One element inspector for every pane, a shared console, sideways-scroll detection, and full-page screenshots.
-5. **0.5.0 Check.** Contrast, focus order, colour blindness, the page's outline, broken links, and social card previews.
-6. **Later.** Separate sessions for each pane, network throttling, design overlays, recording, installers and signing, and a docs site.
+2. **0.2.0 The shell.** Any number of panes, from none to as many as the work needs. Focus on one, and it fills the canvas while the others sleep. Device sizes, the site's own breakpoints, ways to lay panes out, and one place to find every tool.
+3. **0.3.0 Build and debug.** One inspector for every pane, with changes that can be copied out as CSS. A console, network and storage view shared by all panes. Chrome's own DevTools, for one pane at a time ([the test](research/devtools-in-the-window.md)).
+4. **0.4.0 Share.** Social previews that change as the title and description do, checks on a page's tags, and full-page pictures.
+5. **0.5.0 Check.** Contrast, tap sizes, focus order, headings, colour blindness and other sight, sideways scrolling, and broken links.
+6. **0.6.0 Workspaces.** Saved sets of panes, reloading when files change, and the rest of the agent's tools, with permissions for each site.
+7. **Later.** Separate sessions for each pane, network throttling, design overlays, recording, installers and signing, and a docs site.
 
 How the steps run:
 

@@ -15,7 +15,8 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 
 ## What doesn't yet
 
-- Opening a site's own breakpoints as panes, device presets, saving a set of panes, and reloading when a file changes. Those are [next](docs/PLAN.md#steps).
+- Adding and removing panes, focusing on one, inspecting elements, a console, and social previews. Those are [next](docs/PLAN.md#steps), in that order.
+- Saving a set of panes, and reloading when a file changes.
 - A script that opens an empty window and fills it, which some sign-in buttons do. Downloads are refused.
 - An agent can't press or type, and has to be connected again each time it's turned on.
 
