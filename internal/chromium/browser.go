@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -27,9 +28,7 @@ var flags = []string{
 	"--disable-default-apps",
 	"--disable-sync",
 	"--disable-background-networking",
-	// That leaves some of what Chrome asks Google for: machine learning models, the time,
-	// whether its search has AI, keys for looking up addresses, and a head start on a search.
-	"--disable-features=OptimizationHints,OptimizationGuideModelDownloading,NetworkTimeServiceQuerying,AimServerEligibilityEnabled,SafeBrowsingHashPrefixRealTimeLookups,PreconnectToSearch",
+	"--disable-features=" + strings.Join(off, ","),
 	// Nothing turns off asking who is signed in. This is only where the browser itself asks, and a
 	// port that it never connects to. Pages reach Google as ever.
 	"--gaia-url=http://127.0.0.1:9",
@@ -46,6 +45,36 @@ var flags = []string{
 	"--disable-renderer-backgrounding",
 	"--disable-background-timer-throttling",
 	"--disable-backgrounding-occluded-windows",
+}
+
+// off is what the browser would otherwise do by itself. Only the last list of these that it is given
+// counts, so they are all here, and each browser passes over the names it doesn't know.
+var off = []string{
+	// What is left of what Chrome asks Google for: the time, whether its search has AI, keys for
+	// looking up addresses, and a head start on a search.
+	"NetworkTimeServiceQuerying", "AimServerEligibilityEnabled", "SafeBrowsingHashPrefixRealTimeLookups", "PreconnectToSearch",
+	// Machine learning models, which it fetches for itself,
+	"OptimizationHints", "OptimizationGuideModelDownloading", "OptimizationGuideModelExecution",
+	"ScreenAIOCREnabled", "ScreenAIMainContentExtractionEnabled",
+	// or when a page asks it to. To a page, it is a browser that has none.
+	"AIPromptAPI", "AIPromptAPIForWorkers", "AISummarizationAPI", "AISummarizationAPIForWorkers", "AIWriterAPI", "AIWriterAPIForWorkers",
+	"AIRewriterAPI", "AIRewriterAPIForWorkers", "AIProofreadingAPI", "AIEmbeddingsAPI", "AIEmbeddingsAPIForWorkers",
+	"AIDecisionModelAPI", "AIDecisionModelAPIForWorkers", "TranslationAPI", "LanguageDetectionAPI", "OnDeviceWebSpeech",
+	// Edge signs a new profile in with the account that Windows uses. It tells Microsoft which pages
+	// are opened, to warn of dangerous ones, and asks for experiments, shopping settings and the like.
+	"msImplicitSignin", "msForceBrowserSignIn", "msSmartScreenProtection", "msUXConfigService", "msEdgeShoppingCohorts", "msEdgeMouseGestureSupported",
+}
+
+// edge is for Edge alone. Nothing turns off fetching its list of ads to block, so it can't find where
+// that is.
+var edge = []string{"--host-resolver-rules=MAP edge.microsoft.com ~NOTFOUND"}
+
+// flagsFor returns the flags for the browser whose program file is at path.
+func flagsFor(path string) []string {
+	if strings.Contains(strings.ToLower(filepath.Base(path)), "edge") {
+		return append(slices.Clone(flags), edge...)
+	}
+	return flags
 }
 
 // Browser is a running browser with no window.
@@ -95,7 +124,7 @@ func Start(ctx context.Context, installed Installed, profile string) (*Browser, 
 		return nil, errors.Join(err, theirIn.Close(), ourOut.Close())
 	}
 
-	cmd := exec.Command(installed.Path, append([]string{"--user-data-dir=" + profile}, flags...)...)
+	cmd := exec.Command(installed.Path, append([]string{"--user-data-dir=" + profile}, flagsFor(installed.Path)...)...)
 	var family family
 	family.prepare(cmd)
 	err = givePipe(cmd, theirIn, theirOut)

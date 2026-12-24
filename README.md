@@ -38,8 +38,8 @@ Checking a page at every size means resizing a window, over and over, and missin
 - **Every width at once.** Panes for phones, tablets and desktops, or for the site's own breakpoints.
 - **Panes that move together.** Scroll, click, hover or type in one and the others follow.
 - **An agent in the panes.** A local MCP server lets a tool such as Claude Code open a page, read every pane and try CSS. It's off until you turn it on.
-- **Real Chromium.** It drives the Chrome or Edge you already have, in a profile of its own, so your everyday browser is never touched. Without Chrome it uses Edge, which for now signs in with your Windows account by itself ([#78](https://github.com/risadams/Panesthesia/issues/78)).
-- **Nothing in between.** No account, no telemetry and no cloud service, and the app makes no model calls of its own.
+- **Real Chromium.** It drives the Chrome or Edge you already have, in a profile of its own, so your everyday browser is never touched.
+- **Nothing in between.** No account, no telemetry and no cloud service, and the app makes no model calls of its own. The browser is kept as quiet: it doesn't sign in, and never downloads a machine learning model, even when a page asks.
 
 ## Where it stands
 
@@ -76,7 +76,7 @@ cd frontend && npm run check && npm run lint && cd ..
 wails3 task test
 ```
 
-The browser tests need Playwright's WebKit, which `npx playwright install webkit` fetches once, from `frontend/`. On Windows the Chromium tests use Edge. Anywhere else they need `npx playwright install chromium` too.
+The browser tests need Playwright's WebKit, which `npx playwright install webkit` fetches once, from `frontend/`. On Windows the Chromium tests use Chrome. Anywhere else they need `npx playwright install chromium` too.
 
 `frontend/bindings` is generated from the Go services each time the app is built. Commit exactly what the build writes. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) records the licence of everything the app is built from, and the tests fail if it falls behind.
 

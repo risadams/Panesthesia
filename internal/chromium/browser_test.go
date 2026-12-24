@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -148,18 +150,59 @@ func TestTheBrowserOpensNothingOfItsOwn(t *testing.T) {
 	}
 }
 
-func TestTheBrowserAsksForNothingOfItsOwn(t *testing.T) {
-	found := installed(t)
-	if found.Name == "Edge" {
-		t.Skip("Edge isn't quiet yet (#78)")
+// asksForModels tries each way a page has to make the browser fetch a machine learning model, and
+// returns those that would.
+const asksForModels = `(async () => {
+	const would = []
+	const languages = { sourceLanguage: 'en', targetLanguage: 'es' }
+	for (const name of ['LanguageModel', 'Summarizer', 'Writer', 'Rewriter', 'Proofreader', 'LanguageDetector', 'Translator']) {
+		const can = await self[name]?.availability(languages).catch(() => 'unavailable')
+		if ((can ?? 'unavailable') !== 'unavailable') would.push(name)
 	}
+	const speech = self.SpeechRecognition ?? self.webkitSpeechRecognition
+	const can = await speech?.available?.({ langs: ['en-US'], processLocally: true }).catch(() => 'unavailable')
+	if ((can ?? 'unavailable') !== 'unavailable') would.push('speech')
+	return isSecureContext ? would.join() : 'the page is not one that may ask'
+})()`
+
+func TestTheBrowserAsksForNothingOfItsOwn(t *testing.T) {
+	installed(t)
+	tried := map[string]bool{}
+	for _, name := range []string{"Chrome", "Edge"} { // Each that is here.
+		var those []Installed
+		for _, one := range candidates() {
+			if one.Name == name {
+				those = append(those, one)
+			}
+		}
+		if found, err := firstOf(those); err == nil {
+			tried[name] = true
+			t.Run(name, func(t *testing.T) { asksForNothing(t, found) })
+		}
+	}
+	t.Log("tried", tried)
+}
+
+func asksForNothing(t *testing.T, found Installed) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<!doctype html><title>Here</title>"))
+	}))
+	defer server.Close()
 	folder := profileFolder(t)
 	usual := flags
 	defer func() { flags = usual }()
+	// The log leaves out cookies and the like, and nothing it tries leaves this computer.
+	nowhere := "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"
+	defer func(was []string) { edge = was }(edge)
+	unreachable := map[string]bool{}
+	if slices.Contains(flagsFor(found.Path), "--host-resolver-rules=MAP edge.microsoft.com ~NOTFOUND") {
+		unreachable["edge.microsoft.com"] = true
+	}
+	edge = nil
 	for _, start := range []string{"first", "second"} { // The second has a profile that was used.
 		log := filepath.Join(filepath.Dir(folder), start+".json")
-		// What it tries is written down, and never leaves this computer.
-		flags = append(slices.Clone(usual), "--log-net-log="+log, "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1")
+		flags = append(slices.Clone(usual), "--log-net-log="+log, nowhere)
 		b, err := Start(soon(t), found, folder)
 		if err != nil {
 			t.Fatal(err)
@@ -172,6 +215,20 @@ func TestTheBrowserAsksForNothingOfItsOwn(t *testing.T) {
 		// This shows that the log would have it.
 		if err := page.Call(soon(t), "Page.navigate", map[string]any{"url": "http://asked.test/"}, nil); err != nil {
 			t.Fatal(err)
+		}
+		if err := page.Call(soon(t), "Page.navigate", map[string]any{"url": server.URL}, nil); err != nil {
+			t.Fatal(err)
+		}
+		var would struct {
+			Result  struct{ Value string }
+			Problem any `json:"exceptionDetails"`
+		}
+		ask := map[string]any{"expression": asksForModels, "awaitPromise": true, "userGesture": true}
+		if err := page.Call(soon(t), "Runtime.evaluate", ask, &would); err != nil || would.Problem != nil {
+			t.Fatal(err, would.Problem)
+		}
+		if would.Result.Value != "" {
+			t.Errorf("a page can make it fetch models: %s", would.Result.Value)
 		}
 		time.Sleep(6 * time.Second) // Without the flags for it, it has asked for something by now.
 		b.Close()
@@ -187,10 +244,51 @@ func TestTheBrowserAsksForNothingOfItsOwn(t *testing.T) {
 			t.Error("the log doesn't have what the page asked for")
 		}
 		for host := range asked {
-			if host != "asked.test" && host != "127.0.0.1:9" {
+			if host != "asked.test" && !strings.HasPrefix(host, "127.0.0.1:") && !unreachable[host] {
 				t.Errorf("the %s time, it asked %s for something", start, host)
 			}
 		}
+		var profile struct {
+			Accounts []struct{} `json:"account_info"` // How many, and nothing about them.
+		}
+		settings, err := os.ReadFile(filepath.Join(folder, "Default", "Preferences"))
+		if err == nil {
+			err = json.Unmarshal(settings, &profile)
+		}
+		if err != nil || len(profile.Accounts) > 0 {
+			t.Errorf("it signed in with %d accounts (%v)", len(profile.Accounts), err)
+		}
+	}
+}
+
+func TestEdgeCantFindItsListOfAds(t *testing.T) {
+	var those []Installed
+	for _, one := range candidates() {
+		if one.Name == "Edge" {
+			those = append(those, one)
+		}
+	}
+	found, err := firstOf(those)
+	if err != nil {
+		t.Skip("there is no Edge here")
+	}
+	b, err := Start(soon(t), found, profileFolder(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	page, err := b.NewPage(soon(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var went struct {
+		Problem string `json:"errorText"`
+	}
+	if err := page.Call(soon(t), "Page.navigate", map[string]any{"url": "https://edge.microsoft.com/"}, &went); err != nil {
+		t.Fatal(err)
+	}
+	if went.Problem != "net::ERR_NAME_NOT_RESOLVED" {
+		t.Errorf("it could be reached (%q)", went.Problem)
 	}
 }
 

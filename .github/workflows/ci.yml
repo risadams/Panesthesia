@@ -139,6 +139,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      # Microsoft's package gives this file these rights, and the runner's image takes them away.
+      # Without them Edge won't start, because it would have no sandbox.
+      - name: Give Edge its sandbox back
+        if: runner.os == 'Linux'
+        run: sudo chmod 4755 /opt/microsoft/msedge/msedge-sandbox
       # The work lives under internal/, in packages that need neither Wails nor a built
       # frontend (ADR 0001). Running their tests first, before either exists, keeps that true.
       #
