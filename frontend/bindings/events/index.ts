@@ -34,6 +34,11 @@ export const Fitted = "fitted";
 export const Followed = "followed";
 
 /**
+ * Name of the custom event "grown".
+ */
+export const Grown = "grown";
+
+/**
  * Name of the custom event "logged".
  */
 export const Logged = "logged";

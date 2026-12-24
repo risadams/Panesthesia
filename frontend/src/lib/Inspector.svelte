@@ -17,6 +17,9 @@
     changes: Changed[]
     /** Does something, and says so if it fails. */
     attempt: (work: Promise<unknown>) => void
+    /** Whether the page's elements are shown as a tree. */
+    layered: boolean
+    layer: (on: boolean) => void
     /** Whether the next press in a pane picks. */
     aiming: boolean
     aim: (on: boolean) => void
@@ -24,7 +27,7 @@
     close: () => void
   }
 
-  const { panes, used, element, changes, attempt, aiming, aim, pick, close }: Props = $props()
+  const { panes, used, element, changes, attempt, layered, layer, aiming, aim, pick, close }: Props = $props()
 
   const PROBLEMS: Record<string, string> = {
     missing: 'Not in this pane',
@@ -72,6 +75,7 @@
   <header>
     <h2>Inspector</h2>
     <button aria-pressed={aiming} onclick={() => aim(!aiming)}><Icon name="pick" size={16} />Pick an element</button>
+    {#if !layered}<button onclick={() => layer(true)}>Layers</button>{/if}
     <button class="icon" aria-label="Close the inspector" title="Close" onclick={close}><Icon name="close" /></button>
   </header>
   {#if changes.length > 0}

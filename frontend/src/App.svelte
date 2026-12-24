@@ -14,6 +14,7 @@
   import Icon from './lib/Icon.svelte'
   import { newestOnly } from './lib/input'
   import Inspector from './lib/Inspector.svelte'
+  import Tree from './lib/Tree.svelte'
   import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
   import PaneList from './lib/PaneList.svelte'
   import PaneView from './lib/PaneView.svelte'
@@ -305,18 +306,31 @@
     pointed = undefined
   }
 
-  type Aimed = { pane: number; x: number; y: number; pick: boolean } | undefined
+  // The tree of the page's elements goes with the inspector, unless it was closed.
+  const LAYERS = 'layers'
+  let layered = $state(localStorage.getItem(LAYERS) !== 'closed')
+  function layer(on: boolean) {
+    layered = on
+    localStorage.setItem(LAYERS, on ? 'open' : 'closed')
+  }
+
+  const treed = $derived(shown.find(({ id }) => id === used) ?? shown[0])
+  let picks = $state(0)
+
+  type Aimed = { pane: number; pick: boolean; layer?: number; x?: number; y?: number } | undefined
   let latest: Aimed
   const pointing = newestOnly(async (at: Aimed) => {
     if (!at) return
-    const element = await Panes.Point(at.pane, at.x, at.y, at.pick)
+    const element = at.layer ? await Panes.PointLayer(at.pane, at.layer, at.pick) : await Panes.Point(at.pane, at.x ?? 0, at.y ?? 0, at.pick)
     if (at.pick) {
+      if (at.layer && !element.name) return // It has just gone, and the tree is told so.
       picked = element
+      picks++
       if (!element.name) aim(true) // There is nothing to be had of it, so another can be tried.
-    } else if (aiming && latest === at) pointed = { pane: at.pane, element }
+    } else if ((aiming || at.layer) && latest === at) pointed = { pane: at.pane, element }
   })
-  function point(pane: number, at: { x: number; y: number; pick: boolean } | undefined) {
-    if (latest?.pick && !at?.pick && !aiming) return // The press was the last of it.
+  function point(pane: number, at: { x: number; y: number; pick: boolean } | { layer: number; pick: boolean } | undefined) {
+    if (latest?.pick && !at?.pick && !aiming && !(at && 'layer' in at)) return // The press was the last of it.
     latest = at && { pane, ...at }
     if (!at) pointed = undefined
     if (at?.pick) aim(false)
@@ -584,6 +598,9 @@
     {#if lists}
       <PaneList {panes} {used} {focus} state={standing} {pick} {focusOn} remove={(id) => void remove(id)} />
     {/if}
+    {#if inspects && layered && treed}
+      <Tree pane={treed} {picks} point={(layer) => point(treed.id, layer ? { layer, pick: false } : undefined)} pick={(layer) => point(treed.id, { layer, pick: true })} close={() => layer(false)} />
+    {/if}
     <div class="stage">
       <div class="toolbar" role="toolbar" aria-label="Canvas">
         {#if focus}
@@ -685,7 +702,7 @@
       </main>
     </div>
     {#if inspects}
-      <Inspector panes={shown} {used} element={picked} {changes} {attempt} {aiming} {aim} {pick} close={() => inspect(false)} />
+      <Inspector panes={shown} {used} element={picked} {changes} {attempt} {layered} {layer} {aiming} {aim} {pick} close={() => inspect(false)} />
     {/if}
   </div>
 

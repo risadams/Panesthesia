@@ -77,16 +77,22 @@ func (s *Service) Point(ctx context.Context, id int, x, y float64, pick bool) (E
 	if err != nil {
 		return Element{}, err
 	}
+	shrunk := leader.told.shrunk()
+	return s.point(ctx, leader, pick, "pointAt", x/shrunk, y/shrunk, pick)
+}
+
+// point has a function of page.js say what is meant in one pane, and finds it in the others.
+func (s *Service) point(ctx context.Context, leader *page, pick bool, function string, given ...any) (Element, error) {
+	id := leader.id
 	ctx, cancel := context.WithTimeout(ctx, describing)
 	defer cancel()
-	shrunk := leader.told.shrunk()
 	var hit struct {
 		Element
 		Problem string          `json:"problem"`
 		Wanted  json.RawMessage `json:"wanted"`
 		Shape   Shape           `json:"shape"`
 	}
-	if err := leader.inWorld(ctx, "pointAt", &hit, x/shrunk, y/shrunk, pick); err != nil {
+	if err := leader.inWorld(ctx, function, &hit, given...); err != nil {
 		hit.Problem = trouble(err)
 	}
 	found := hit.Element

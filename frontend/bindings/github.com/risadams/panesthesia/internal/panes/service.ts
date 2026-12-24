@@ -101,6 +101,14 @@ export function Input(id: number, events: $models.Event[] | null): $CancellableP
 }
 
 /**
+ * Layers returns the tree of a pane's page. It opens or closes one element first, if one is given,
+ * and what is around the element that is picked is open. Grown says when to ask again.
+ */
+export function Layers(id: number, flip: number): $CancellablePromise<$models.Layers> {
+    return $Call.ByID(1583618577, id, flip);
+}
+
+/**
  * Open goes to an address in every pane that is awake, and returns the address in full. It doesn't wait for
  * the pages to load.
  */
@@ -129,6 +137,13 @@ export function Places(): $CancellablePromise<$models.Place[] | null> {
  */
 export function Point(id: number, x: number, y: number, pick: boolean): $CancellablePromise<$models.Element> {
     return $Call.ByID(2836576015, id, x, y, pick);
+}
+
+/**
+ * PointLayer is Point for an element of the tree.
+ */
+export function PointLayer(id: number, layer: number, pick: boolean): $CancellablePromise<$models.Element> {
+    return $Call.ByID(295894592, id, layer, pick);
 }
 
 /**

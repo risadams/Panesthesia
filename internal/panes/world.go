@@ -77,6 +77,7 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 			Tip      string          `json:"tip"`
 			Tipped   bool            `json:"tipped"`
 			Refused  bool            `json:"refused"` // The page wants a name and a password.
+			Grown    bool            `json:"grown"`   // The tree of its elements is another.
 			Styled   bool            `json:"styled"`  // The page has its stylesheets.
 		}
 		if json.Unmarshal(params, &call) != nil || json.Unmarshal([]byte(call.Payload), &report) != nil {
@@ -91,6 +92,9 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		}
 		if report.Asked != nil {
 			s.asked(p, *report.Asked)
+		}
+		if report.Styled || report.Grown {
+			s.say(func() { s.tell.Grown(p.id) })
 		}
 		if report.Styled {
 			go func() {

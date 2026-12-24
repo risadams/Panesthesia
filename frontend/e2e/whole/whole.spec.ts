@@ -80,6 +80,13 @@ test('a page opens in six panes, moves together, and an agent tries CSS in it', 
     const inspector = page.getByRole('complementary', { name: 'Inspector' })
     await expect(inspector.getByRole('heading', { name: 'button' })).toBeVisible()
     await expect(inspector.getByRole('cell', { name: '200 × 100' })).toHaveCount(6)
+    // It is the one in the tree as well, and another is picked there.
+    const tree = page.getByRole('tree')
+    await expect(tree.getByRole('treeitem', { selected: true })).toHaveText(/button\s*Buy/)
+    await tree.getByRole('treeitem', { name: 'Bread' }).click()
+    await expect(inspector.getByRole('heading', { name: 'p.shelf' })).toBeVisible()
+    await tree.getByRole('treeitem', { name: 'Buy' }).click()
+
     // Its CSS is changed in all of them, and put back.
     const rule = inspector.getByRole('group', { name: 'button' })
     await rule.getByRole('button', { name: 'height: 100px;' }).click()

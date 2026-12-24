@@ -947,6 +947,10 @@
   function pointAt(x, y, pick) {
     const hit = through(x + sight.offsetLeft, y + sight.offsetTop)
     if (!hit) return { problem: 'frame' }
+    return told(hit, pick)
+  }
+
+  function told(hit, pick) {
     const { element } = hit.roots.at(-1)
     if (pick) picked = element
     const path = hit.roots.flatMap(({ element }) => {
@@ -954,7 +958,87 @@
       for (let at = element.parentElement; at; at = at.parentElement) above.unshift(naming(at))
       return [...above, naming(element)]
     })
-    return { name: naming(element), path: path.slice(0, -1).slice(-4), wanted: describeHit(hit), shape: sketch(element) }
+    return { name: naming(element), path: path.slice(0, -1).slice(-4), wanted: describeHit(hit), shape: shown(element) ? sketch(element) : { problem: 'hidden' } }
+  }
+
+  function bringIn(element) {
+    const box = boxOf(element)
+    const away = box.y + box.height <= 0 || box.x + box.width <= 0 || box.y >= sight.height * sight.scale || box.x >= sight.width * sight.scale
+    if (away) element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+  }
+
+  // The page's elements as a tree. Only what is open in it is told, and each has a number for as
+  // long as the page is there.
+  const ROWS = 3000
+  const layerOf = new WeakMap()
+  const numbered = new Map()
+  const opened = new WeakSet()
+  let latest = Math.floor(Math.random() * 1e9) * 1000 // So that one of another page's finds nothing.
+  let followed = null
+
+  function numberOf(element) {
+    if (!layerOf.has(element)) {
+      layerOf.set(element, ++latest)
+      numbered.set(latest, new WeakRef(element))
+    }
+    return layerOf.get(element)
+  }
+
+  const kidsOf = (element) => {
+    const within = element.localName === 'iframe' || element.localName === 'frame' ? inside(element)?.documentElement : null
+    return [...(within ? [within] : []), ...(element.shadowRoot?.children ?? []), ...(element.localName === 'svg' ? [] : element.children)].filter(({ localName }) => localName !== 'head' && !SILENT.test(localName))
+  }
+
+  // Says that the tree is another, once, and is told to look again when the tree is.
+  let watching = null
+  function watch() {
+    watching ??= new MutationObserver(() => {
+      watching.disconnect()
+      setTimeout(() => report(JSON.stringify({ grown: true })), 300)
+    })
+    watching.disconnect()
+    return (root) => watching.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['id', 'class', 'style', 'hidden'] })
+  }
+
+  function layers(flip) {
+    const flipped = numbered.get(flip)?.deref()
+    if (flipped && !opened.delete(flipped)) opened.add(flipped)
+    const root = document.documentElement
+    if (picked?.isConnected && followed !== picked) {
+      followed = picked
+      for (const { element } of rootsOf(picked)) for (let at = element === picked ? element.parentElement : element; at; at = at.parentElement) opened.add(at)
+    }
+    if (!layerOf.has(root)) for (const element of [root, document.body]) if (element) opened.add(element)
+    const observe = watch()
+    observe(document)
+    const rows = []
+    let left = 0
+    const walk = (element, depth) => {
+      if (rows.length >= ROWS) return void left++
+      const kids = kidsOf(element)
+      const open = kids.length > 0 && opened.has(element)
+      let text = ''
+      if (element.localName !== 'textarea') for (const node of element.childNodes) if (node.nodeType === Node.TEXT_NODE && text.length < 200) text += node.data
+      rows.push({
+        id: numberOf(element), depth, tag: element.localName, name: naming(element).slice(element.localName.length), text: plain(text, 80),
+        kids: kids.length > 0, open, picked: element === picked, hidden: !shown(element),
+      })
+      if (!open) return
+      if (element.shadowRoot) observe(element.shadowRoot)
+      else if (kids[0].ownerDocument !== element.ownerDocument) observe(kids[0].ownerDocument)
+      for (const kid of kids) walk(kid, depth + 1)
+    }
+    walk(root, 0)
+    return { rows, left }
+  }
+
+  /** An element of the tree, as pointAt has it for a place. */
+  function pointLayer(id, pick) {
+    const element = numbered.get(id)?.deref()
+    if (!element?.isConnected) return { problem: 'missing' }
+    if (pick && shown(element)) bringIn(element)
+    const box = element.getBoundingClientRect()
+    return told({ roots: rootsOf(element), x: box.left + box.width / 2, y: box.top + box.height / 2 }, pick)
   }
 
   /** The element that another pane described. If it is picked, it is only looked for if it has gone. */
@@ -965,11 +1049,7 @@
       if (pick) picked = found.element ?? null
       if (found.problem) return { problem: found.problem }
       element = found.element
-      if (pick && anew) {
-        const box = boxOf(element)
-        const away = box.y + box.height <= 0 || box.x + box.width <= 0 || box.y >= sight.height * sight.scale || box.x >= sight.width * sight.scale
-        if (away) element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
-      }
+      if (pick && anew && shown(element)) bringIn(element)
     }
     return shown(element) ? sketch(element) : { problem: 'hidden' }
   }
@@ -1049,6 +1129,8 @@
     dress,
     sideways,
     pointAt: afresh(pointAt),
+    pointLayer: afresh(pointLayer),
+    layers: afresh(layers),
     thePicked: () => (picked?.isConnected ? picked : null),
     shapeOf: afresh(shapeOf),
     site: () => location.origin,
