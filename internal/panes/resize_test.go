@@ -5,6 +5,7 @@ import (
 	"image"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -56,6 +57,41 @@ func TestAPaneIsDrawnWholeWhateverWasGoingOn(t *testing.T) {
 			if got, ok := whole(pane.ID, int(float64(pane.Width)*zoom)); !ok {
 				t.Errorf("round %d, pane %d at %.2f: %s", round, pane.ID, zoom, got)
 			}
+		}
+	}
+}
+
+// A sharp picture has the browser scale the page, and put back what it was. A pane that is made
+// another size meanwhile has to be that size afterwards.
+func TestAPaneHasItsNewSizeWhateverWasBeingDrawn(t *testing.T) {
+	ctx, s, at := running(t)
+	if _, err := s.Open(ctx, at+"/pictures"); err != nil {
+		t.Fatal(err)
+	}
+	s.Settle(ctx)
+	if err := s.Show(ctx, 6, 960, 540, 1); err != nil {
+		t.Fatal(err)
+	}
+	page := s.pages[6]
+	for round := range 24 {
+		done := make(chan error)
+		page.mu.Lock()
+		pane := page.pane
+		page.mu.Unlock()
+		go func() {
+			_, err := page.capture(ctx, pane, 0.5, map[string]any{"format": "png"})
+			done <- err
+		}()
+		time.Sleep(time.Duration(3*round) * time.Millisecond)
+		width := 1200 + 10*round
+		if err := s.Change(ctx, Pane{ID: 6, Width: width, Height: 900}); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if got, want := ask(ctx, t, s, 6, "innerWidth"), strconv.Itoa(width); got != want {
+			t.Errorf("round %d: the page is %s wide, not %s", round, got, want)
 		}
 	}
 }
