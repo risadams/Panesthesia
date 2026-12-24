@@ -285,6 +285,31 @@ export interface Fetched {
 }
 
 /**
+ * Filled is what came of filling a form in.
+ */
+export interface Filled {
+    /**
+     * How many it has, in the pane that shows the most of them.
+     */
+    "fields": number;
+
+    /**
+     * How many want a file, which are left as they are.
+     */
+    "files": number;
+
+    /**
+     * In how many panes it was.
+     */
+    "panes": number;
+
+    /**
+     * What the fields are called that still aren't right. These are the page's words.
+     */
+    "refused": string[] | null;
+}
+
+/**
  * Finding is one thing that is wrong with a page, or may be.
  */
 export interface Finding {

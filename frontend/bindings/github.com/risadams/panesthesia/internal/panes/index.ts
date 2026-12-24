@@ -18,6 +18,7 @@ export type {
     Element,
     Event,
     Fetched,
+    Filled,
     Finding,
     Fits,
     Followed,
