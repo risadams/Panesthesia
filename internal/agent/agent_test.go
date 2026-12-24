@@ -383,3 +383,12 @@ func TestAnAgentAtWork(t *testing.T) {
 		t.Error("it still works")
 	}
 }
+
+func TestASiteThatLooksLikeAnother(t *testing.T) {
+	if got := spelled("https://example.com:8080"); got != "https://example.com:8080" {
+		t.Errorf("got %s", got)
+	}
+	if got := spelled("https://ex\u0430mple.com"); !strings.Contains(got, `ex\u0430mple.com`) {
+		t.Errorf("got %s", got)
+	}
+}
