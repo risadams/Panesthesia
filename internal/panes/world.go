@@ -80,6 +80,9 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		if json.Unmarshal(params, &call) != nil || json.Unmarshal([]byte(call.Payload), &report) != nil {
 			return
 		}
+		if report.Copied != "" {
+			s.known.Store(report.Copied)
+		}
 		// Panes that follow copy too, and theirs may differ.
 		if report.Copied != "" && s.sync.leads(p.id) {
 			s.say(func() { s.tell.Copied(report.Copied) })

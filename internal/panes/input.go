@@ -73,6 +73,9 @@ func (s *Service) Input(ctx context.Context, id int, events []Event) error {
 		if err := s.do(ctx, page, event); err != nil {
 			return err
 		}
+		if event.Kind == "release" || event.Kind == "keydown" && event.Text == "\r" || event.Kind == "keyup" {
+			s.lookForCopied()
+		}
 		if !followed {
 			continue
 		}

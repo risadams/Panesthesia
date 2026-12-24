@@ -52,6 +52,7 @@ type Service struct {
 
 	questions questions
 
+	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
 	sayMu sync.Mutex
 	toSay []func() // What the window is still to be told, in order.
 
@@ -151,7 +152,7 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 		}
 		pages[pane.ID] = opened
 	}
-	clipboard, err := newClipboard(ctx, browser)
+	clipboard, err := newClipboard(ctx, browser, &s.known)
 	if err != nil {
 		browser.Close()
 		return nil, err
