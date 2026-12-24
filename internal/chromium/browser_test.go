@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -372,5 +373,153 @@ func TestAProgramThatIsntABrowserIsReported(t *testing.T) {
 	// This test's own program, asked for no tests, ends at once.
 	if _, err := Start(soon(t), Installed{Name: "Impostor", Path: self}, t.TempDir()); err == nil || !strings.Contains(err.Error(), "Impostor stopped") {
 		t.Errorf("got %v", err)
+	}
+}
+
+func TestAProfileKeepsItsSettings(t *testing.T) {
+	folder := t.TempDir()
+	path := filepath.Join(folder, "Default", "Preferences")
+	type settings struct {
+		Download struct {
+			Folder string `json:"default_directory"`
+			Other  int    `json:"other"`
+		} `json:"download"`
+		Large    json.Number     `json:"large"`
+		Spelling json.RawMessage `json:"spellcheck"`
+	}
+	read := func() (got settings) {
+		t.Helper()
+		written, err := os.ReadFile(path)
+		if err == nil {
+			err = json.Unmarshal(written, &got)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	for _, system := range []string{"windows", "linux"} {
+		_ = os.Remove(path)
+		if err := settle(folder, system); err != nil {
+			t.Fatal(err)
+		}
+		if got := read(); got.Download.Folder != refused(folder) || (got.Spelling != nil) != (system == "linux") {
+			t.Errorf("on %s: %+v", system, got)
+		}
+	}
+	for _, was := range []string{`{"large":13425512123456789,"download":{"other":7,"default_directory":"C:/Users/someone/Downloads"}}`, "null", "{", ""} {
+		left := filepath.Join(refused(folder), "left.tmp")
+		if err := errors.Join(os.WriteFile(path, []byte(was), 0o600), os.WriteFile(left, nil, 0o600), settle(folder, "windows")); err != nil {
+			t.Fatal(err)
+		}
+		got := read()
+		if got.Download.Folder != refused(folder) || len(was) > 9 && (got.Download.Other != 7 || got.Large != "13425512123456789") {
+			t.Errorf("from %q: %+v", was, got)
+		}
+		if _, err := os.Stat(left); err == nil {
+			t.Error("what was left of a download stays")
+		}
+	}
+}
+
+// The browser makes a file before it refuses a download. It has to be among its own, and never stay.
+func TestEveryDownloadIsRefused(t *testing.T) {
+	installed(t)
+	for _, name := range []string{"Chrome", "Edge"} {
+		var those []Installed
+		for _, one := range candidates() {
+			if one.Name == name {
+				those = append(those, one)
+			}
+		}
+		found, err := firstOf(those)
+		if err != nil {
+			continue
+		}
+		t.Run(name, func(t *testing.T) { refusesDownloads(t, found) })
+	}
+}
+
+func refusesDownloads(t *testing.T, found Installed) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/attached":
+			w.Header().Set("Content-Disposition", `attachment; filename="report.txt"`)
+		case "/packed", "/large":
+			w.Header().Set("Content-Type", "application/zip")
+		default:
+			w.Header().Set("Content-Type", "text/html")
+		}
+		_, _ = w.Write([]byte("a report"))
+		if r.URL.Path == "/large" {
+			for range 300 {
+				_, _ = w.Write(make([]byte, 100_000))
+			}
+		}
+	}))
+	defer server.Close()
+	folder := profileFolder(t)
+	b, err := Start(soon(t), found, folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	page, err := b.NewPage(soon(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	begun := make(chan struct{}, 99)
+	page.On("Page.downloadWillBegin", func(json.RawMessage) { begun <- struct{}{} })
+	if err := page.Call(soon(t), "Page.enable", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	var seen atomic.Bool
+	over := make(chan struct{})
+	defer close(over)
+	go func() {
+		for {
+			select {
+			case <-over:
+				return
+			case <-time.After(time.Millisecond):
+				if found, _ := os.ReadDir(refused(folder)); len(found) > 0 {
+					seen.Store(true)
+				}
+			}
+		}
+	}()
+	for _, script := range []string{
+		"location = '/attached'",
+		"location = '/packed'",
+		"location = '/large'",
+		"Object.assign(document.createElement('a'), { href: '/page', download: 'page.html' }).click()",
+		"Object.assign(document.createElement('a'), { href: 'data:text/plain,hello', download: 'hello.txt' }).click()",
+		"Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob(['x'.repeat(1e6)])), download: 'made.txt' }).click()",
+		"document.body.append(Object.assign(document.createElement('iframe'), { src: '/attached' }))",
+	} {
+		if err := page.Call(soon(t), "Page.navigate", map[string]any{"url": server.URL}, nil); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(200 * time.Millisecond)
+		if err := page.Call(soon(t), "Runtime.evaluate", map[string]any{"expression": script + "; 0", "userGesture": true}, nil); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-begun:
+		case <-soon(t).Done():
+			t.Fatalf("no download began: %s", script)
+		}
+		time.Sleep(300 * time.Millisecond)
+		if left, _ := os.ReadDir(refused(folder)); len(left) > 0 {
+			t.Errorf("%s left %s", script, left[0].Name())
+		}
+	}
+	if !seen.Load() {
+		t.Error("nothing was ever in its own folder, so it may be in the user's")
+	}
+	b.Close()
+	if _, err := os.Stat(refused(folder)); err == nil {
+		t.Error("the folder stays")
 	}
 }

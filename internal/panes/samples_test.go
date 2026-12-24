@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -173,6 +174,40 @@ func TestWhatPanesDoNotDoWithFiles(t *testing.T) {
 	}
 	if got := ask(ctx, t, s, 5, "String(got)"); got != `"AbortError"` {
 		t.Errorf("the page was told %s", got)
+	}
+}
+
+// What the browser begins to download before it is refused is in a folder of the app's own.
+func TestARefusedDownloadIsNeverAmongTheUsersFiles(t *testing.T) {
+	ctx, s, site := running(t)
+	said := collect(s)
+	openQuestions(ctx, t, s, site)
+	folder := filepath.Join(s.profile, "Refused downloads")
+	seen := make(chan string, 1)
+	go func() {
+		for ctx.Err() == nil {
+			if found, _ := os.ReadDir(folder); len(found) > 0 {
+				seen <- found[0].Name()
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}()
+	for {
+		pressNamed(ctx, t, s, 5, "download")
+		eventually(ctx, t, "it says so", func() bool { return said.of(5) == "download" })
+		select {
+		case <-seen:
+			_ = s.ServiceShutdown()
+			if left, err := os.ReadDir(folder); err == nil {
+				t.Errorf("%d are left", len(left))
+			}
+			return
+		case <-time.After(500 * time.Millisecond): // It was too quick to be seen.
+		}
+		if ctx.Err() != nil {
+			t.Fatal("it was never there, so it is somewhere else")
+		}
 	}
 }
 
