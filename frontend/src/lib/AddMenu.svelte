@@ -64,7 +64,7 @@
     <section>
       <h3>Your own</h3>
       {#each mine.devices as device (device.name)}
-        <button onclick={() => add(ofDevice(device))}>{device.name} <span class="number">{device.width} × {device.height}</span></button>
+        <button title={device.name} onclick={() => add(ofDevice(device))}><span class="named">{device.name}</span> <span class="number">{device.width} × {device.height}</span></button>
       {/each}
     </section>
   {/if}
@@ -115,6 +115,17 @@
     width: 100%;
     border-color: transparent;
     background: none;
+  }
+
+  /* Someone's own name can be a long one. */
+  .named {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  section .number {
+    flex: none;
   }
 
   section button:hover {
