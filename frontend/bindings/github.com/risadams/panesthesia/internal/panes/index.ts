@@ -17,6 +17,7 @@ export type {
     Event,
     Fetched,
     Fits,
+    Item,
     Layer,
     Layers,
     Line,
@@ -30,8 +31,10 @@ export type {
     Said,
     Shape,
     Speed,
+    Stored,
     Style,
     Tip,
     Turn,
+    Usage,
     Where
 } from "./models.js";

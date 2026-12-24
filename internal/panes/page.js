@@ -1057,6 +1057,40 @@
   // What was changed in the site's CSS is put back once a page has it.
   if (window === top) for (const [at, kind] of [[document, 'DOMContentLoaded'], [window, 'load']]) at.addEventListener(kind, () => report(JSON.stringify({ styled: true })), { once: true })
 
+  // What the site keeps. A page that may not keep anything throws when it is asked.
+  function shelfOf(kind) {
+    try {
+      return kind === 'local' ? localStorage : sessionStorage
+    } catch {
+      return null
+    }
+  }
+
+  function stored(most, room) {
+    const items = []
+    let left = 0
+    for (const kind of ['local', 'session']) {
+      const shelf = shelfOf(kind)
+      for (let i = 0; i < (shelf?.length ?? 0); i++) {
+        if (items.length >= most) {
+          left++
+          continue
+        }
+        const name = shelf.key(i)
+        const value = shelf.getItem(name) ?? ''
+        items.push({ kind, name, value: value.slice(0, room), size: value.length, flags: [] })
+      }
+    }
+    return { items, left }
+  }
+
+  /** Takes away one thing, or all of a kind. */
+  function unstore(kind, name) {
+    if (name === null) shelfOf(kind)?.clear()
+    else shelfOf(kind)?.removeItem(name)
+    return true
+  }
+
   // How fast the page was. The browser keeps the first of these, and tells the rest to whoever
   // asks, a moment later.
   async function speed() {
@@ -1157,6 +1191,8 @@
     dress,
     sideways,
     speed,
+    stored,
+    unstore,
     pointAt: afresh(pointAt),
     pointLayer: afresh(pointLayer),
     layers: afresh(layers),

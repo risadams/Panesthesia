@@ -54,6 +54,13 @@ export function ClearConsole(): $CancellablePromise<void> {
 }
 
 /**
+ * ClearSite removes all that the site in a pane has stored, in every pane that is on it.
+ */
+export function ClearSite(id: number): $CancellablePromise<void> {
+    return $Call.ByID(1670042515, id);
+}
+
+/**
  * Console returns what the pages have said, oldest first.
  */
 export function Console(): $CancellablePromise<$models.Line[] | null> {
@@ -199,6 +206,13 @@ export function Speeds(): $CancellablePromise<$models.Speed[] | null> {
 }
 
 /**
+ * Stored returns what the site has stored that is open in a pane.
+ */
+export function Stored(id: number): $CancellablePromise<$models.Stored> {
+    return $Call.ByID(3641744028, id);
+}
+
+/**
  * Together says which panes do what is done in any one of them. The others are on their own.
  */
 export function Together(ids: number[] | null): $CancellablePromise<void> {
@@ -218,4 +232,11 @@ export function Turns(id: number): $CancellablePromise<$models.Turn[] | null> {
  */
 export function Unpick(): $CancellablePromise<void> {
     return $Call.ByID(3305840657);
+}
+
+/**
+ * Unstore removes one thing that the site in a pane has stored.
+ */
+export function Unstore(id: number, item: $models.Item): $CancellablePromise<void> {
+    return $Call.ByID(2947739673, id, item);
 }

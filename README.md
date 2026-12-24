@@ -15,6 +15,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 - **CSS you can try.** The inspector lists the site's own rules for what you picked, with their file and line. Turn a line off, rewrite it or add one, and every pane shows it. Copy the changes as CSS, or undo them. Your files stay as they are.
 - **One console.** Press Debug for what the pages log and what goes wrong in them, in one list. The same message from several panes is one line that says which panes it came from. A line of script runs in every pane, and shows where the answers differ.
 - **What the pages fetch, and how fast they are.** Network, beside the console, lists each request once, with its answer, size and time, and names the panes that differ. Speed puts the usual measures of every pane side by side.
+- **What the site has stored.** Cookies, local storage and session storage in one list, with how much is in databases and caches. Remove one thing, or all of it.
 - **One pane at a time.** Focus on a pane and it fills the canvas. The others sleep: their pages stop, and catch up when you show them again. They keep their memory.
 - **Each pane is its own device.** Its size, touch screen, colour scheme, motion and browser name are set separately.
 - **What a page opens outside itself,** such as drop-downs, date pickers, questions, files and signing in. Back, forward and reload work as in any browser.
@@ -23,7 +24,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 
 ## What doesn't yet
 
-- What the site has stored, Chrome's own DevTools, and social previews. Those are [next](docs/PLAN.md#steps), in that order.
+- Chrome's own DevTools, and social previews. Those are [next](docs/PLAN.md#steps), in that order.
 - Saving sets of panes, and reloading when a file changes.
 - A script that opens an empty window and fills it, which some sign-in buttons do. Downloads are refused.
 - An agent can't press or type, and has to be connected again each time it's turned on.
