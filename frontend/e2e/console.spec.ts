@@ -92,3 +92,26 @@ test('only one bench is open at a time', async ({ page, open }) => {
   await expect(page.getByRole('region', { name: 'Agent' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Console' })).toHaveCount(0)
 })
+
+test('the bench is as tall as it was dragged, and leaves room for the panes', async ({ page, open }) => {
+  await open(answers)
+  await page.getByRole('button', { name: /^Debug/ }).click()
+  const bench = page.getByRole('region', { name: 'Console' })
+  const edge = page.getByRole('separator', { name: 'Height' })
+  const tall = async () => (await bench.boundingBox())!.height
+  const [before, at] = [await tall(), (await edge.boundingBox())!]
+  await page.mouse.move(400, at.y + 4)
+  await page.mouse.down()
+  await page.mouse.move(400, at.y + 104, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(tall).toBe(before - 100)
+  await edge.press('ArrowUp')
+  await expect.poll(tall).toBe(before - 80)
+  // The other one is as tall, and so is either after a reload.
+  await page.reload()
+  await page.getByRole('button', { name: 'Agent', exact: true }).click()
+  expect((await page.getByRole('region', { name: 'Agent' }).boundingBox())!.height).toBe(before - 80)
+  for (let i = 0; i < 40; i++) await edge.press('ArrowUp')
+  expect((await page.locator('main').boundingBox())!.height).toBeGreaterThan(100)
+  await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 1 })
+})
