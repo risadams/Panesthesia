@@ -40,6 +40,20 @@ export function Change(pane: $models.Pane): $CancellablePromise<void> {
 }
 
 /**
+ * ClearConsole forgets it.
+ */
+export function ClearConsole(): $CancellablePromise<void> {
+    return $Call.ByID(1622680497);
+}
+
+/**
+ * Console returns what the pages have said, oldest first.
+ */
+export function Console(): $CancellablePromise<$models.Line[] | null> {
+    return $Call.ByID(4184064268);
+}
+
+/**
  * Fitting returns which panes' pages scroll sideways, for a window that wasn't there yet.
  */
 export function Fitting(): $CancellablePromise<$models.Fits[] | null> {
@@ -99,6 +113,14 @@ export function Places(): $CancellablePromise<$models.Place[] | null> {
  */
 export function Remove(id: number): $CancellablePromise<void> {
     return $Call.ByID(3958338299, id);
+}
+
+/**
+ * Run runs a line of script in the page of every pane that is awake, as the browser's own console
+ * does. What each comes to is in the console.
+ */
+export function Run(script: string): $CancellablePromise<void> {
+    return $Call.ByID(1949544336, script);
 }
 
 /**

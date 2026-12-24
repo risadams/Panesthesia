@@ -65,6 +65,15 @@ test('a page opens in six panes, moves together, and an agent tries CSS in it', 
       await expect.poll(() => new Set(pressed).size, { timeout: 2000 }).toBe(6)
     }).toPass()
 
+    // Every pane's console is one, and a script is run in all of them.
+    await page.getByRole('button', { name: /^Debug/ }).click()
+    await page.getByLabel('Script').fill('console.warn(document.title), innerWidth > 700')
+    await page.keyboard.press('Enter')
+    const said = page.getByRole('log')
+    await expect(said.locator('.warning')).toHaveText(/Bakery.*Every pane/)
+    await expect(said.locator('.answer')).toHaveCount(2)
+    await expect(said.locator('.answer', { hasText: 'true' }).getByRole('button')).toHaveCount(4)
+
     // An agent connects with what the window shows, as one written in Node does.
     await page.getByRole('button', { name: 'Agent', exact: true }).click()
     await page.getByRole('button', { name: 'Let an agent connect' }).click()

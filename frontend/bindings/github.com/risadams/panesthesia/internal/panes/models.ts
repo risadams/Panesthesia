@@ -121,6 +121,36 @@ export interface Fits {
 }
 
 /**
+ * Line is something that the pages said in the console, or that went wrong in them. All of it is
+ * the pages' words. It is only kept until they load again, and is never written anywhere.
+ */
+export interface Line {
+    "id": number;
+
+    /**
+     * "error", "warning" or "log", or "run" for script that was run in the pages and "answer" for
+     * what that came to.
+     */
+    "kind": string;
+    "text": string;
+
+    /**
+     * The file and the line, such as "shop.js:14", if it is known.
+     */
+    "where": string;
+
+    /**
+     * The same in full.
+     */
+    "address": string;
+
+    /**
+     * By whom. The same words from several panes are one line.
+     */
+    "said": Said[] | null;
+}
+
+/**
  * Note is what a pane has to say about following another.
  */
 export interface Note {
@@ -254,6 +284,14 @@ export interface Question {
      * Those that ask.
      */
     "panes": number[] | null;
+}
+
+/**
+ * Said is how often a pane said a line.
+ */
+export interface Said {
+    "pane": number;
+    "times": number;
 }
 
 /**

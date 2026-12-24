@@ -2,11 +2,12 @@
   import { Events } from '@wailsio/runtime'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Pane, type Place, type Question, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Line, type Pane, type Place, type Question, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
   import AddMenu from './lib/AddMenu.svelte'
   import Agent from './lib/Agent.svelte'
+  import Console from './lib/Console.svelte'
   import { DEVICES, nameOf, ownSize, type Wanted } from './lib/devices'
   import type { Tool } from './lib/find'
   import FindTool from './lib/FindTool.svelte'
@@ -97,6 +98,7 @@
       browser = 'ready'
       void locate()
       for (const fits of (await Panes.Fitting()) ?? []) wide[fits.pane] ??= fits.wide
+      errors = ((await Panes.Console()) ?? []).filter(({ kind }) => kind === 'error').length
       if (was) await Panes.Open(was)
     } catch (error) {
       if (browser === 'ready') problem = reason(error)
@@ -252,11 +254,28 @@
   $effect(() => Events.On('questioned', ({ data }) => void (question = data.kind ? data : undefined)))
 
   let agent = $state.raw<State>()
-  let agentShows = $state(false)
+  /** What the bench at the bottom shows, if it is open. */
+  let bench = $state<'console' | 'agent'>()
+  const flip = (which: typeof bench) => (bench = bench === which ? undefined : which)
   $effect(() => {
     const stop = Events.On('agent', ({ data }) => void (agent = data))
     void AgentService.State().then((state) => (agent ??= state))
     return stop
+  })
+
+  // What the pages say in the console. Only how many errors there are is told, and the rest is asked
+  // for while it shows.
+  let errors = $state(0)
+  let lines = $state.raw<Line[]>([])
+  const listen = newestOnly(async () => void (lines = (await Panes.Console()) ?? []))
+  $effect(() =>
+    Events.On('logged', ({ data }) => {
+      errors = data
+      if (bench === 'console') listen(undefined)
+    }),
+  )
+  $effect(() => {
+    if (bench === 'console') listen(undefined)
   })
 
   function attempt(work: Promise<unknown>) {
@@ -356,8 +375,9 @@
     }
     all.push({ name: together ? 'Stop moving together' : 'Move together', words: 'sync scroll', go: () => (together = !together) })
     all.push({ name: lists ? 'Hide the list of panes' : 'List the panes', words: 'show side', go: () => (lists = !lists) })
+    all.push({ name: bench === 'console' ? 'Hide the console' : 'Show the console', words: 'debug errors log script javascript', go: () => flip('console') })
     if (agent) {
-      all.push({ name: agentShows ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => (agentShows = !agentShows) })
+      all.push({ name: bench === 'agent' ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => flip('agent') })
       if (agent.on) all.push({ name: 'Stop the agent', words: 'claude mcp', go: () => attempt(AgentService.Stop()) })
     }
     all.push({ name: isDark() ? 'Light window' : 'Dark window', words: 'theme night', go: flipTheme })
@@ -412,8 +432,11 @@
       </g>
     </svg>
     <button aria-pressed={lists} onclick={() => (lists = !lists)}><Icon name="panes" size={24} />Panes</button>
+    <button aria-pressed={bench === 'console'} aria-label={errors > 0 ? `Debug, ${errors === 1 ? '1 error' : `${errors} errors`}` : 'Debug'} onclick={() => flip('console')}>
+      <Icon name="debug" size={24} />Debug{#if errors > 0}<b class="count">{errors > 99 ? '99+' : errors}</b>{/if}
+    </button>
     {#if agent}
-      <button aria-pressed={agentShows} onclick={() => (agentShows = !agentShows)}>
+      <button aria-pressed={bench === 'agent'} onclick={() => flip('agent')}>
         <Icon name="agent" size={24} />Agent{#if agent.on}<b aria-hidden="true"></b>{/if}
       </button>
     {/if}
@@ -586,14 +609,16 @@
     </div>
   </div>
 
-  {#if agent && agentShows}
-    <Agent {agent} {attempt} close={() => (agentShows = false)} />
+  {#if bench === 'console'}
+    <Console {panes} {focus} {lines} {pick} {attempt} close={() => (bench = undefined)} />
+  {:else if agent && bench === 'agent'}
+    <Agent {agent} {attempt} close={() => (bench = undefined)} />
   {/if}
 
   <footer>
     {#if agent?.on}
-      <button onclick={() => (agentShows = true)}>Agent: {agent.agent || 'waiting'}</button>
-      {#if !agentShows}<button onclick={() => attempt(AgentService.Stop())}>Stop the agent</button>{/if}
+      <button onclick={() => (bench = 'agent')}>Agent: {agent.agent || 'waiting'}</button>
+      {#if bench !== 'agent'}<button onclick={() => attempt(AgentService.Stop())}>Stop the agent</button>{/if}
     {/if}
     {#if crashed.length > 0}
       <button class="wrong" onclick={() => pick(crashed[0].id)}>{crashed.length === 1 ? 'A page crashed' : `${crashed.length} pages crashed`}</button>
@@ -681,6 +706,18 @@
     height: 10px;
     border-radius: 50%;
     background: #e24a8a;
+  }
+
+  nav .count {
+    inset-block-start: 4px;
+    inset-inline-end: 8px;
+    width: auto;
+    min-width: 8px;
+    height: 16px;
+    padding-inline: 4px;
+    border-radius: 8px;
+    color: #14100e;
+    font: 400 12px/16px var(--code);
   }
 
   header {

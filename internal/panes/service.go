@@ -54,6 +54,7 @@ type Service struct {
 	questions questions
 	styles    styles
 	kept      kept
+	console   console
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
 	sayMu sync.Mutex
@@ -129,6 +130,8 @@ type Tell struct {
 	Tipped func(Tip)
 	// Fitted is called when a pane's page begins or stops scrolling sideways.
 	Fitted func(Fits)
+	// Logged is called with how many errors the console has, when anything in it has changed.
+	Logged func(errors int)
 	// Followed is called when what a pane has to say about following another changes.
 	Followed func(Note)
 }
@@ -195,6 +198,7 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 		return nil, err
 	}
 	s.questions.clear()
+	s.ClearConsole() // Of what a browser that has gone had said.
 	s.browser, s.pages, s.clipboard, s.focus = browser, pages, clipboard, focus{}
 	go func() {
 		<-browser.Done()
@@ -247,7 +251,8 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	if err := opened.Call(ctx, "Page.enable", nil, nil); err != nil {
 		return nil, err
 	}
-	if err := made.tellFrames(ctx); err != nil {
+	s.hear(made, opened)
+	if err := made.tellFrames(ctx, func(frame *chromium.Page) { s.hear(made, frame) }); err != nil {
 		return nil, err
 	}
 	if err := made.emulate(ctx, pane, browser); err != nil {
