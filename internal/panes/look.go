@@ -46,7 +46,7 @@ func Site(address string) string {
 	return parsed.Scheme + "://" + parsed.Host
 }
 
-// Each returns the panes as they are now, and where each one is.
+// Each returns the panes as they are shown now, and where each one is.
 //
 //wails:ignore
 func (s *Service) Each() ([]Pane, map[int]Place) {
@@ -58,20 +58,22 @@ func (s *Service) Each() ([]Pane, map[int]Place) {
 		places[id] = page.where.last
 		page.where.mu.Unlock()
 	}
-	return slices.Clone(s.panes), places
+	all := slices.Clone(s.panes)
+	for i := range all {
+		all[i] = s.focus.stretched(all[i])
+	}
+	return all, places
 }
 
-// Settle waits until no pane is loading, or until ctx is done.
+// Settle waits until no pane that is awake is loading, or until ctx is done.
 //
 //wails:ignore
 func (s *Service) Settle(ctx context.Context) {
 	for {
-		s.mu.Lock()
 		busy := false
-		for _, page := range s.pages {
+		for _, page := range s.awake() {
 			busy = busy || page.where.loading.Load() || !page.where.known()
 		}
-		s.mu.Unlock()
 		if !busy {
 			return
 		}
@@ -106,7 +108,11 @@ func (s *Service) Read(ctx context.Context, id int, selector string, room int) (
 		return Reading{}, errSelector
 	}
 	panes, places := s.Each()
-	reading.Pane = panes[slices.IndexFunc(panes, func(pane Pane) bool { return pane.ID == id })]
+	at := slices.IndexFunc(panes, func(pane Pane) bool { return pane.ID == id })
+	if at < 0 {
+		return Reading{}, fmt.Errorf("there is no pane %d", id) // It was removed meanwhile.
+	}
+	reading.Pane = panes[at]
 	reading.Address = places[id].Address
 	return reading, nil
 }

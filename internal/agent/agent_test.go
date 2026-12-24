@@ -362,6 +362,28 @@ func TestAnAgentAtWork(t *testing.T) {
 		t.Errorf("CSS that is no CSS was let through: %s", said)
 	}
 
+	// While the user focuses on one pane, the others can't be looked at.
+	if err := s.panes.Focus(ctx, 4, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	_, said = use("panes", nil)
+	contains(t, said, "Pane 4 (1024 by 768): at "+at, "asleep while the user focuses on another")
+	if _, said = use("read", nil); !strings.Contains(said, "Pane 4") || strings.Contains(said, "Pane 1") {
+		t.Errorf("it read %s", said)
+	}
+	if result, said := use("picture", map[string]any{"panes": []int{1}}); !result.IsError || !strings.Contains(said, "asleep") {
+		t.Errorf("a pane that sleeps gets %s", said)
+	}
+	if err := s.panes.Focus(ctx, 0, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.panes.Remove(ctx, 6); err != nil {
+		t.Fatal(err)
+	}
+	if result, said := use("read", map[string]any{"panes": []int{6}}); !result.IsError || !strings.Contains(said, "1, 2, 3, 4, 5") {
+		t.Errorf("a pane that is gone gets %s", said)
+	}
+
 	// Stopping ends what is going on.
 	ended := make(chan string)
 	go func() {

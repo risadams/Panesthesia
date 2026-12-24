@@ -154,6 +154,7 @@ func (s *Service) show() {
 // Answer answers a question in every pane that asked it. Those that follow and are about to ask it
 // get the same answer.
 func (s *Service) Answer(_ context.Context, id int, answer Answer) error {
+	awake := s.awake()
 	q := &s.questions
 	q.mu.Lock()
 	i := slices.IndexFunc(q.open, func(open *asking) bool { return open.ID == id })
@@ -172,9 +173,9 @@ func (s *Service) Answer(_ context.Context, id int, answer Answer) error {
 		followed = followed || s.sync.synced(id)
 	}
 	if followed {
-		for _, pane := range reference {
-			if !done.had[pane.ID] && (everyone || s.sync.synced(pane.ID)) {
-				done.owed[pane.ID] = true
+		for id := range awake {
+			if !done.had[id] && (everyone || s.sync.synced(id)) {
+				done.owed[id] = true
 			}
 		}
 	}

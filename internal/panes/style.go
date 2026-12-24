@@ -3,6 +3,7 @@ package panes
 import (
 	"context"
 	"errors"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -91,6 +92,12 @@ func (s *Service) Restyle(ctx context.Context, css string, ids []int) (int, []Dr
 		if err != nil {
 			return 0, nil, err
 		}
+		if s.Sleeps(id) {
+			if site := Site(page.where.address()); site != "" {
+				sites[id] = site
+			}
+			continue
+		}
 		var site string
 		if err := page.inWorld(ctx, "site", &site); err == nil && strings.HasPrefix(site, "http") {
 			sites[id] = site
@@ -106,22 +113,26 @@ func (s *Service) Restyle(ctx context.Context, css string, ids []int) (int, []Dr
 	s.styles.mu.Unlock()
 
 	var all []Dressed
-	understood := false
+	understood, tried := false, false
 	for _, id := range ids {
 		dressed := Dressed{Pane: id}
 		if _, there := sites[id]; !there {
 			dressed.Problem = errNoPage.Error()
+		} else if s.Sleeps(id) {
+			dressed.Problem = "it sleeps, and has it once it wakes"
 		} else if page, err := s.page(id); err != nil {
 			return 0, nil, err
 		} else if dressed.Rules, err = s.dress(ctx, page, made.id); err != nil {
 			// It is given it when it opens a page again.
 			dressed.Problem = err.Error()
 			understood = true // As far as anyone knows.
+		} else {
+			tried = true
 		}
 		understood = understood || len(dressed.Rules) > 0
 		all = append(all, dressed)
 	}
-	if !understood {
+	if tried && !understood {
 		return 0, nil, errors.Join(errNoRules, s.Undress(ctx, made.id))
 	}
 	return made.id, all, nil
@@ -141,7 +152,7 @@ func (s *Service) Undress(ctx context.Context, style int) error {
 	s.styles.all = slices.Delete(s.styles.all, at, at+1)
 	s.styles.mu.Unlock()
 	for id := range sites {
-		if page, err := s.page(id); err == nil {
+		if page, err := s.page(id); err == nil && !s.Sleeps(id) { // Those are seen to when they wake.
 			_, _ = s.dress(ctx, page, 0) // One that can't be reached won't have it when it can.
 		}
 	}
@@ -157,6 +168,31 @@ func (s *styles) has(pane int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.ContainsFunc(s.all, func(style style) bool { return style.sites[pane] != "" })
+}
+
+// any reports whether there ever was any.
+func (s *styles) any() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.last > 0
+}
+
+// share gives a new pane what all the others have.
+func (s *styles) share(id int, others []int, site string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if site == "" {
+		return
+	}
+	for i := range s.all {
+		sites := s.all[i].sites
+		if slices.ContainsFunc(others, func(other int) bool { return sites[other] != site }) || len(others) == 0 {
+			continue
+		}
+		sites = maps.Clone(sites) // Whoever has it may be going through it.
+		sites[id] = site
+		s.all[i].sites = sites
+	}
 }
 
 // dress gives a pane's page all the CSS that it should have, and returns the rules of the one

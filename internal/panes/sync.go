@@ -84,6 +84,20 @@ func (f *following) synced(id int) bool {
 	return !f.apart[id]
 }
 
+// leave forgets a pane that was removed.
+func (f *following) leave(page *page) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.waiting = slices.DeleteFunc(f.waiting, func(next action) bool { return next.leader == page })
+	if f.pointer != nil && f.pointer.leader == page {
+		f.pointer = nil
+	}
+	if f.leader == page.id {
+		f.leader, f.anew = 0, true
+	}
+	delete(f.notes, page.id)
+}
+
 func scroller(place json.RawMessage) int {
 	var of struct {
 		Number int `json:"number"`
@@ -100,11 +114,12 @@ func (a action) replaces(earlier action) bool {
 
 // Together says which panes do what is done in any one of them. The others are on their own.
 func (s *Service) Together(ids []int) {
+	all := s.ids()
 	s.sync.mu.Lock()
 	apart := map[int]bool{}
-	for _, pane := range reference {
-		if !slices.Contains(ids, pane.ID) {
-			apart[pane.ID] = true
+	for _, id := range all {
+		if !slices.Contains(ids, id) {
+			apart[id] = true
 		}
 	}
 	s.sync.apart, s.sync.anew = apart, true
@@ -310,9 +325,7 @@ func (s *Service) repeatAll() {
 		apart := f.apart
 		f.mu.Unlock()
 
-		s.mu.Lock()
-		pages := s.pages
-		s.mu.Unlock()
+		pages := s.awake()
 		ctx, cancel := context.WithTimeout(context.Background(), repeating)
 		if next.event.Kind == "move" {
 			// This is described late, so that the pointer is never held up by it.
