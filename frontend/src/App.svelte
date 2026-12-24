@@ -488,6 +488,28 @@
     dropping = true
   }
 
+  // What a form can be filled in with, to try it.
+  const FILLS = {
+    right: { name: 'Fill the form in with test data', words: 'forms autofill dummy fake sample name email address' },
+    awkward: { name: 'Fill the form in with long and awkward text', words: 'forms autofill test data unicode accents overflow' },
+    wrong: { name: 'Fill the form in with mistakes', words: 'forms autofill test data wrong invalid errors validation' },
+    empty: { name: 'Empty the form', words: 'forms clear fields' },
+  }
+  async function fill(id: number, kind: string) {
+    const { fields, files, panes: many, refused } = await Panes.Fill(id, kind)
+    const count = (what: number, one: string) => `${what} ${one}${what === 1 ? '' : 's'}`
+    const names = refused ?? []
+    say(
+      [
+        `${kind === 'empty' ? 'Emptied' : 'Filled in'} ${count(fields, 'field')} in ${count(many, 'pane')}${kind === 'wrong' ? ', with mistakes' : ''}.`,
+        names.length > 0 && `Not accepted: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}.`,
+        files > 0 && kind !== 'empty' && `Press ${files === 1 ? 'the file field' : 'a file field'} to give it a sample.`,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    )
+  }
+
   // The tree of the page's elements goes with the inspector, unless it was closed.
   const LAYERS = 'layers'
   let layered = $state(localStorage.getItem(LAYERS) !== 'closed')
@@ -725,6 +747,10 @@
     all.push(atRight() ? { name: 'Pin the tray to the bottom', words: 'dock devtools console tools side panel layout', go: () => pin('bottom') } : { name: 'Pin the tray to the right', words: 'dock devtools console tools side panel layout', go: () => pin('right') })
     all.push({ name: lists ? 'Hide the list of panes' : 'List the panes', words: 'show side', go: () => (lists = !lists) })
     if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect(true)) })
+    if (place?.address && usual) {
+      const { id } = usual
+      for (const [kind, { name, words }] of Object.entries(FILLS)) all.push({ name, words, go: () => attempt(fill(id, kind)) })
+    }
     if (place?.address) all.push({ name: 'Drop a sample file on the page', words: 'upload drag attach form test picture pdf', go: drop })
     const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load', Stored: 'debug cookies local session storage indexeddb clear' }
     for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })

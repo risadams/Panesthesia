@@ -1668,8 +1668,240 @@
     return did
   }
 
+  // Filling a form in, to try it with. None of it is anyone's: example.com, the numbers with 555-01 in
+  // them and the card number are set aside for this.
+  const FIELDS = 'input, select, textarea'
+  const PRESSED = /^(submit|button|reset|image|hidden)$/
+  const TICKED = /^(checkbox|radio)$/
+
+  /** Whether someone could fill a field in. One that only a robot would find is left alone. */
+  function fillable(field) {
+    if (field.matches(':disabled') || field.readOnly || PRESSED.test(field.type)) return false
+    if (field.tabIndex < 0 && field.closest('[aria-hidden="true"]')) return false
+    // Many pages hide the box itself, and draw their own beside its label.
+    if (TICKED.test(field.type)) return shown(field) || [...(field.labels ?? [])].some(shown)
+    const box = field.getBoundingClientRect()
+    const view = field.ownerDocument.defaultView
+    return shown(field) && field.checkVisibility({ opacityProperty: field.localName !== 'select' && field.type !== 'file' }) &&
+      box.width > 2 && box.height > 2 && box.right + view.scrollX > 0 && box.bottom + view.scrollY > 0
+  }
+
+  /** The form that a field belongs to, out through the components that it is in. */
+  function formOf(field) {
+    for (let at = field; at; at = at.getRootNode().host) {
+      const form = at.form ?? at.closest('form')
+      if (form) return form
+    }
+    return null
+  }
+
+  /** The page's forms with the fields in them that can be filled in. Those in no form are together, under null. */
+  function forms() {
+    const all = new Map()
+    let seen = 0
+    const walk = (element) => {
+      if (++seen > CHECKED) return
+      if (element.matches(FIELDS) && fillable(element)) {
+        const form = formOf(element)
+        all.set(form, [...(all.get(form) ?? []), element])
+      }
+      for (const kid of kidsOf(element)) walk(kid)
+    }
+    walk(document.documentElement)
+    return all
+  }
+
+  /** What a field is called, for people. */
+  const titleOf = (field) => plain(field.labels?.[0]?.textContent || field.getAttribute('aria-label') || field.placeholder || field.name || field.id || field.type, 60)
+
+  // What a field of text is for, by its names. The first that fits counts. Each has what is right, the
+  // likeliest first, then something long or odd that is right too, and something wrong.
+  const PHONES = ['+1 202 555 0143', '202-555-0143', '(202) 555-0143', '2025550143', '+12025550143', '555-0143']
+  const MEANT = [
+    [/e-?mail/, ['ada.sample@example.com'], 'a.very.long.name.that.goes.on.and.on+sample@a-long-name.of-a-long-name.example.com', 'ada.sample@'],
+    [/\b(cc number|card ?(number|no)|credit ?card)\b/, ['4242 4242 4242 4242', '4242424242424242'], '', '4242 4242 4242 4241'],
+    [/\b(cc csc|cvc|cvv|csc|security code)\b/, ['123', '1234'], '', '1'],
+    [/\b(cc exp month|exp\w* month)\b/, ['12'], '', '13'],
+    [/\b(cc exp year|exp\w* year)\b/, ['2030', '30'], '', '2001'],
+    [/\b(cc exp|expiry|expiration|expires)\b/, ['12/30', '12/2030', '12 / 30', '1230'], '', '13/01'],
+    [/\biban\b/, ['GB82 WEST 1234 5698 7654 32', 'GB82WEST12345698765432'], '', 'GB00 WEST 1234'],
+    [/\b(post(al)? ?code|zip|plz)\b/, ['12345', 'SW1A 1AA', '1234', '123456', 'K1A 0B6'], '', '?'],
+    [/\b(birth\w*|bday|dob)\b.*\byear\b/, ['1990'], '', '2990'],
+    [/\b(birth\w*|bday|dob)\b.*\bmonth\b/, ['5', '05'], '', '13'],
+    [/\b(birth ?day|birth\w*|bday|dob)\b/, ['1990-05-17', '17/05/1990', '05/17/1990', '17', '17.05.1990'], '', '1990-02-31'],
+    [/\b(tel|phone|mobile|fax)\b/, PHONES, '+1 202 555 0143 ext. 98765', 'call me'],
+    [/\b(url|web ?site|home ?page|link)\b/, ['https://example.com/', 'example.com'], `https://example.com/${'a-long-path/'.repeat(12)}?name=sample&note=%E8%A6%8B`, 'https//example'],
+    [/\b(one time code|otp|verification|passcode|pin)\b/, ['123456', '1234'], '', '1'],
+    [/\b(given|first|fore) ?name\b/, ['Ada'], 'Zo\u00eb-Ana\u00efs Marie-Th\u00e9r\u00e8se', ''],
+    [/\b(family|last|sur) ?name\b/, ['Sample'], "O'Connor-\u00d1and\u00fa van der \u00d8sterg\u00e5rd", ''],
+    [/\b(user ?name|nick ?name|login|handle)\b/, ['ada.sample', 'adasample', 'ada_sample'], '', 'a b'],
+    [/\b(company|organi[sz]ation|business|employer)\b/, ['Example Bakery'], 'Br\u00f6tchen, Brioche & Daughters (Example) Trading Company, Inc.', ''],
+    [/\b(house|street|building) (number|no)\b/, ['12'], '', ''],
+    [/\b(address ?(line ?)?[23]|line ?2|apartment|apt|suite|unit)\b/, ['Flat 2'], '', ''],
+    [/\b(street|address ?(line ?)?1?)\b/, ['1 Example Street'], '12345\u00bd Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch Road, Building C, Floor 14', ''],
+    [/\b(city|town|locality)\b/, ['Springfield'], 'Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch', ''],
+    [/\b(state|region|province|county)\b/, ['New York', 'NY'], '', ''],
+    [/\bcountry\b/, ['United States', 'US', 'USA'], 'United Kingdom of Great Britain and Northern Ireland', ''],
+    [/\b(amount|price|quantity|qty|age|count|number of|how many)\b/, ['2', '20', '2.00'], '', '-1'],
+    [/\b(full ?name|name)\b/, ['Ada Sample'], "Zo\u00eb-Ana\u00efs O'Connor-\u00d1and\u00fa van der \u00d8sterg\u00e5rd \u738b\u5c0f\u660e", ''],
+  ]
+  const ODD = 'Cr\u00e8me br\u00fbl\u00e9e & a friend\'s "sample" <b>not bold</b> \u898b\u672c \u0645\u0631\u062d\u0628\u0627 \u{1f35e} Donaudampfschifffahrtselektrizit\u00e4tenhauptbetriebswerkbauunterbeamtengesellschaft '
+  // Tried in turn for a field that only takes what looks a certain way.
+  const SHAPES = ['Sample', 'sample', 'SAMPLE', '1234', '12345', '123456', '12345678', '1234567890', '12', '1', 'ABC', 'abc', 'A', 'a', 'Abc123', 'ABC123', 'AB-123', 'AB-1234', 'ABC-123', '123-45-6789', '12:30', '2026-12-24', '1.50']
+  const UNITS = { number: 1, date: 864e5, week: 6048e5, month: 1, time: 6e4, 'datetime-local': 6e4 }
+
+  /** What a field is for, in the words that name it. */
+  const hintsOf = (field) => [field.getAttribute('autocomplete'), field.name, field.id, field.labels?.[0]?.textContent, field.getAttribute('aria-label'), field.placeholder]
+    .join(' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[^\p{L}\p{N}]+/gu, ' ').toLowerCase()
+
+  /**
+   * What is put in a field that is typed in or picked from, or undefined if it stays as it is. `kind` is
+   * "right", "awkward", "wrong" or "empty", `day` a day to come, and `again` says that there is a password before this one.
+   */
+  function madeFor(field, kind, day, again) {
+    if (kind === 'empty') return /^(color|range)$/.test(field.type) ? undefined : ''
+    const { type, min, max } = field
+    const trial = field.cloneNode()
+    const fits = (text) => {
+      trial.value = text
+      if (text === '' || trial.value === '') return false
+      if (field.maxLength >= 0 && text.length > field.maxLength || field.minLength > 0 && text.length < field.minLength) return false
+      return trial.validity.valid
+    }
+    const shorten = (text) => (field.maxLength >= 0 ? text.slice(0, field.maxLength) : text)
+    const beside = (edge, steps) => {
+      trial.value = edge
+      const at = trial.valueAsNumber
+      if (edge === '' || Number.isNaN(at)) return ''
+      trial.valueAsNumber = at + steps * UNITS[type]
+      return trial.value
+    }
+    if (type === 'color') return kind === 'wrong' ? undefined : '#c4005f'
+    if (type === 'range') return kind === 'wrong' ? undefined : kind === 'awkward' ? max || '100' : String((Number(min || 0) + Number(max || 100)) / 2)
+    const hints = hintsOf(field)
+    if (UNITS[type]) {
+      const born = /\b(birth\w*|bday|dob)\b/.test(hints)
+      const usual = {
+        number: ['2', '1', '10', '100', '0'], date: [...(born ? ['1990-05-17'] : []), day], month: [day.slice(0, 7)], week: [`${day.slice(0, 4)}-W50`],
+        time: ['09:30', '12:00'], 'datetime-local': [`${day}T09:30`],
+      }[type]
+      const far = { number: ['999999999', '1000000'], date: born ? ['1900-01-01'] : ['2099-12-31'], month: ['2099-12'], week: ['2099-W50'], time: ['23:59'], 'datetime-local': ['2099-12-31T23:59'] }[type]
+      if (kind === 'wrong') return beside(max, 1) || beside(min, -1) || (type === 'date' ? (born ? day : '1900-01-01') : type === 'number' ? '-1' : '')
+      return [...(kind === 'awkward' ? [max, ...far] : []), ...usual, min, max, beside(min, 1), beside(max, -1)].find(fits) ?? usual[0]
+    }
+    if (type === 'password') {
+      if (kind === 'wrong') return again ? 'b' : 'a'
+      const all = ['Sample-Pass-2026!', 'Sample2026', '123456', '1234']
+      return [...(kind === 'awkward' ? [`Cr\u00e8me br\u00fbl\u00e9e \u898b\u672c 1! ${'long '.repeat(9)}`.trim()] : []), ...all].find(fits) ?? shorten(all[0])
+    }
+    const typed = { email: 'email', tel: 'phone', url: 'url' }[type]
+    const [, right, odd, wrong] = MEANT.find(([names]) => names.test(typed ?? hints)) ?? [undefined, [], '', '']
+    const long = field.localName === 'textarea'
+    if (kind === 'wrong') return shorten(wrong || (field.minLength > 1 ? 'x' : field.pattern ? '?' : ''))
+    if (kind === 'awkward') {
+      const most = Math.min(field.maxLength >= 0 ? field.maxLength : Infinity, long ? 3000 : 300)
+      // Never half of a character that takes two.
+      const all = right.length > 0 ? (odd ? [odd, shorten(odd)] : []) : [ODD.repeat(Math.ceil(most / ODD.length)).slice(0, most).replace(/[\ud800-\udbff]$/, '').trimEnd()]
+      const found = all.find(fits)
+      if (found) return found
+    }
+    const listed = [...(field.list?.options ?? [])].map(({ value }) => value).slice(0, 5)
+    const usual = long ? ['This is a sample message. It was made to try a form with.\nIt has two lines.'] : type === 'search' ? ['sample'] : right.length > 0 ? right : ['Sample']
+    const padded = field.minLength > 0 ? [`${usual[0]} `.repeat(Math.ceil(field.minLength / usual[0].length)).slice(0, Math.max(field.minLength, usual[0].length))] : []
+    return [...listed, ...usual, ...padded, ...SHAPES].find(fits) ?? shorten(usual[0])
+  }
+
+  /** Which options of a drop-down are chosen, by their numbers, or undefined if it stays as it is. */
+  function picksOf(select, kind) {
+    const all = [...select.options]
+    const offers = all.filter((option) => !option.disabled && !option.parentElement.disabled && option.value !== '')
+    if (kind === 'wrong' || kind === 'empty') return select.multiple ? [] : all.filter((option) => option.value === '').slice(0, 1).map(({ index }) => index)
+    if (kind === 'awkward') offers.sort((one, other) => other.label.length - one.label.length)
+    return offers.slice(0, select.multiple ? 2 : 1).map(({ index }) => index)
+  }
+
+  /** Puts something in a field as if it had been typed there, and left. It says whether there was anything to do. */
+  function putIn(field, kind, day, again) {
+    if (field.localName === 'select') {
+      const picks = picksOf(field, kind)
+      if (picks.length === 0 && !field.multiple) return
+      for (const option of field.options) option.selected = picks.includes(option.index)
+    } else {
+      const text = madeFor(field, kind, day, again)
+      if (text === undefined) return
+      field.value = text
+    }
+    field.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertReplacementText' }))
+    field.dispatchEvent(new Event('change', { bubbles: true }))
+    // Many pages only say what is wrong once a field is left.
+    field.dispatchEvent(new FocusEvent('blur', { composed: true }))
+    field.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }))
+  }
+
+  let own = null
+  /** Describes the form that is to be filled in: the one that has focus, or else the largest. */
+  function describeForm() {
+    const all = forms()
+    if (all.size === 0) return { problem: 'none' }
+    const has = focused()?.at(-1)?.element
+    const used = has?.matches(FIELDS) ? formOf(has) : undefined
+    const typedFields = (fields) => fields.filter(({ type }) => !TICKED.test(type)).length
+    own = used !== undefined && all.has(used) ? used
+      : [...all].reduce((best, one) => (typedFields(one[1]) - typedFields(best[1]) || one[1].length - best[1].length) > 0 ? one : best)[0]
+    return { form: own && { steps: rootsOf(own).map(({ root, element }) => describeIn(root, element)) } }
+  }
+
+  /** Fills in the form that was described, by this page if `here`, or the fields that are in none if that is null. */
+  async function fill(wanted, kind, day, here) {
+    let form = here ? own : null
+    if (wanted && !here) {
+      const found = afresh(locate)(wanted, false)
+      if (found.problem) return { problem: found.problem }
+      form = found.element
+    }
+    const done = new Set()
+    // What is chosen in one field may bring others, or draw the form anew.
+    for (let turn = 0; turn < 4; turn++) {
+      const left = (forms().get(form) ?? []).filter((field) => !done.has(field))
+      if (left.length === 0) break
+      const groups = new Set()
+      let secret = false
+      for (const field of left) {
+        done.add(field)
+        if (!field.isConnected || field.type === 'file') continue
+        if (TICKED.test(field.type)) {
+          let on = kind === 'right' || kind === 'awkward'
+          if (field.type === 'radio') {
+            on &&= !groups.has(field.name)
+            groups.add(field.name)
+          }
+          if (field.checked === on) continue
+          // Pressing a radio button never takes its dot away.
+          if (field.type === 'checkbox' || on) field.click()
+          else {
+            field.checked = false
+            field.dispatchEvent(new Event('change', { bubbles: true }))
+          }
+          continue
+        }
+        putIn(field, kind, day, secret)
+        secret ||= field.type === 'password'
+      }
+      await drawn()
+      await new Promise((go) => setTimeout(go, 50))
+    }
+    const now = forms().get(form) ?? []
+    if (now.length === 0) return { problem: 'missing' }
+    const files = now.filter(({ type }) => type === 'file')
+    const filled = now.filter(({ type }) => type !== 'file')
+    const refused = kind === 'right' || kind === 'awkward' ? filled.filter(({ validity }) => !validity.valid).map(titleOf) : []
+    return { fields: filled.length, files: files.length, refused: [...new Set(refused)].slice(0, 20) }
+  }
+
   globalThis.panesthesia = {
     hasLanded,
+    describeForm: afresh(describeForm),
+    fill,
     describe: afresh(describe),
     find: afresh(patiently(find)),
     scrolledByTouch: () => taken,
