@@ -66,7 +66,13 @@ export default defineConfig({
     strictPort: true,
   },
   plugins: [svelte(), wails('./bindings'), pagePolicy(), licenceRecord()],
+  build: {
+    // A small typeface would be written into the stylesheet, and the content policy refuses that.
+    assetsInlineLimit: 0,
+  },
   test: {
+    // Vitest hands stylesheets over empty unless they are named here. colours.test.ts reads this one.
+    css: { include: [/[/\\]src[/\\]style\.css(\?|$)/] },
     // Unit tests live beside the code. e2e/ holds the browser tests, which are Playwright's.
     dir: 'src',
     // On a desk, the tests take a quarter of the machine's threads and leave the rest, so the

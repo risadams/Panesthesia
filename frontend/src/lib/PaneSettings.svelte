@@ -86,7 +86,12 @@
 
 <style>
   summary {
+    border-radius: 2px;
     cursor: default;
+  }
+
+  summary:hover {
+    color: var(--ink);
   }
 
   div {
@@ -95,19 +100,30 @@
     inset-block-start: 100%;
     inset-inline-start: 0;
     display: grid;
-    gap: 0.5rem;
-    width: 16rem;
-    padding: 0.75rem;
-    border: 1px solid;
-    background: Canvas;
-    color: CanvasText;
+    gap: 10px;
+    width: 300px;
+    padding: 16px;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--warm);
+    color: var(--ink);
     white-space: normal;
   }
 
-  label:not(.check) {
+  label {
     display: grid;
-    grid-template-columns: 5rem 1fr;
+    grid-template-columns: 72px 1fr;
     align-items: center;
+  }
+
+  .check {
+    grid-template-columns: auto 1fr;
+    gap: 8px;
+  }
+
+  input[type='number'] {
+    font-family: var(--code);
+    font-size: 14px;
   }
 
   input[type='number'],
@@ -116,6 +132,6 @@
   }
 
   p {
-    margin: 0;
+    color: var(--quiet);
   }
 </style>

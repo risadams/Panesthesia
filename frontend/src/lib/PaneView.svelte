@@ -23,6 +23,8 @@
     /** Where the pane is, if it isn't where the address says. */
     elsewhere: string
     crashed: boolean
+    /** Whether it is the one that was used last. */
+    picked: boolean
     /** Says that the pane is being used. */
     use: () => void
     /** What the page would open outside itself, if anything. */
@@ -35,7 +37,7 @@
     change: (wanted: Pane) => Promise<void>
   }
 
-  let { pane, zoom, pictures, together, synced = $bindable(), note, elsewhere, crashed, use, ask, answered, tip, change }: Props = $props()
+  let { pane, zoom, pictures, together, synced = $bindable(), note, elsewhere, crashed, picked, use, ask, answered, tip, change }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -180,13 +182,13 @@
   }
 </script>
 
-<figure style:width="{pixels.width / density}px">
+<figure>
   <figcaption>
-    {pane.width} × {pane.height}
+    <strong>{pane.width} × {pane.height}</strong>
     <PaneSettings {pane} {change} />
     <label><input type="checkbox" bind:checked={synced} disabled={!together} aria-label="Sync the {pane.width} by {pane.height} pane" /> Sync</label>
   </figcaption>
-  <div>
+  <div class:picked class:crashed style:width="{pixels.width / density}px">
     <canvas
       bind:this={canvas}
       width="1"
@@ -231,13 +233,22 @@
   figcaption {
     position: relative;
     display: flex;
-    gap: 0.75rem;
+    gap: 12px;
+    padding-block-end: 8px;
+    color: var(--quiet);
     white-space: nowrap;
-    padding-block: 0.25rem;
-    font-size: 0.8125rem;
-    /* A whole number of pixels, so that the canvas below starts on one. Text drawn across two
-       half pixels is blurred. */
-    line-height: 1.25rem;
+  }
+
+  strong {
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 500;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
 
   /* It lies over the picture, because a narrow pane has no room above it and a line of its own
@@ -247,29 +258,29 @@
     inset-block-end: 0;
     inset-inline-start: 0;
     max-width: 100%;
+    box-sizing: border-box;
     overflow-wrap: anywhere;
-    background: Canvas;
-    color: CanvasText;
-    font-size: 0.8125rem;
+    background: var(--paper);
+    color: var(--ink);
     pointer-events: none;
   }
 
   span:not(:empty) {
-    padding: 0.125rem 0.5rem;
-  }
-
-  figcaption input {
-    margin: 0;
-    vertical-align: middle;
+    padding: 2px 8px;
   }
 
   div {
     position: relative;
+    outline: 1px solid var(--edge);
   }
 
+  .picked,
   div:focus-within {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
+    outline: 3px solid var(--rose);
+  }
+
+  .crashed {
+    outline: 3px dashed var(--wrong);
   }
 
   /* Takes the typing, and is never seen: what is typed shows in the picture. */

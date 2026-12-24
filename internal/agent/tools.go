@@ -160,6 +160,12 @@ func (s *Service) done(id int, err error) {
 		did.State = "done"
 		if err != nil {
 			did.State, did.Problem = "failed", tidy(err.Error(), 300)
+			// What the agent is told of the user, the window tells the user.
+			for told, words := range map[error]string{errRefused: "you didn't allow that site", errNobody: "nobody answered", errStopped: "you stopped the agent"} {
+				if errors.Is(err, told) {
+					did.Problem = words
+				}
+			}
 		}
 	})
 }

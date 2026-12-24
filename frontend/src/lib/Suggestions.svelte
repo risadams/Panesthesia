@@ -45,24 +45,31 @@
     margin: 0;
     padding: 0;
     overflow: auto;
-    border: 1px solid;
-    background: Canvas;
-    color: CanvasText;
-    font-size: 0.8125rem;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--paper);
+    color: var(--ink);
     list-style: none;
   }
 
   li {
     display: flex;
     justify-content: space-between;
-    gap: 1rem;
-    padding: 0.25rem 0.5rem;
+    gap: 16px;
+    padding: 4px 10px;
     cursor: default;
   }
 
-  li:hover,
+  li:hover {
+    background: var(--warm);
+  }
+
   li[aria-selected='true'] {
-    background: Highlight;
-    color: HighlightText;
+    background: var(--rose);
+    color: var(--on-rose);
+  }
+
+  li[aria-selected='true'] small {
+    color: inherit;
   }
 </style>

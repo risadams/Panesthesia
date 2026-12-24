@@ -6,6 +6,7 @@
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
   import Agent from './lib/Agent.svelte'
+  import Icon from './lib/Icon.svelte'
   import PaneView from './lib/PaneView.svelte'
   import Questions from './lib/Questions.svelte'
   import { onMac, shortcut } from './lib/shortcuts'
@@ -184,25 +185,38 @@
 <header>
   <h1>Panesthesia</h1>
   <form onsubmit={open}>
-    <button type="button" aria-label="Back" title="Back" disabled={!place?.back} onclick={() => go('back')}>←</button>
-    <button type="button" aria-label="Forward" title="Forward" disabled={!place?.forward} onclick={() => go('forward')}>→</button>
-    {#if place?.loading}
-      <button type="button" aria-label="Stop" title="Stop loading" onclick={() => go('stop')}>×</button>
-    {:else}
-      <button type="button" aria-label="Reload" title="Reload" disabled={!place?.address} onclick={() => go('reload')}>⟳</button>
-    {/if}
-    <label>Address <input data-stop bind:this={field} bind:value={address} oninput={() => (entry = 'typing')} onblur={() => (entry = entry === 'typing' ? 'none' : entry)} placeholder="localhost:5173" autocomplete="off" spellcheck="false" required /></label>
-    <button>Open</button>
-    <label>
-      Zoom
-      <select bind:value={zoom}>
-        {#each [0.25, 0.5, 0.75, 1] as size (size)}
-          <option value={size}>{size * 100}%</option>
-        {/each}
-      </select>
-    </label>
-    <label><input type="checkbox" bind:checked={together} /> Sync panes</label>
+    <div>
+      <button type="button" class="icon" aria-label="Back" title="Back" disabled={!place?.back} onclick={() => go('back')}><Icon name="back" /></button>
+      <button type="button" class="icon" aria-label="Forward" title="Forward" disabled={!place?.forward} onclick={() => go('forward')}><Icon name="forward" /></button>
+      {#if place?.loading}
+        <button type="button" class="icon" aria-label="Stop" title="Stop loading" onclick={() => go('stop')}><Icon name="stop" /></button>
+      {:else}
+        <button type="button" class="icon" aria-label="Reload" title="Reload" disabled={!place?.address} onclick={() => go('reload')}><Icon name="reload" /></button>
+      {/if}
+    </div>
+    <input
+      data-stop
+      aria-label="Address"
+      bind:this={field}
+      bind:value={address}
+      oninput={() => (entry = 'typing')}
+      onblur={() => (entry = entry === 'typing' ? 'none' : entry)}
+      placeholder="localhost:5173"
+      autocomplete="off"
+      spellcheck="false"
+      required
+    />
+    <button class="main">Open</button>
   </form>
+  <label>
+    Zoom
+    <select bind:value={zoom}>
+      {#each [0.25, 0.5, 0.75, 1] as size (size)}
+        <option value={size}>{size * 100}%</option>
+      {/each}
+    </select>
+  </label>
+  <label><input type="checkbox" bind:checked={together} /> Sync panes</label>
   {#if agent}
     <button aria-expanded={agentShows} onclick={() => (agentShows = !agentShows)}>Agent{agent.on ? `: ${agent.agent || 'waiting'}` : ''}</button>
     {#if agent.on && !agentShows}<button onclick={() => attempt(AgentService.Stop())}>Stop the agent</button>{/if}
@@ -223,49 +237,141 @@
 
 {#if agent?.wants}
   {@const { id, site, address } = agent.wants}
-  <section role="alert">
+  <section class="notice" role="alert">
     <p>{agent.agent} wants to open {site} in the panes. It could then read what you see there.</p>
-    <p>{address}</p>
+    <code>{address}</code>
     <button onclick={() => attempt(AgentService.Allow(id, true))}>Allow</button>
     <button onclick={() => attempt(AgentService.Allow(id, false))}>Don't allow</button>
   </section>
 {/if}
 
-{#if agent && agentShows}
-  <Agent {agent} {attempt} close={() => (agentShows = false)} />
-{/if}
-
 {#if stopped}
-  <p role="alert">The browser that draws the panes has stopped. <button onclick={() => restart(load())}>Start it again</button></p>
+  <section class="notice" role="alert">
+    <p>The browser that draws the panes has stopped.</p>
+    <button onclick={() => restart(load())}>Start it again</button>
+  </section>
 {/if}
 
 {#if problem}
-  <p role="alert">{problem}</p>
+  <p class="notice" role="alert">{problem}</p>
 {/if}
 
-{#await panes}
-  <p>Starting the browser…</p>
-{:then all}
-  <main {@attach follow} {@attach sync(all)}>
-    {#each all as pane (pane.id)}
-      <PaneView
-        {pane}
-        {zoom}
-        {pictures}
-        {together}
-        note={notes[pane.id]}
-        ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
-        elsewhere={elsewhere(pane.id)}
-        crashed={places[pane.id]?.crashed ?? false}
-        use={() => (used = pane.id)}
-        answered={() => (ask = undefined)}
-        tip={tip?.pane === pane.id ? tip.text : ''}
-        change={(wanted) => change(all, wanted)}
-        bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
-      />
-    {/each}
-  </main>
-{:catch error}
-  <p role="alert">{reason(error)}</p>
-  <button onclick={() => restart(load())}>Try again</button>
-{/await}
+<div class="work">
+  {#await panes}
+    <p>Starting the browser…</p>
+  {:then all}
+    <main {@attach follow} {@attach sync(all)}>
+      {#each all as pane (pane.id)}
+        <PaneView
+          {pane}
+          {zoom}
+          {pictures}
+          {together}
+          note={notes[pane.id]}
+          ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
+          elsewhere={elsewhere(pane.id)}
+          crashed={places[pane.id]?.crashed ?? false}
+          use={() => (used = pane.id)}
+          picked={used === pane.id}
+          answered={() => (ask = undefined)}
+          tip={tip?.pane === pane.id ? tip.text : ''}
+          change={(wanted) => change(all, wanted)}
+          bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
+        />
+      {/each}
+    </main>
+  {:catch error}
+    <section>
+      <p role="alert">{reason(error)}</p>
+      <button onclick={() => restart(load())}>Try again</button>
+    </section>
+  {/await}
+  {#if agent && agentShows}
+    <Agent {agent} {attempt} close={() => (agentShows = false)} />
+  {/if}
+</div>
+
+<style>
+  header {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 8px 20px;
+    border-bottom: 1px solid var(--edge);
+    background: var(--warm);
+  }
+
+  form {
+    display: flex;
+    flex: 1 1 26rem;
+    align-items: center;
+    gap: 8px;
+  }
+
+  form div {
+    display: flex;
+    flex: none;
+  }
+
+  form input {
+    flex: 1;
+    min-width: 0;
+    font: 400 14px/20px var(--code);
+  }
+
+  .icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    padding: 0;
+    border-color: transparent;
+    background: none;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  .notice {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--edge);
+  }
+
+  section:not(.notice) {
+    padding: 20px;
+  }
+
+  p.notice {
+    color: var(--wrong);
+  }
+
+  .work {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .work > p {
+    padding: 20px;
+  }
+
+  main {
+    display: flex;
+    flex: 1;
+    gap: 24px;
+    align-items: start;
+    min-width: 0;
+    padding: 20px;
+    overflow: auto;
+  }
+</style>

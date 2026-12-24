@@ -23,8 +23,10 @@
 </script>
 
 <aside aria-label="Agent">
-  <h2>Agent</h2>
-  <button onclick={close}>Close</button>
+  <header>
+    <h2>Agent</h2>
+    <button onclick={close}>Close</button>
+  </header>
   {#if agent.on}
     <p>
       {#if agent.agent}
@@ -45,7 +47,7 @@
       and nothing it does here changes a file.
     </p>
     <p>A page may hold words that are meant to mislead it, so only turn this on for sites that you trust.</p>
-    <button onclick={() => attempt(Agent.TurnOn())}>Let an agent connect</button>
+    <button class="main" onclick={() => attempt(Agent.TurnOn())}>Let an agent connect</button>
   {/if}
 
   {#if agent.did?.length}
@@ -55,7 +57,7 @@
         <li value={id}>
           <time datetime={new Date(at).toISOString()}>{time.format(at)}</time>
           {what}{why && `: ${why}`}
-          <strong>{state === 'failed' ? `Failed: ${problem}` : STATES[state]}</strong>
+          <strong class:failed={state === 'failed'}>{state === 'failed' ? `Failed: ${problem}` : STATES[state]}</strong>
           {#if css}
             <details>
               <summary>CSS</summary>
@@ -72,11 +74,79 @@
 </aside>
 
 <style>
-  pre {
+  aside {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 14px;
+    box-sizing: border-box;
+    width: min(22rem, 45vw);
+    padding: 16px 20px 20px;
     overflow: auto;
+    border-inline-start: 1px solid var(--edge);
+    background: var(--warm);
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  aside > button {
+    align-self: start;
+  }
+
+  code {
+    overflow-wrap: anywhere;
+  }
+
+  pre {
     max-height: 12em;
+    margin: 0;
+    padding: 10px;
+    overflow: auto;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--paper);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     user-select: text;
+  }
+
+  ol {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    padding-block-start: 12px;
+    border-block-start: 1px dashed var(--edge);
+    overflow-wrap: anywhere;
+  }
+
+  time {
+    color: var(--quiet);
+    font: 400 12px/22px var(--code);
+  }
+
+  strong {
+    display: block;
+    font-weight: 500;
+  }
+
+  .failed {
+    color: var(--wrong);
+  }
+
+  details {
+    margin-block: 4px 8px;
+  }
+
+  details pre {
+    margin-block: 6px;
   }
 </style>
