@@ -162,6 +162,14 @@ export function Links(): $CancellablePromise<$models.Leading[] | null> {
 }
 
 /**
+ * Mark has the window be told where some kinds of things are in every pane, and again whenever they
+ * move. Nothing is put into the pages for it. With no kinds it ends.
+ */
+export function Mark(kinds: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(1478786978, kinds);
+}
+
+/**
  * Open goes to an address in every pane that is awake, and returns the address in full. It doesn't wait for
  * the pages to load.
  */

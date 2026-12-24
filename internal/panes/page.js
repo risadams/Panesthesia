@@ -1263,14 +1263,14 @@
     return [from(element.getAttribute('aria-labelledby')), element.getAttribute('aria-label'), labels, own, pressed, element.title, element.placeholder].some((text) => text?.trim())
   }
 
-  function check(touch) {
+  function check(touch, each = EACH) {
     const findings = []
     const headings = []
     const counts = {}
     let [seen, left, unsure, apart] = [0, 0, 0, 0]
     const find = (kind, element, a = 0, b = 0, bad = true) => {
       counts[kind] = (counts[kind] ?? 0) + 1
-      if (counts[kind] > EACH) return void left++
+      if (counts[kind] > each) return void left++
       // What is typed in a field isn't told, and the text of a large part says nothing.
       const text = /^(input|textarea|select)$/.test(element.localName) || element.querySelector('script, style') ? '' : plain(element.textContent, 80)
       findings.push({ kind, layer: numberOf(element), name: naming(element), text, a, b, bad })
@@ -1420,6 +1420,58 @@
     return { findings, headings, unsure, apart, left: left + Math.max(0, seen - CHECKED) }
   }
 
+  // What is marked on the page, for the window to draw over it. Finding it takes a while, and where it
+  // is doesn't, so that is asked for again whenever the page moves.
+  let marked = null
+
+  function gather(kinds, touch) {
+    const all = []
+    const walked = []
+    if (['faint', 'small', 'headings'].some((kind) => kinds.includes(kind))) {
+      const { findings, headings } = check(touch, 1000)
+      const at = (layer) => numbered.get(layer)?.deref()
+      for (const { kind, layer, a, b, bad } of findings) {
+        if (kinds.includes(kind) && (kind === 'faint' || kind === 'small')) all.push({ kind, element: at(layer), label: kind === 'faint' ? `${a}:1` : `${a} × ${b}`, bad })
+      }
+      if (kinds.includes('headings')) for (const { layer, level, skips } of headings) all.push({ kind: 'headings', element: at(layer), label: `h${level}`, bad: skips })
+    } else watch()(document)
+    if (kinds.includes('boxes') || kinds.includes('order')) {
+      const walk = (element) => {
+        if (walked.length >= CHECKED) return
+        walked.push(element)
+        for (const kid of kidsOf(element)) walk(kid)
+      }
+      walk(document.documentElement)
+    }
+    if (kinds.includes('order')) {
+      const stops = walked.filter((element) => element.tabIndex >= 0 && !/^i?frame$/.test(element.localName) && shown(element) && !element.closest(':disabled, [inert]'))
+      const first = stops.filter(({ tabIndex }) => tabIndex > 0).sort((one, other) => one.tabIndex - other.tabIndex)
+      for (const [i, element] of [...first, ...stops.filter(({ tabIndex }) => tabIndex === 0)].entries()) all.push({ kind: 'order', element, label: String(i + 1), bad: element.tabIndex > 0 })
+    }
+    return { kinds: String(kinds), touch, all: all.filter(({ element }) => element), boxes: kinds.includes('boxes') ? walked : [] }
+  }
+
+  /** Everything marked that is in sight. */
+  function marks(kinds, touch, anew) {
+    const MOST = 2000
+    if (anew || marked?.kinds !== String(kinds) || marked.touch !== touch) marked = kinds.length > 0 ? gather(kinds, touch) : null
+    const inSight = (element) => {
+      if (!element.isConnected) return null
+      const box = boxOf(element)
+      return box.width > 0 && box.height > 0 && box.x < sight.width * sight.scale && box.y < sight.height * sight.scale && box.x + box.width > 0 && box.y + box.height > 0 ? box : null
+    }
+    const found = { boxes: [], marks: [] }
+    for (const element of marked?.boxes ?? []) {
+      const box = found.boxes.length < MOST && inSight(element)
+      if (box) found.boxes.push(box)
+    }
+    for (const { kind, element, label, bad } of marked?.all ?? []) {
+      const box = found.marks.length < MOST && inSight(element)
+      if (box) found.marks.push({ kind, label, bad, box })
+    }
+    return found
+  }
+
   /** Where the page's links go, each place once, and those that lead to no part of this page. */
   function links() {
     const MOST = 300
@@ -1512,6 +1564,7 @@
     pose,
     check: afresh(check),
     links,
+    marks: afresh(marks),
     pointAt: afresh(pointAt),
     pointLayer: afresh(pointLayer),
     layers: afresh(layers),

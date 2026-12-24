@@ -555,6 +555,40 @@ export interface Linked {
 }
 
 /**
+ * Mark is one thing that is marked.
+ */
+export interface Mark {
+    /**
+     * As Mark was told it.
+     */
+    "kind": string;
+
+    /**
+     * How faint, how large, which heading, or which in turn.
+     */
+    "label": string;
+    "bad": boolean;
+
+    /**
+     * In the pane's pixels.
+     */
+    "box": Box;
+}
+
+/**
+ * Marks is what is marked in a pane, where it is in sight.
+ */
+export interface Marks {
+    "pane": number;
+
+    /**
+     * Of every element, if they are wanted.
+     */
+    "boxes": Box[] | null;
+    "marks": Mark[] | null;
+}
+
+/**
  * Meta is one <meta> tag.
  */
 export interface Meta {

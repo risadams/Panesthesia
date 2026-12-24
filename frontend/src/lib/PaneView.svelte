@@ -1,12 +1,13 @@
 <script lang="ts">
   import { devicePixelRatio } from 'svelte/reactivity/window'
-  import { Service as Panes, type Ask, type Pane, type Shape, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Pane, type Marks as MarksOf, type Shape, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import type { Picture } from './frames'
   import { across, ROOMY } from './layout'
   import { nameOf } from './devices'
   import Glass from './Glass.svelte'
   import Icon from './Icon.svelte'
   import PaneSettings from './PaneSettings.svelte'
+  import Marks from './Marks.svelte'
   import Outline from './Outline.svelte'
   import Ruler from './Ruler.svelte'
 
@@ -61,13 +62,15 @@
     pointedName?: string
     /** What is picked, as it is here. */
     shape?: Shape
+    /** What is marked here, if anything is. */
+    marks?: MarksOf
     /** Whether it has the canvas to itself. */
     alone: boolean
     focus: () => void
     remove: () => void
   }
 
-  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, alone, focus, remove }: Props = $props()
+  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -149,8 +152,9 @@
       {aiming}
       {point}
     >
-      {#if shape || pointed}
+      {#if marks || shape || pointed}
         <div class="over">
+          {#if marks}<Marks {marks} scale={pixels.width / density / pane.width} />{/if}
           {#if shape && !shape.problem}<Outline {shape} scale={pixels.width / density / pane.width} />{/if}
           {#if pointed && !pointed.problem}<Outline shape={pointed} scale={pixels.width / density / pane.width} name={pointedName} parts />{/if}
         </div>

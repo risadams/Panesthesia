@@ -30,6 +30,8 @@ export type {
     Line,
     Link,
     Linked,
+    Mark,
+    Marks,
     Meta,
     Note,
     Option,

@@ -117,6 +117,34 @@ test('links are followed when that is asked for, and the broken ones are listed'
   expect(followed()).toBe(3)
 })
 
+test('what matters is drawn over the pages, and the page itself is let be', async ({ page, open }) => {
+  const backend = await open(answers)
+  const asked = () => backend.calls.filter(([name]) => name === 'panes.Mark').map(([, kinds]) => kinds)
+  await expect.poll(asked).toEqual([[]])
+  await flip(page)
+  const group = page.getByRole('region', { name: 'Draw on the pages' })
+  await group.getByRole('button', { name: 'Headings' }).click()
+  await group.getByRole('button', { name: 'Boxes' }).click()
+  await expect.poll(asked).toEqual([[], ['headings'], ['headings', 'boxes']])
+  const box = { x: 39, y: 100, width: 312, height: 50 }
+  await say(page, 'marked', { pane: 1, boxes: [box, box], marks: [{ kind: 'headings', label: 'h3', bad: true, box }] })
+
+  const pane = page.locator('#pane-1')
+  await expect(pane.locator('.mark')).toHaveText('h3')
+  await expect(pane.locator('.over path')).toHaveCount(1)
+  // It lies where the page has it, at the size the pane is shown.
+  const [canvas, mark] = await Promise.all([pane.locator('canvas').boundingBox(), pane.locator('.mark').boundingBox()])
+  expect(Math.abs((mark!.x - canvas!.x) / canvas!.width - 0.1)).toBeLessThan(0.01)
+  expect(Math.abs(mark!.width / canvas!.width - 0.8)).toBeLessThan(0.01)
+  await expect(page.locator('#pane-2 .mark')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Drawn on. Clear the pages' }).click()
+  await expect(page.locator('main').locator('.mark, .over path')).toHaveCount(0)
+  await expect.poll(asked).toEqual([[], ['headings'], ['headings', 'boxes'], []])
+  await say(page, 'marked', { pane: 1, boxes: [], marks: [{ kind: 'headings', label: 'h3', bad: true, box }] }) // One that was on its way.
+  await expect(page.locator('main .mark')).toHaveCount(0)
+})
+
 test('a pane without a page has nothing to look at', async ({ page, open }) => {
   await open({ ...answers, 'panes.Check': [checked(1, { problem: 'missing' }), checked(2, { problem: 'missing' })] })
   await flip(page)

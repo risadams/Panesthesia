@@ -60,6 +60,7 @@ type Service struct {
 	edits     edits
 	tools     tools
 	card      card
+	marked    marked
 	sight     atomic.Pointer[setting] // How the pages are seen, if that isn't as they are.
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
@@ -88,6 +89,7 @@ type page struct {
 	pointing sync.Mutex
 	fitting  fitting
 	shaping  shaping
+	marking  marking
 	reading  sync.Mutex // Held while its stylesheets are read.
 	sheetsMu sync.Mutex
 	sheets   []sheet // What the browser said of them since.
@@ -139,6 +141,8 @@ type Tell struct {
 	Tipped func(Tip)
 	// Fitted is called when a pane's page begins or stops scrolling sideways.
 	Fitted func(Fits)
+	// Marked is called when what is marked has moved or changed in a pane.
+	Marked func(Marks)
 	// Shaped is called when what is picked has moved or changed in a pane.
 	Shaped func(Shape)
 	// Grown is called when a pane's page has other elements than Layers last said, or is new.
@@ -307,6 +311,7 @@ func (s *Service) draw(made *page) {
 				s.frames.put(made.id, picture)
 				if made.id != 0 { // The browser's tools aren't a pane.
 					s.reshape(made)
+					s.remark(made, false)
 				}
 			}
 		},

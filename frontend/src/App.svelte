@@ -3,12 +3,12 @@
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Pane, type Place, type Question, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Pane, type Place, type Question, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
   import AddMenu from './lib/AddMenu.svelte'
   import Agent from './lib/Agent.svelte'
-  import { SIGHTS } from './lib/check'
+  import { MARKS, SIGHTS } from './lib/check'
   import Check from './lib/Check.svelte'
   import Console from './lib/Console.svelte'
   import { DEVICES, nameOf, ownSize, type Wanted } from './lib/devices'
@@ -107,6 +107,7 @@
       panes = (await Panes.Panes()) ?? []
       void Panes.Unpick()
       void Panes.See(sight)
+      void Panes.Mark(drawn)
       void recall()
       await Panes.Focus(0, 0, 0) // A window that is loaded again has forgotten which pane had it.
       browser = 'ready'
@@ -388,6 +389,16 @@
     }
   }
 
+  // What is drawn over the pages, and stays too.
+  let drawn = $state.raw<string[]>([])
+  let marks = $state.raw<Record<number, Marks>>({})
+  $effect(() => Events.On('marked', ({ data }) => void (drawn.length > 0 && (marks = { ...marks, [data.pane]: data }))))
+  function draw(kind?: string) {
+    drawn = kind ? (drawn.includes(kind) ? drawn.filter((one) => one !== kind) : [...drawn, kind]) : []
+    if (drawn.length === 0) marks = {}
+    attempt(Panes.Mark(drawn))
+  }
+
   // What the pages say in the console. Only how many errors there are is told, and the rest is asked
   // for while it shows.
   let errors = $state(0)
@@ -532,6 +543,7 @@
     for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
     all.push({ name: `${checks ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => flip('check') })
     if (browser === 'ready') {
+      for (const { kind, name, about } of MARKS) all.push({ name: `${drawn.includes(kind) ? 'Stop drawing' : 'Draw'} ${name.toLowerCase()} on the pages`, words: `${about} outline debug layout overlay focus contrast`, go: () => draw(kind) })
       for (const [key, { name, words }] of Object.entries(SIGHTS)) {
         if (key !== sight) all.push({ name: `See the pages ${name.toLowerCase()}`, words: `${words} colour color blind blindness vision sight simulate`, go: () => attempt(see(key)) })
       }
@@ -780,6 +792,7 @@
                 pointed={pointed?.element.shapes?.find((shape) => shape.pane === pane.id)}
                 pointedName={pointed?.pane === pane.id ? pointed.element.name : undefined}
                 shape={picked?.shapes?.find((shape) => shape.pane === pane.id)}
+                marks={marks[pane.id]}
                 focus={() => focusOn(pane.id)}
                 remove={() => void remove(pane.id)}
                 bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
@@ -813,6 +826,8 @@
       }}
       {sight}
       see={(wanted) => attempt(see(wanted))}
+      {drawn}
+      {draw}
       close={() => (bench = undefined)}
     />
   {:else if bench === 'share'}
@@ -838,6 +853,7 @@
       {#if bench !== 'agent'}<button onclick={() => attempt(AgentService.Stop())}>Stop the agent</button>{/if}
     {/if}
     {#if sight}<button onclick={() => attempt(see(''))}>Seen {SIGHTS[sight].name.toLowerCase()}. Go back</button>{/if}
+    {#if drawn.length > 0}<button onclick={() => draw()}>Drawn on. Clear the pages</button>{/if}
     {#if crashed.length > 0}
       <button class="wrong" onclick={() => pick(crashed[0].id)}>{crashed.length === 1 ? 'A page crashed' : `${crashed.length} pages crashed`}</button>
     {/if}

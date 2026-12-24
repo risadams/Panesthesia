@@ -18,6 +18,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 - **What the site has stored.** Cookies, local storage and session storage in one list, with how much is in databases and caches. Remove one thing, or all of it.
 - **How a link looks.** Press Share for the title, description and picture that a link to the page shows, drawn as eight places would. Rewrite the words and watch them change, see which tags are missing or wrong, and copy the ones to add.
 - **What needs a look.** Check lists what a page gets wrong and in which panes: faint text, things too small to press with a finger, what makes it scroll sideways, headings that skip a level, and pictures, fields and buttons that a screen reader can't name. Each one can be shown on the page.
+- **Marks over a page.** Boxes round every element, faint text, small targets, headings, and the order that Tab goes in, drawn over every pane. Nothing is put into the page.
 - **Broken links.** Check follows a page's links when you ask it to, each place once and without your cookies, and lists those that lead nowhere.
 - **See a page as others do.** Without red, green, blue or any colour, blurred, or in bright sun, in every pane at once.
 - **Pictures of whole pages.** Save one pane's page from top to bottom, or every pane's at once, as PNG files. The pages stay where they are.
@@ -30,7 +31,7 @@ Panesthesia is a desktop browser for designing and building websites. It shows o
 
 ## What doesn't yet
 
-- Marks drawn over a page, for its boxes, its headings and the order of Tab. Those are [next](docs/PLAN.md#steps).
+- Saved sets of panes, and reloading when files change. Those are [next](docs/PLAN.md#steps).
 - Saving sets of panes, and reloading when a file changes.
 - A script that opens an empty window and fills it, which some sign-in buttons do. Downloads are refused.
 - An agent can't press or type, and has to be connected again each time it's turned on.
@@ -49,7 +50,7 @@ Checking a page at every size means resizing a window, over and over, and missin
 
 ## Where it stands
 
-Everything is on its way to 0.1.0, in six steps that [the plan](docs/PLAN.md#steps) lists. The first four are done: the first cut, which joined up [four proofs of the riskiest parts](docs/PLAN.md#the-four-proofs), the shell, building and debugging, and sharing. Checking is next. There are no dates. A step is done when it meets its pass marks.
+Everything is on its way to 0.1.0, in six steps that [the plan](docs/PLAN.md#steps) lists. The first five are done: the first cut, which joined up [four proofs of the riskiest parts](docs/PLAN.md#the-four-proofs), the shell, building and debugging, sharing, and checking. Workspaces are next. There are no dates. A step is done when it meets its pass marks.
 
 ## How it's put together
 

@@ -11,6 +11,15 @@ export const SIGHTS: Record<string, { name: string; about: string; words: string
   sun: { name: 'In bright sun', about: 'As on a phone outdoors', words: 'contrast washed out' },
 }
 
+/** What can be drawn over the pages, by Go's names for it (internal/panes/marks.go). */
+export const MARKS: { kind: string; name: string; about: string }[] = [
+  { kind: 'boxes', name: 'Boxes', about: 'Round every element' },
+  { kind: 'faint', name: 'Faint text', about: 'With how far it stands out' },
+  { kind: 'small', name: 'Small targets', about: 'In panes with a touch screen' },
+  { kind: 'order', name: 'Order of Tab', about: 'Where Tab goes, one after the other' },
+  { kind: 'headings', name: 'Headings', about: 'With their levels' },
+]
+
 /** One thing that is wrong, and everywhere it is. */
 export interface Fault {
   key: string

@@ -4,7 +4,7 @@
   import { untrack } from 'svelte'
   import { Service as Panes, type Checked, type Followed, type Leading, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import Bench from './Bench.svelte'
-  import { brief, brokenLinks, faults, SIGHTS, toFollow, unknowns, verdict, type Fault } from './check'
+  import { brief, brokenLinks, faults, MARKS, SIGHTS, toFollow, unknowns, verdict, type Fault } from './check'
   import { nameOf } from './devices'
   import { newestOnly } from './input'
 
@@ -20,16 +20,23 @@
     /** How the pages are seen. */
     sight: string
     see: (sight: string) => void
+    /** What is drawn over the pages. */
+    drawn: string[]
+    draw: (kind: string) => void
     close: () => void
   }
 
-  const { panes, pane, at, show, sight, see, close }: Props = $props()
+  const { panes, pane, at, show, sight, see, drawn, draw, close }: Props = $props()
 
   // A page that never holds still is looked at this often at most.
   const REST = 1500
 
-  let all = $state.raw<Checked[]>()
-  let leading = $state.raw<Leading[]>([])
+  let looked = $state.raw<Checked[]>()
+  // Some of the panes may sleep by now.
+  const awake = <T extends { pane: number }>(those: T[]) => those.filter((one) => panes.some(({ id }) => id === one.pane))
+  const all = $derived(looked && awake(looked))
+  let led = $state.raw<Leading[]>([])
+  const leading = $derived(awake(led))
   // What came of following the links, by their address. Another page has others.
   let answers = $state.raw<ReadonlyMap<string, Followed>>(new Map())
   const found = $derived([...brokenLinks(leading, answers), ...faults(all ?? [])])
@@ -40,8 +47,8 @@
   let looking = $state(false)
   const look = newestOnly(async () => {
     looking = true
-    all = (await Panes.Check().catch(() => undefined)) ?? all ?? []
-    leading = (await Panes.Links().catch(() => undefined)) ?? leading
+    looked = (await Panes.Check().catch(() => undefined)) ?? looked ?? []
+    led = (await Panes.Links().catch(() => undefined)) ?? led
     looking = false
     await new Promise((done) => setTimeout(done, REST))
   })
@@ -116,6 +123,12 @@
     <p class="empty">No page is open.</p>
   {:else}
     <div class="sides">
+      <section aria-label="Draw on the pages">
+        <h3>Draw on the pages</h3>
+        <div class="marks">
+          {#each MARKS as { kind, name, about } (kind)}<button aria-pressed={drawn.includes(kind)} title={about} onclick={() => draw(kind)}>{name}</button>{/each}
+        </div>
+      </section>
       <section aria-label="What needs a look">
         <h3>What needs a look</h3>
         {#if found.length === 0}<p>Nothing was found. That doesn't mean that nothing is wrong.</p>{/if}
@@ -194,7 +207,7 @@
   .sides {
     display: grid;
     flex: 1;
-    grid-template-columns: minmax(0, 1fr) minmax(240px, 380px);
+    grid-template-columns: 200px minmax(0, 1fr) minmax(240px, 380px);
     min-height: 0;
     background: var(--paper);
     user-select: text;
@@ -207,6 +220,22 @@
 
   section + section {
     border-inline-start: 1px solid var(--line);
+  }
+
+  .marks {
+    display: grid;
+    gap: 8px;
+    margin-block-start: 8px;
+  }
+
+  .marks button {
+    text-align: start;
+  }
+
+  .marks button[aria-pressed='true'] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
   }
 
   h3 {
