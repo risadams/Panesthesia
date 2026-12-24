@@ -253,6 +253,7 @@ func (s *Service) wake(ctx context.Context, p *page) error {
 			return err // Anything else is a page that will be given it when it can be.
 		}
 	}
+	s.reedit(ctx, p)
 	return nil
 }
 

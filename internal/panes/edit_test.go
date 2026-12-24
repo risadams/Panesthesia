@@ -1,0 +1,185 @@
+package panes
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"sync/atomic"
+	"testing"
+)
+
+func TestARuleIsChangedInEveryPane(t *testing.T) {
+	ctx, s, _ := running(t)
+	const css = "/* caf\u00e9 \U0001F35E */ .shelf { color: red;\n  margin:\n4px }\n@media (min-width: 1000px) {\n  .shelf { font-size: 20px; }\n}\n"
+	var file atomic.Value
+	file.Store(css)
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/shop.css" {
+			w.Header().Set("Content-Type", "text/css; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			_, _ = w.Write([]byte(file.Load().(string)))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/shop.css?v=1">
+<style>body { margin: 0 }
+.shelf { padding: 1px }</style><div class="shelf">Bread</div>`))
+	}))
+	defer site.Close()
+	if _, err := s.Open(ctx, site.URL); err != nil {
+		t.Fatal(err)
+	}
+	s.Settle(ctx)
+	if got, err := s.Point(ctx, 4, 100, 10, true); err != nil || got.Name != "div.shelf" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+
+	rules := func(pane int) []Ruled {
+		t.Helper()
+		all, err := s.Rules(ctx, pane)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return all
+	}
+	// The one that wins is first, and what doesn't hold in a pane isn't there.
+	wide, narrow := rules(4), rules(1)
+	if len(wide) != 3 || len(narrow) != 2 {
+		t.Fatalf("got %+v and %+v", wide, narrow)
+	}
+	for i, want := range []struct {
+		file   string
+		line   int
+		around []string
+		lines  []Declaration
+	}{
+		{"the page", 3, []string{}, []Declaration{{"padding", "1px", false, false}}},
+		{"shop.css", 5, []string{"@media (min-width: 1000px)"}, []Declaration{{"font-size", "20px", false, false}}},
+		{"shop.css", 1, []string{}, []Declaration{{"color", "red", false, false}, {"margin", "4px", false, false}}},
+	} {
+		got := wide[i]
+		if got.File != want.file || got.Line != want.line || got.Selector != ".shelf" || got.Fixed || !reflect.DeepEqual(got.Around, want.around) || !reflect.DeepEqual(got.Declarations, want.lines) {
+			t.Errorf("rule %d: got %+v", i, got)
+		}
+	}
+
+	style := func(pane int, name string) string {
+		return strings.Trim(ask(ctx, t, s, pane, "getComputedStyle(document.querySelector('.shelf'))['"+name+"']"), `"`)
+	}
+	everywhere := func(when, name, want string, but ...int) {
+		t.Helper()
+		for id := 1; id <= 6; id++ {
+			if len(but) > 0 && id < but[0] {
+				continue
+			}
+			if got := style(id, name); got != want {
+				t.Errorf("%s, pane %d has %s %s, not %s", when, id, name, got, want)
+			}
+		}
+	}
+	edit := func(pane int, where Where, change Change) {
+		t.Helper()
+		if err := s.Edit(ctx, pane, where, change); err != nil {
+			t.Fatal(err)
+		}
+	}
+	shelf, media := wide[2].Where, wide[1].Where
+	edit(4, shelf, Change{Line: 0, Text: "color: blue"})
+	everywhere("rewritten", "color", "rgb(0, 0, 255)")
+	edit(4, shelf, Change{Line: 1, Text: "margin: 4px", Off: true})
+	everywhere("turned off", "margin", "0px")
+	edit(4, shelf, Change{Line: -1, Text: "gap: 3px;"})
+	everywhere("added", "gap", "3px")
+	edit(4, media, Change{Line: 0, Text: "font-size: 30px !important"})
+	everywhere("in a media query", "fontSize", "30px", 4)
+	if got := style(1, "fontSize"); got != "16px" {
+		t.Errorf("a phone has %s", got)
+	}
+	if got := rules(2)[1].Declarations; !reflect.DeepEqual(got, []Declaration{{"color", "blue", false, false}, {"margin", "4px", true, false}, {"gap", "3px", false, false}}) {
+		t.Errorf("the rule has %+v", got)
+	}
+	// It is told as it would be written in the file.
+	want := []Changed{
+		{1, "shop.css", 1, []string{}, ".shelf", []string{"color: blue", "gap: 3px"}, []string{"color: red", "margin: 4px"}, []int{}},
+		{2, "shop.css", 5, []string{"@media (min-width: 1000px)"}, ".shelf", []string{"font-size: 30px !important"}, []string{"font-size: 20px"}, []int{}},
+	}
+	if got := s.Changes(); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v", got)
+	}
+
+	for _, bad := range []string{"color: red } body { color: blue", "nothing", "color: red */ margin: 1px"} {
+		if err := s.Edit(ctx, 4, shelf, Change{Line: 0, Text: bad}); err == nil {
+			t.Errorf("%q was taken: %+v", bad, rules(4)[2].Declarations)
+		}
+	}
+	everywhere("after what is no CSS", "color", "rgb(0, 0, 255)")
+
+	// A page that is loaded again has it again, and so has a pane that is added.
+	if err := s.Go(ctx, "reload"); err != nil {
+		t.Fatal(err)
+	}
+	loaded := func(id int) func() bool {
+		return func() bool {
+			return ask(ctx, t, s, id, "document.querySelector('.shelf') && getComputedStyle(document.querySelector('.shelf')).gap") == `"3px"`
+		}
+	}
+	for id := 1; id <= 6; id++ {
+		eventually(ctx, t, "it is changed again", loaded(id))
+	}
+	everywhere("reloaded", "color", "rgb(0, 0, 255)")
+	added, err := s.Add(ctx, Pane{Width: 1100, Height: 700})
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(ctx, t, "a new pane has it", loaded(added.ID))
+
+	// The file has a new rule above, and one that was changed is no longer what it was.
+	file.Store(".shelf { order: 1 }\n" + strings.Replace(css, "20px", "22px", 1))
+	if err := s.Go(ctx, "reload"); err != nil {
+		t.Fatal(err)
+	}
+	for id := 1; id <= 6; id++ {
+		eventually(ctx, t, "it is found further down", func() bool { return loaded(id)() && style(id, "order") == "1" })
+	}
+	eventually(ctx, t, "the other is missed", func() bool {
+		all := s.Changes()
+		return len(all[0].Missing) == 0 && len(all[1].Missing) == 7
+	})
+	everywhere("with another file", "fontSize", "22px", 4)
+
+	if err := s.Revert(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	everywhere("put back", "color", "rgb(255, 0, 0)")
+	everywhere("put back", "margin", "4px")
+	if err := s.Revert(ctx, 0); err != nil || len(s.Changes()) != 0 {
+		t.Errorf("%v, and there is still %+v", err, s.Changes())
+	}
+}
+
+func TestARuleIsFoundInAFile(t *testing.T) {
+	where := Where{Head: ".a {", Nth: 1}
+	for name, test := range map[string]struct {
+		text string
+		at   int
+		body string
+	}{
+		"where it was":              {".a { x }.a { y }", 12, " y "},
+		"further down":              {".a { x }.a { x }.a { y }", 20, " y "},
+		"changed already":           {".a { x }.a { z }", 12, " z "},
+		"not when there are two":    {".a { y }.a { x }.a { y }", -1, ""},
+		"not when it isn't there":   {".a { x }", -1, ""},
+		"not when it is a longer 1": {".a { x }.a { y y }", -1, ""},
+	} {
+		if at, body := find(test.text, where, []string{" z ", " y "}); at != test.at || body != test.body {
+			t.Errorf("%s: got %d %q", name, at, body)
+		}
+	}
+	text := "caf\u00e9 \U0001F35E\nb\U0001F35Ec"
+	for _, at := range []int{0, 3, 5, len("caf\u00e9 \U0001F35E"), len(text) - 1, len(text)} {
+		if line, column := lineAndColumn(text, at); place(text, line, column) != at {
+			t.Errorf("%d is %d:%d, which is %d", at, line, column, place(text, line, column))
+		}
+	}
+}

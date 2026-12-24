@@ -1,4 +1,4 @@
-import type { Shape } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+import type { Changed, Ruled, Shape } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
 
 /** A property that isn't the same in every pane, and which panes have which value. */
 export interface Difference {
@@ -39,3 +39,47 @@ const NOTHING = ['auto', 'normal']
 
 export const telling = ({ styles }: Shape) =>
   (styles ?? []).filter(({ name, value }) => value !== (USUAL[name] ?? '') && !(NOTHING.includes(value) && !USUAL[name]) && !(name === 'border' && value.startsWith('0px')))
+
+/**
+ * The lines that another has more say than, as "rule line". The rules come with the strongest
+ * first, but for what is important. Only the same property is compared, and not a shorthand.
+ */
+export function overruled(rules: Ruled[]): Set<string> {
+  const over = new Set<string>()
+  const winners = new Map<string, { at: string; important: boolean }>()
+  rules.forEach(({ declarations }, rule) => {
+    const lines = (declarations ?? []).map((one, line) => ({ ...one, at: `${rule} ${line}` }))
+    for (const { name, value, off, wrong, at } of lines.reverse()) {
+      if (off || wrong) continue
+      const important = value.endsWith('!important')
+      const winner = winners.get(name)
+      if (winner && (winner.important || !important)) over.add(at)
+      else {
+        if (winner) over.add(winner.at)
+        winners.set(name, { at, important })
+      }
+    }
+  })
+  return over
+}
+
+/** What was changed, as it would be written in the site's files. */
+export function cssOf(changes: Changed[]): string {
+  return changes
+    .map(({ file, line, around, selector, now, gone }) => {
+      const nameOf = (text: string) => text.slice(0, text.indexOf(':'))
+      const left = (gone ?? []).filter((text) => !now?.some((one) => nameOf(one) === nameOf(text)))
+      const lines = [...(now ?? []).map((text) => `${text};`), ...left.map((text) => `/* without ${text}; */`)]
+      const outer = around ?? []
+      const pad = (depth: number, text: string) => '  '.repeat(depth) + text
+      return [
+        `/* ${file}${line ? `, line ${line}` : ''} */`,
+        ...outer.map((part, i) => pad(i, `${part} {`)),
+        pad(outer.length, `${selector} {`),
+        ...lines.map((text) => pad(outer.length + 1, text)),
+        pad(outer.length, '}'),
+        ...outer.map((_, i) => pad(outer.length - 1 - i, '}')),
+      ].join('\n')
+    })
+    .join('\n\n')
+}

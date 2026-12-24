@@ -2,7 +2,7 @@
   import { Events } from '@wailsio/runtime'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Element, type Line, type Pane, type Place, type Question, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Pane, type Place, type Question, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
   import AddMenu from './lib/AddMenu.svelte'
@@ -96,6 +96,7 @@
     try {
       panes = (await Panes.Panes()) ?? []
       void Panes.Unpick()
+      void recall()
       await Panes.Focus(0, 0, 0) // A window that is loaded again has forgotten which pane had it.
       browser = 'ready'
       void locate()
@@ -276,6 +277,12 @@
   let aiming = $state(false)
   let pointed = $state.raw<{ pane: number; element: Element }>()
   let picked = $state.raw<Element>()
+  // The rules that were changed. A page that has loaded may not have them all.
+  let changes = $state.raw<Changed[]>([])
+  $effect(() => Events.On('changed', () => void recall()))
+  async function recall() {
+    changes = (await Panes.Changes()) ?? []
+  }
   $effect(() =>
     Events.On('shaped', ({ data }) => {
       if (!picked) return
@@ -493,7 +500,9 @@
       </g>
     </svg>
     <button aria-pressed={lists} onclick={() => (lists = !lists)}><Icon name="panes" size={24} />Panes</button>
-    <button aria-pressed={inspects} disabled={browser !== 'ready'} onclick={() => inspect(!inspects)}><Icon name="build" size={24} />Build</button>
+    <button aria-pressed={inspects} aria-label={changes.length > 0 ? `Build, ${changes.length === 1 ? '1 rule' : `${changes.length} rules`} changed` : 'Build'} disabled={browser !== 'ready'} onclick={() => inspect(!inspects)}>
+      <Icon name="build" size={24} />Build{#if changes.length > 0}<b class="count">{changes.length}</b>{/if}
+    </button>
     <button aria-pressed={bench === 'console'} aria-label={errors > 0 ? `Debug, ${errors === 1 ? '1 error' : `${errors} errors`}` : 'Debug'} onclick={() => flip('console')}>
       <Icon name="debug" size={24} />Debug{#if errors > 0}<b class="count">{errors > 99 ? '99+' : errors}</b>{/if}
     </button>
@@ -676,7 +685,7 @@
       </main>
     </div>
     {#if inspects}
-      <Inspector panes={shown} {used} element={picked} {aiming} {aim} {pick} close={() => inspect(false)} />
+      <Inspector panes={shown} {used} element={picked} {changes} {attempt} {aiming} {aim} {pick} close={() => inspect(false)} />
     {/if}
   </div>
 

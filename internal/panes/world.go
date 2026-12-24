@@ -64,6 +64,7 @@ func (p *page) inWorld(ctx context.Context, function string, result any, argumen
 
 // prepare puts page.js into every page the pane will open, and listens to what it reports.
 func (s *Service) prepare(ctx context.Context, p *page) error {
+	p.hearSheets()
 	p.On("Runtime.bindingCalled", func(params json.RawMessage) {
 		var call struct {
 			Payload string `json:"payload"`
@@ -76,6 +77,7 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 			Tip      string          `json:"tip"`
 			Tipped   bool            `json:"tipped"`
 			Refused  bool            `json:"refused"` // The page wants a name and a password.
+			Styled   bool            `json:"styled"`  // The page has its stylesheets.
 		}
 		if json.Unmarshal(params, &call) != nil || json.Unmarshal([]byte(call.Payload), &report) != nil {
 			return
@@ -89,6 +91,13 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		}
 		if report.Asked != nil {
 			s.asked(p, *report.Asked)
+		}
+		if report.Styled {
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), patient)
+				defer cancel()
+				s.reedit(ctx, p)
+			}()
 		}
 		if report.Refused {
 			s.signIn(p)
