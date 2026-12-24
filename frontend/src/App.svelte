@@ -143,7 +143,6 @@
       void Panes.See(sight)
       void Panes.Mark(drawn)
       void recall()
-      void Panes.Watched().then((now) => (watched = now))
       await Promise.all([choices(), Panes.Sets().then((all) => (sets = all ?? []), () => undefined)]) // Whoever saves or uses a set is told why not.
       await Panes.Focus(0, 0, 0) // Until it is known below which pane had it, if any.
       const tray = resume()
