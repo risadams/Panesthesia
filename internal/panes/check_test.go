@@ -38,6 +38,14 @@ func TestWhatAPageGetsWrong(t *testing.T) {
 		"/unsure": start + `<h1>Unsure</h1><div style="background: linear-gradient(#000, #fff)"><p style="color: #888">On a picture</p></div>
 			<div style="position: relative; height: 60px"><img src="/x" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%"><p style="position: relative; color: #eee">Over one beside it</p></div>
 			<p style="color: #888; filter: invert(1)">Changed after</p>`,
+		// What is scrolled out of sight is on its box all the same, and not on what lies beside that.
+		"/scrolled": start + `<style>.box { overflow: auto; width: 200px; height: 40px; white-space: nowrap } .box i { display: inline-block; width: 500px } .row { display: flex; width: 900px }</style><h1>Scrolled</h1>
+			<div class="box" style="background: #000; color: #fff"><i></i><span>Light on dark</span></div>
+			<div class="box" style="background: #000; color: #fff"><div style="height: 300px"></div><p>Further down</p></div>
+			<p style="background: #000; color: #fff; overflow: hidden; width: 100px; white-space: nowrap; text-overflow: ellipsis">` + strings.Repeat("Cut short ", 9) + `</p>
+			<div class="row"><div class="box" style="flex: none"><i></i><span>Beside a picture</span></div><img src="/x" alt="" width="700" height="40" style="flex: none"></div>
+			<div class="box" style="background: #000; margin-bottom: 60px"><p style="position: absolute; margin-top: 50px; color: #333">Let out of its box</p></div>
+			<div style="background: #000"><div class="box" style="background: #fff"><i></i><span id="end" style="color: #ccc">Faint in its box</span></div></div>`,
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		page, there := pages[r.URL.Path]
@@ -117,6 +125,13 @@ func TestWhatAPageGetsWrong(t *testing.T) {
 	}
 	if got := lines(wide[5]); len(got) > 1 {
 		t.Errorf("at 1920 there is %v", got)
+	}
+
+	for _, one := range check("/scrolled") {
+		got := slices.DeleteFunc(lines(one), func(line string) bool { return strings.HasPrefix(line, "wide div.row ") }) // It is, in the phones.
+		if !slices.Equal(got, []string{"faint span#end 1.6 4.5 true"}) || one.Unsure > 0 {
+			t.Errorf("scrolled, pane %d has %v, and %d unsure", one.Pane, got, one.Unsure)
+		}
 	}
 
 	unsure := check("/unsure")[0]
