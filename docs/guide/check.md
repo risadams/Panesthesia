@@ -1,0 +1,38 @@
+# Check: what needs a look
+
+Press **Check** in the rail. It looks at every pane and lists what it finds, worst first, with the panes it's in.
+
+![Check, with the faults of a page, the panes each is in, and the page's headings](../img/check-light.webp#gh-light-mode-only)
+![Check, with the faults of a page, the panes each is in, and the page's headings](../img/check-dark.webp#gh-dark-mode-only)
+
+## What it finds
+
+| It finds | Why it matters |
+|---|---|
+| What makes the page scroll sideways | The most common fault on phones, and hard to spot by eye |
+| Text that's too faint | It needs 4.5:1 against what's behind it, or 3:1 if it's large |
+| Things too small for a finger | In panes with a touch screen. 44 each way is comfortable |
+| Pictures, fields and buttons without words | A screen reader can't say what they are |
+| Headings that skip a level or are empty | They're how many people find their way down a page |
+| A page that doesn't say its language, or a Tab order out of turn | |
+
+Press **Show** to outline one in every pane, and again for the next like it. The list keeps up as the page changes.
+
+An empty list doesn't mean nothing is wrong. No tool can tell whether an `alt` is true or a heading makes sense.
+
+## Draw on the pages
+
+These buttons draw over every pane: boxes round every element, faint text, small targets, headings, and the order that Tab goes in. Nothing is put into the page itself. **Drawn on**, in the strip, clears them.
+
+## See it as others do
+
+**See the pages** shows them without red, green, blue or any colour, blurred, or as in bright sun.
+
+![The kite shop as someone who doesn't see green sees it, in every pane](../img/sight-light.webp#gh-light-mode-only)
+![The kite shop as someone who doesn't see green sees it, in every pane](../img/sight-dark.webp#gh-dark-mode-only)
+
+If two things on a page can't be told apart here, give them more than a colour: a word, a shape or a line.
+
+## Broken links
+
+Press **Follow them**, under Links. Each place the page links to is asked for once, without your cookies, and those that lead nowhere join the list. Some sites turn away anything that isn't a person. Those are listed apart, for you to try yourself.

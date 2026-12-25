@@ -1,0 +1,355 @@
+/* The front pages of Docs and Internals (src/components/DocsHome.js, InternalsHome.js). They have
+   the menu's pages laid out on them, so the menu itself stays away. */
+div[class*='docRoot_']:has(.front) .theme-doc-sidebar-container {
+  display: none;
+}
+
+div[class*='docRoot_']:has(.front),
+div[class*='docRoot_']:has(.front) main {
+  max-width: none;
+}
+
+.front p,
+.front ul,
+.front ol {
+  margin: 0;
+}
+
+.front ul,
+.front ol {
+  padding: 0;
+  list-style: none;
+}
+
+.front__top {
+  position: relative;
+  z-index: 3;
+  padding: 44px 0 0;
+}
+
+.front h1 {
+  margin: 0;
+  font-size: clamp(2.6rem, 5.6vw, 4.75rem);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.front .ver {
+  margin-bottom: 20px;
+}
+
+.front h2 {
+  margin: 0 0 10px;
+  font-size: 1.9rem;
+  letter-spacing: -0.018em;
+  line-height: 1.1;
+}
+
+.front__lede {
+  max-width: 60ch;
+  padding-top: 18px;
+  color: var(--ink-soft);
+  font-size: 1.22rem;
+  line-height: 1.5;
+}
+
+/* ─── Docs: three panes, and the disc behind them ───── */
+/* As in the mark, the disc only shows where there's a pane. The panes are centred on one line, so
+   the disc's middle is each one's own middle, and only its distance from the left is worked out. */
+.triptych {
+  --gap: 24px;
+  --a: 218px;
+  --b: 330px;
+  --disc: 620px;
+  --from: calc(var(--a) + var(--gap) + var(--b) / 2); /* From the left of the first pane to the middle of the disc. */
+  display: grid;
+  grid-template-columns: var(--a) var(--b) minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: center;
+  padding-top: 40px !important;
+}
+
+.slab {
+  position: relative;
+  overflow: hidden;
+  padding: 22px 22px 24px;
+  border: 1px solid var(--edge);
+  background: var(--paper-warm);
+}
+
+.slab::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: var(--from);
+  width: var(--disc);
+  height: var(--disc);
+  border-radius: 50%;
+  background: var(--rose-wash);
+  transform: translate(-50%, -50%);
+}
+
+.slab:nth-child(2)::before {
+  left: calc(var(--from) - var(--a) - var(--gap));
+}
+
+.slab:nth-child(3)::before {
+  left: calc(var(--from) - var(--a) - var(--b) - 2 * var(--gap));
+}
+
+.slab > * {
+  position: relative;
+}
+
+.slab:nth-child(1) {
+  padding-block: 40px;
+}
+
+.slab:nth-child(2) {
+  padding-block: 64px;
+}
+
+.slab li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.slab li a {
+  flex: 1;
+  padding: 7px 0;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+
+.slab:nth-child(2) li a {
+  padding: 10px 0;
+  font-size: 1.15rem;
+}
+
+.slab li a:hover {
+  color: var(--rose);
+}
+
+.slab p {
+  margin-top: 12px;
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+.slab__groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 20px 32px;
+  margin-top: 8px;
+}
+
+.slab h3 {
+  margin: 0 0 2px;
+  color: var(--teal);
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.mark {
+  padding: 4px 6px;
+  background: var(--teal);
+  color: var(--on-teal);
+  font: 0.75rem/1 var(--font-mono);
+}
+
+.front .front__door {
+  margin: 0 auto;
+  padding-top: 40px;
+  padding-bottom: 80px;
+}
+
+/* ─── Internals ─────────────────────────────────────── */
+.front .front__body {
+  display: grid;
+  gap: 64px;
+  padding-top: 40px;
+  padding-bottom: 88px;
+}
+
+.front__body > * {
+  min-width: 0;
+}
+
+.papers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 24px;
+}
+
+.papers a {
+  display: block;
+  height: 100%;
+  padding: 18px 22px 20px;
+  border: 1px solid var(--edge);
+  background: var(--paper-warm);
+}
+
+.papers a,
+.rows a,
+.log a {
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.papers a:hover {
+  background: var(--paper-deep);
+}
+
+.papers strong,
+.rows strong,
+.log strong {
+  display: block;
+  font-size: 1.2rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.papers strong {
+  font-size: 1.4rem;
+}
+
+.papers span,
+.rows span,
+.log__title span {
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+.rows a:hover strong,
+.log a:hover strong {
+  color: var(--part);
+}
+
+.rows {
+  padding-top: 12px !important;
+}
+
+.rows--two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: 0 56px;
+}
+
+.rows a {
+  display: block;
+  height: 100%;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.front__log {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 40px;
+  margin-bottom: 14px;
+}
+
+.front__log h2 {
+  margin: 0;
+}
+
+/* The app's way to choose one of a few. */
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+}
+
+.segments button {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 1rem var(--font-serif);
+  cursor: pointer;
+}
+
+.segments button:hover {
+  background: var(--paper-deep);
+}
+
+.segments button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.segments button:focus-visible {
+  outline-offset: -4px;
+}
+
+.log a {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 90px 120px;
+  gap: 4px 20px;
+  align-items: baseline;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+
+.log__number,
+.log__date {
+  color: var(--ink-quiet);
+  font: 0.875rem var(--font-mono);
+}
+
+.log__number {
+  color: var(--teal);
+}
+
+.log__area {
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+@media (max-width: 1240px) {
+  .triptych {
+    --a: 200px;
+    --b: 280px;
+  }
+}
+
+@media (max-width: 996px) {
+  .triptych {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 28px !important;
+  }
+
+  .slab:nth-child(n) {
+    padding-block: 22px 24px;
+  }
+
+  .slab::before {
+    content: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .front__top {
+    padding-top: 28px;
+  }
+
+  .log a {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .log__title {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .log__area {
+    display: none;
+  }
+}

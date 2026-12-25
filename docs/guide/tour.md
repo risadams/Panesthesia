@@ -1,0 +1,45 @@
+# A tour of the window
+
+![The window, with the rail on the left, the address at the top, the canvas with six panes, and the strip at the bottom](../img/window-light.webp#gh-light-mode-only)
+![The window, with the rail on the left, the address at the top, the canvas with six panes, and the strip at the bottom](../img/window-dark.webp#gh-dark-mode-only)
+
+## The rail
+
+The dark strip on the left holds the tools. Press one to open it, and press it again to close it.
+
+| Tool | What it's for |
+|---|---|
+| Panes | A list of the panes, with the state of each |
+| [Build](inspector.md) | Pick an element, see its box and its CSS in every pane, and change it |
+| [Debug](debug.md) | Console, network, speed, and what the site has stored |
+| [DevTools](devtools.md) | The browser's own, for one pane at a time |
+| [Check](check.md) | What needs a look: faint text, small targets, broken links |
+| [Share](share.md) | How a link to the page looks, and pictures of whole pages |
+| [Agent](agent.md) | Lets a coding agent you already use work in the panes |
+
+A number on Build is how many rules you've changed. A number on Debug is how many errors the pages have logged.
+
+## The top
+
+Type an address and press <kbd>Enter</kbd>. The field offers the last ten you opened. The arrows beside it go back and forward in every pane, and the button at its end opens the page in your everyday browser.
+
+**Find a tool** opens a list of everything the app can do. Press <kbd>Ctrl</kbd>+<kbd>K</kbd>, type a word for what you want, and press <kbd>Enter</kbd>. If you only remember one thing from this page, make it that one.
+
+![Find a tool, with "fill" typed in it and the ways to fill in a form listed first](../img/find-a-tool-light.webp#gh-light-mode-only)
+![Find a tool, with "fill" typed in it and the ways to fill in a form listed first](../img/find-a-tool-dark.webp#gh-dark-mode-only)
+
+## The canvas
+
+This is where the panes are. The bar above it adds panes, lays them out and sets how large they're drawn. On a pane itself you'll find:
+
+- **Its name and width**, with buttons for its settings, focus and removal.
+- **Its [ruler](rulers.md)**, with a teal mark wherever the site's CSS changes, and a rose dot to drag.
+- **Its outline.** A thick rose one is the pane you used last. A dashed one is a pane whose page scrolls sideways, and it says so underneath.
+
+## The strip
+
+The bottom line says what just happened, what's wrong and how many panes are awake. Some of its words are buttons. **Scrolls sideways in 2 panes** takes you to the first of them.
+
+## The tray
+
+Debug, DevTools, Check, Share and Agent open in a tray under the panes. Drag its edge to resize it, or pin it to the right with the button at its end. It opens there again next time.
