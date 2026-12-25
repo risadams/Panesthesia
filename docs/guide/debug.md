@@ -1,0 +1,33 @@
+# Debug: console to storage
+
+Press **Debug** in the rail. Four lists open in the tray, and each covers every pane.
+
+## Console
+
+What the pages log, and what goes wrong in them. A message that several panes give is one line, with the widths it came from.
+
+Type a script at the bottom and press <kbd>Enter</kbd> to run it in every pane. If the answers differ, you see each one and where it came from:
+
+![The console, with a script that counts the columns of the shop at each width](../img/console-light.webp#gh-light-mode-only)
+![The console, with a script that counts the columns of the shop at each width](../img/console-dark.webp#gh-dark-mode-only)
+
+That's a quick way to ask a question of every width at once.
+
+## Network
+
+Every request, once, with its answer, size and time. If the panes differ, it says so. Press a row to see each pane's own numbers, and **What went wrong** to list only the failures.
+
+![The list of requests, with the answer, size and time of each](../img/network-light.webp#gh-light-mode-only)
+![The list of requests, with the answer, size and time of each](../img/network-dark.webp#gh-dark-mode-only)
+
+What follows a `?` in an address may be private. You see it here, and an [agent](agent.md) doesn't.
+
+## Speed
+
+The usual measures side by side: first byte, first text, largest item, page jumps, requests and size. The panes load at the same moment and share your processor, so compare them with each other and don't quote them.
+
+## Stored
+
+Cookies, local storage and session storage in one list, with the size of any databases and caches. Remove one thing with its cross, or everything with **Remove all**. That signs you out of the site, so it asks first.
+
+The panes share all of it but session storage, which belongs to one pane.

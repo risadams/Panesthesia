@@ -1,0 +1,33 @@
+# Build: the inspector
+
+One inspector for all the panes. Pick an element in any of them, and it's found and outlined in the others.
+
+Press **Build** in the rail, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>, and then anything on a page.
+
+![The inspector beside three panes, with an element's box, its rules and its size in each pane](../img/inspector-light.webp#gh-light-mode-only)
+![The inspector beside three panes, with an element's box, its rules and its size in each pane](../img/inspector-dark.webp#gh-dark-mode-only)
+
+## What it shows
+
+- **Box:** margin, border, padding and content, for the pane you picked in. Press a width further down to see another pane's.
+- **Its CSS:** your site's own rules for the element, with file and line.
+- **In every pane:** how large it is at each width, or why it isn't there.
+- **What differs:** the styles that aren't the same in all of them, and which panes have which. This is often all you need.
+
+**Layers**, on the left, is the page as a tree. Use it for what you can't reach with the pointer, such as something behind something else. Arrow keys open and close its parts.
+
+## Try a change
+
+Everything here happens in every pane at once:
+
+- Clear the box beside a line to turn it off.
+- Press a line to rewrite it. <kbd>Enter</kbd> takes it, and <kbd>Esc</kbd> leaves it as it was.
+- Press **Add a line** to add one to the rule.
+
+A line that's struck out is overruled by another. One marked as wrong is something the browser doesn't understand.
+
+## Keep it
+
+No file is changed. **Copy the CSS** gives you all your changes, each with its media query, to paste into your source. **Undo** takes one back.
+
+Your changes survive a reload, and the next launch. If you change a rule in your own file, the file wins, and the change is no longer applied.

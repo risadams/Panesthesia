@@ -1,0 +1,1239 @@
+/**
+ * Panesthesia's website, in the look of the app (docs/BRAND.md): rose for what moves, teal for what
+ * holds still, a dark rail, square panes, and a ruler wherever something has a width.
+ *
+ * The fonts ship with the site, so a visitor's browser never asks anyone else for them.
+ *
+ * The layout changes at 997, 769 and 1241, which src/components/WindowRuler.js marks on the ruler
+ * under the header.
+ */
+@import '@fontsource-variable/fraunces/opsz.css';
+@import '@fontsource-variable/caveat/index.css';
+@import '@fontsource-variable/jetbrains-mono/index.css';
+@import './home.css';
+@import './front.css';
+@import './search.css';
+
+/* ─── Colours and type ──────────────────────────────── */
+:root {
+  --paper: #faf6ef;
+  --paper-warm: #f4ecdd;
+  --paper-deep: #ede3cf;
+  --line: #d8c9ad;
+  --ink: #1a1614;
+  --ink-soft: #3a322c;
+  --ink-quiet: #6b625a;
+  --edge: #7d6e54;
+  --rose: #cb0162;
+  --rose-deep: #8f0044;
+  --on-rose: #faf6ef;
+  --teal: #1a5b6e;
+  --on-teal: #faf6ef;
+  --plum: #6b3a6e;
+  --wrong: #8f0044;
+  --rose-wash: rgba(203, 1, 98, 0.09);
+  --teal-wash: rgba(26, 91, 110, 0.11);
+  --hover: rgba(26, 22, 20, 0.05);
+
+  /* The rail, dark in either theme, as it is in the app. */
+  --rail: #14100e;
+  --rail-text: #b3a99a;
+  --rail-ink: #f4ecdd;
+  --rail-line: #3a2d26;
+  --rail-rose: #e24a8a;
+  --rail-teal: #5ba3b8;
+
+  /* Keep "font" in these names. The build's minifier looks for a font only in properties that
+     have it, and drops the @font-face of one it doesn't find. */
+  --font-serif: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-hand: 'Caveat Variable', 'Segoe Script', cursive;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
+
+  /* The part of the site you're in: rose for Docs, teal for Internals. */
+  --part: var(--rose);
+  --part-wash: var(--rose-wash);
+}
+
+html[data-theme='dark'] {
+  --paper: #1a1614;
+  --paper-warm: #241c19;
+  --paper-deep: #2a211c;
+  --line: #3a2d26;
+  --ink: #f4ecdd;
+  --ink-soft: #ddd1bb;
+  --ink-quiet: #a89e8f;
+  --edge: #8c7f6d;
+  --rose: #ea5191;
+  --rose-deep: #ef7fac;
+  --on-rose: #1a1614;
+  --teal: #5ba3b8;
+  --on-teal: #1a1614;
+  --plum: #b183b5;
+  --wrong: #e8659a;
+  --rose-wash: rgba(226, 74, 138, 0.15);
+  --teal-wash: rgba(91, 163, 184, 0.15);
+  --hover: rgba(244, 236, 221, 0.06);
+}
+
+.plugin-id-internals {
+  --part: var(--teal);
+  --part-wash: var(--teal-wash);
+}
+
+/* Docusaurus's own names for the same things. */
+:root,
+html[data-theme='dark'] {
+  --ifm-color-primary: var(--rose);
+  --ifm-color-primary-dark: var(--rose-deep);
+  --ifm-color-primary-darker: var(--rose-deep);
+  --ifm-color-primary-darkest: var(--rose-deep);
+  --ifm-color-primary-light: var(--rose);
+  --ifm-color-primary-lighter: var(--rose);
+  --ifm-color-primary-lightest: var(--rose);
+  --ifm-background-color: var(--paper);
+  --ifm-background-surface-color: var(--paper);
+  --ifm-font-color-base: var(--ink);
+  --ifm-font-color-secondary: var(--ink-quiet);
+  --ifm-heading-color: var(--ink);
+  --ifm-heading-font-weight: 400;
+  --ifm-font-family-base: var(--font-serif);
+  --ifm-heading-font-family: var(--font-serif);
+  --ifm-font-family-monospace: var(--font-mono);
+  --ifm-font-size-base: 100%;
+  --ifm-line-height-base: 1.6;
+  --ifm-link-color: var(--rose);
+  --ifm-link-hover-color: var(--rose-deep);
+  --ifm-link-hover-decoration: none;
+  /* The bar and the ruler under it. */
+  --bar: 58px;
+  --ruler: 26px;
+  --ifm-navbar-height: calc(var(--bar) + var(--ruler));
+  --ifm-navbar-background-color: var(--rail);
+  --ifm-navbar-shadow: none;
+  --ifm-navbar-padding-horizontal: 28px;
+  --ifm-navbar-link-color: var(--rail-text);
+  --ifm-navbar-link-hover-color: var(--rail-ink);
+  --ifm-menu-color: var(--ink-soft);
+  --ifm-menu-color-active: var(--ink);
+  --ifm-menu-color-background-active: transparent;
+  --ifm-menu-color-background-hover: transparent;
+  --ifm-hr-border-color: var(--line);
+  --ifm-pre-padding: 16px 18px;
+  --ifm-global-radius: 4px;
+  --ifm-code-border-radius: 4px;
+  --ifm-code-font-size: 0.86em;
+  --ifm-transition-fast: 120ms;
+  --ifm-transition-slow: 200ms;
+  --doc-sidebar-width: 296px !important;
+}
+
+/* ─── Ground ────────────────────────────────────────── */
+body {
+  font-size: 1.125rem;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--rose) 28%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.wide {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 40px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.meta {
+  color: var(--ink-quiet);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.hand {
+  color: var(--rose);
+  font-family: var(--font-hand);
+  font-size: 1.625rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* A link in running text. */
+.markdown a:not(.hash-link),
+.home p a:not(.button-main, .button-plain),
+.front p a,
+.note a,
+.mend a,
+.lost p a,
+.as-link {
+  color: var(--rose);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.markdown a:not(.hash-link):hover,
+.home p a:not(.button-main, .button-plain):hover,
+.front p a:hover,
+.note a:hover,
+.mend a:hover,
+.lost p a:hover,
+.as-link:hover {
+  color: var(--rose-deep);
+  text-decoration-thickness: 2px;
+}
+
+.as-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The app's buttons. There's one rose one to a view. */
+.button-main,
+.button-plain,
+.ver > button,
+.page-bar__pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 1.0625rem/1.2 var(--font-serif);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button-plain:hover,
+.ver > button:hover,
+.page-bar__pages:hover {
+  background: var(--paper-deep);
+  color: var(--ink);
+}
+
+.button-main {
+  border-color: var(--rose);
+  background: var(--rose);
+  color: var(--on-rose);
+}
+
+.button-main:hover {
+  border-color: var(--rose-deep);
+  background: var(--rose-deep);
+  color: var(--on-rose);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.note {
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  background: var(--paper-warm);
+}
+
+kbd {
+  padding: 3px 6px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: none;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.74em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* ─── Header, and the window's ruler ────────────────── */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: var(--ifm-z-index-fixed);
+}
+
+.top .navbar {
+  position: static;
+  height: var(--bar);
+}
+
+.navbar__items {
+  gap: 4px;
+}
+
+.navbar__brand {
+  margin-right: 24px;
+  color: var(--rail-ink);
+}
+
+.navbar__brand:hover {
+  color: var(--rail-ink);
+}
+
+.navbar__logo {
+  height: 30px;
+  margin-right: 12px;
+}
+
+.navbar__title {
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.navbar__link,
+.navbar .clean-btn {
+  color: var(--rail-text);
+}
+
+.navbar__link {
+  position: relative;
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.navbar .clean-btn:hover,
+.navbar__link:hover {
+  color: var(--rail-ink);
+}
+
+/* What's open, as the rail in the app marks it. */
+.navbar__link--active {
+  color: var(--rail-ink);
+}
+
+.navbar__link--active::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  bottom: calc((100% - var(--bar)) / 2);
+  left: 12px;
+  height: 3px;
+  background: var(--rail-rose);
+}
+
+.navbar__link--active[href$='/internals']::after {
+  background: var(--rail-teal);
+}
+
+.navbar :focus-visible {
+  outline-color: var(--rail-rose);
+}
+
+.navbar__link svg[class*='iconExternalLink'],
+.foot svg[class*='iconExternalLink'],
+.mend svg[class*='iconExternalLink'] {
+  display: none;
+}
+
+.navbar__toggle {
+  color: var(--rail-ink);
+}
+
+.header-github-link::before {
+  content: '';
+  display: block;
+  width: 22px;
+  height: 22px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 7 L3 12 L8 17 M16 7 L21 12 L16 17 M13.5 5 L10.5 19'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.navbar-sidebar {
+  background: var(--paper);
+}
+
+.navbar-sidebar__brand {
+  height: var(--bar);
+  background: var(--rail);
+}
+
+.navbar-sidebar .menu {
+  background: var(--paper);
+}
+
+/* One pixel of it is one pixel of the window. */
+.ruler {
+  position: relative;
+  height: var(--ruler);
+  overflow: hidden;
+  border-bottom: 1px solid var(--edge);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 99px, var(--edge) 99px 100px) 0 100% / 100% 11px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 19px, var(--edge) 19px 20px) 0 100% / 100% 5px no-repeat,
+    var(--paper-warm);
+  font: 0.75rem/1 var(--font-mono);
+}
+
+.ruler span,
+.ruler b {
+  position: absolute;
+  top: 3px;
+  color: var(--ink-quiet);
+  transform: translateX(-50%);
+}
+
+.ruler b {
+  top: 0;
+  height: 100%;
+  padding: 6px 6px 0;
+  background: var(--teal);
+  color: var(--on-teal);
+  font-weight: 400;
+  transform: none;
+}
+
+/* The end of the window. */
+.ruler i {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  padding: 6px 20px 0 8px;
+  background: var(--paper-warm);
+  color: var(--ink);
+  font-style: normal;
+}
+
+.ruler i::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--rose);
+}
+
+/* ─── The menu of pages ─────────────────────────────── */
+/* Docusaurus puts .docs-wrapper and .plugin-docs on <html> a moment after it draws a page, which
+   is after it has scrolled to a heading. So nothing that moves the page can depend on them. */
+.theme-doc-sidebar-container {
+  border-right: 1px solid var(--line) !important;
+  background: var(--paper-warm);
+}
+
+.theme-doc-sidebar-container [class*='sidebar_'] {
+  padding-top: calc(var(--ifm-navbar-height) + 20px);
+}
+
+.theme-doc-sidebar-container .ver {
+  margin: 0 16px 14px 28px;
+}
+
+.menu {
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.theme-doc-sidebar-container .menu {
+  padding: 0 16px 48px 28px !important;
+}
+
+.menu__list-item:not(:first-child) {
+  margin-top: 0;
+}
+
+.theme-doc-sidebar-item-category-level-1:not(:first-child) {
+  margin-top: 6px !important;
+}
+
+.menu__list-item-collapsible,
+.menu__list-item-collapsible:hover {
+  border-radius: 0;
+  background: none;
+}
+
+.menu__list-item-collapsible > .menu__link {
+  min-height: 38px;
+  align-items: center;
+  padding: 4px 0;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.menu__list-item-collapsible > .menu__link:hover {
+  color: var(--part);
+}
+
+/* A plus to open a group and a minus to close it, in place of the arrows. */
+.menu__link--sublist-caret::after,
+.menu__caret::before {
+  content: '+';
+  width: auto;
+  height: auto;
+  min-width: 0;
+  background: none;
+  color: var(--ink-quiet);
+  font-family: var(--font-mono);
+  font-weight: 400;
+  transform: none !important;
+}
+
+.menu__link--sublist-caret[aria-expanded='true']::after,
+.menu__caret[aria-expanded='true']::before {
+  content: '\2212';
+}
+
+.menu__caret {
+  padding: 8px 0 8px 14px;
+}
+
+.menu__list .menu__list {
+  margin: 0 0 6px;
+  padding: 0;
+}
+
+.theme-doc-sidebar-item-link .menu__link {
+  min-height: 36px;
+  align-items: center;
+  margin-left: -12px;
+  padding: 5px 10px;
+  border: 2px solid transparent;
+  border-radius: 0;
+}
+
+.theme-doc-sidebar-item-link .menu__link:hover {
+  background: var(--paper-deep);
+  color: var(--ink);
+}
+
+/* The page you're on is the picked pane. */
+.theme-doc-sidebar-item-link .menu__link--active,
+.theme-doc-sidebar-item-link .menu__link--active:hover {
+  border-color: var(--part);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* ─── The version menu ──────────────────────────────── */
+.ver {
+  position: relative;
+  z-index: 2;
+}
+
+.ver > button {
+  padding: 0 14px;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.ver svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.ver small {
+  color: var(--ink-quiet);
+  font-size: 0.8rem;
+}
+
+.ver__list {
+  position: absolute;
+  top: 48px;
+  left: 0;
+  width: 296px;
+  max-width: calc(100vw - 32px);
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+}
+
+/* The menu column clips what leaves it. */
+.theme-doc-sidebar-container .ver__list {
+  width: 248px;
+}
+
+.ver__list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ver__list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 2px solid transparent;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+}
+
+.ver__list a:hover {
+  background: var(--paper-deep);
+}
+
+.ver__list a[aria-current] {
+  border-color: var(--part);
+}
+
+.ver__list p {
+  margin: 6px 0 0;
+  padding: 10px 10px 4px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-quiet);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+/* ─── A page ────────────────────────────────────────── */
+main[class*='docMainContainer'] > .container {
+  max-width: none !important;
+  padding: 0 !important;
+}
+
+.page--contents {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+  max-width: 1180px;
+}
+
+.page__body {
+  min-width: 0;
+  max-width: 900px;
+  padding: 32px 56px 80px;
+}
+
+.page-bar {
+  display: none;
+}
+
+.version-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 20px;
+  margin-bottom: 28px;
+}
+
+.version-note p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+.breadcrumbs__item {
+  font-size: 0.95rem;
+}
+
+.breadcrumbs__link,
+.breadcrumbs__link:any-link:hover {
+  padding: 0;
+  background: none;
+  color: var(--ink-quiet);
+}
+
+.breadcrumbs__link:any-link:hover {
+  color: var(--part);
+}
+
+.breadcrumbs__item:not(:last-child)::after {
+  content: '/';
+  width: auto;
+  margin: 0 10px;
+  background: none;
+  color: var(--ink-quiet);
+  opacity: 1;
+}
+
+/* The page's own name is the heading below. */
+.breadcrumbs__item--active,
+.breadcrumbs__item:nth-last-child(2)::after {
+  display: none;
+}
+
+.markdown {
+  --ifm-heading-margin-bottom: 0;
+  --ifm-paragraph-margin-bottom: 1.1em;
+  --ifm-list-item-margin: 0.45em;
+  --ifm-leading: 1.1em;
+  text-wrap: pretty;
+}
+
+.markdown > p,
+.markdown > ul,
+.markdown > ol,
+.markdown > blockquote,
+.markdown > header {
+  max-width: 68ch;
+}
+
+.markdown h1,
+.markdown h1:first-child {
+  margin-bottom: 20px;
+  font-size: clamp(2.3rem, 4vw, 3.25rem);
+  letter-spacing: -0.025em;
+  line-height: 1.06;
+}
+
+.markdown > h2 {
+  margin: 52px 0 14px;
+  font-size: 1.9rem;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+
+.markdown > h3 {
+  margin: 34px 0 10px;
+  font-size: 1.35rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+/* A guide page opens with what it's about. */
+.markdown--guide > header + p {
+  color: var(--ink-soft);
+  font-size: 1.28rem;
+  line-height: 1.5;
+}
+
+.last-changed {
+  margin-bottom: 24px;
+}
+
+.markdown li::marker {
+  color: var(--ink-quiet);
+}
+
+.markdown strong {
+  font-weight: 600;
+}
+
+.hash-link {
+  color: var(--part);
+}
+
+.markdown blockquote {
+  margin: 1.3em 0;
+  padding: 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--paper-warm);
+  color: var(--ink-soft);
+}
+
+.markdown hr {
+  height: 1px;
+  margin: 2.5em 0;
+  background: var(--line);
+}
+
+code {
+  padding: 0.1em 0.35em;
+  border: 0;
+  border-radius: 3px;
+  background: var(--paper-deep);
+  color: var(--plum);
+}
+
+.markdown a code {
+  color: inherit;
+}
+
+.theme-code-block {
+  margin: 1.3em 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.prism-code {
+  border-radius: 0 !important;
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+.prism-code code {
+  color: inherit;
+}
+
+.markdown table {
+  margin: 1.4em 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 1.03rem;
+  line-height: 1.45;
+}
+
+.markdown table thead,
+.markdown table tr,
+.markdown table tr:nth-child(2n) {
+  border: 0;
+  background: none;
+}
+
+.markdown table th,
+.markdown table td {
+  padding: 11px 24px 11px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.markdown table thead th {
+  border-bottom-color: var(--edge);
+  color: var(--ink-quiet);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+/* A table without a heading for its columns. */
+.markdown table thead:not(:has(th:not(:empty))) {
+  display: none;
+}
+
+/* Each picture comes in a light and a dark version, marked the way GitHub marks them, so the same
+   Markdown shows the right one on GitHub and here. */
+[data-theme='light'] img[src$='#gh-dark-mode-only'],
+[data-theme='dark'] img[src$='#gh-light-mode-only'],
+[data-theme='light'] .in-dark,
+[data-theme='dark'] .in-light {
+  display: none !important;
+}
+
+/* A picture of the app is a pane. */
+.markdown img[src*='.webp'],
+.tools img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--edge);
+  background: var(--paper-warm);
+}
+
+.markdown img[src*='.webp'] {
+  margin: 1.6rem 0;
+}
+
+.mend {
+  margin-top: 48px;
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+.pagination-nav {
+  gap: 24px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.pagination-nav__link {
+  padding: 4px 0;
+  border: 0;
+  border-radius: 2px;
+}
+
+.pagination-nav__sublabel {
+  color: var(--ink-quiet);
+  font-size: 0.95rem;
+}
+
+.pagination-nav__label {
+  color: var(--ink);
+  font-size: 1.2rem;
+  font-weight: 500;
+}
+
+.pagination-nav__link:hover .pagination-nav__label {
+  color: var(--part);
+}
+
+.pagination-nav__label::before,
+.pagination-nav__label::after {
+  content: none !important;
+}
+
+/* A decision: its status, its dates, and the guide for a reader who took a wrong turn. */
+.decision {
+  margin-bottom: 36px;
+}
+
+.decision__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.ref {
+  padding: 5px 9px;
+  background: var(--teal);
+  color: var(--on-teal);
+  font: 0.8125rem/1 var(--font-mono);
+}
+
+.decision .note {
+  margin: 24px 0 0;
+}
+
+/* ─── On this page ──────────────────────────────────── */
+/* The page's own ruler: a teal mark for each heading, and a rose dot at the one you're reading. */
+.contents {
+  padding: 40px 24px 40px 0;
+}
+
+.contents > .meta {
+  margin: 0 0 10px;
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+}
+
+.contents [class*='tableOfContents'] {
+  top: calc(var(--ifm-navbar-height) + 20px);
+  /* The dot stands over the ruler's edge. */
+  padding-left: 7px;
+  margin-left: -7px;
+}
+
+.contents .table-of-contents {
+  padding: 4px 0;
+  border: 0;
+  border-left: 1px solid var(--edge);
+  background: repeating-linear-gradient(transparent 0 9px, var(--edge) 9px 10px) 0 0 / 5px 100% no-repeat;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.contents .table-of-contents ul {
+  padding: 0;
+}
+
+.contents .table-of-contents li {
+  margin: 0;
+}
+
+.contents .table-of-contents__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 4px 0 4px 26px;
+  color: var(--ink-quiet);
+}
+
+.contents .table-of-contents__link code {
+  color: inherit;
+}
+
+.contents .table-of-contents__link::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 16px;
+  height: 3px;
+  margin-top: -1.5px;
+  background: var(--teal);
+}
+
+.contents ul ul .table-of-contents__link {
+  padding-left: 38px;
+}
+
+.contents ul ul .table-of-contents__link::before {
+  width: 10px;
+  height: 2px;
+}
+
+.contents .table-of-contents__link:hover {
+  color: var(--part);
+}
+
+.contents .table-of-contents__link--active {
+  color: var(--ink);
+}
+
+.contents .table-of-contents__link--active::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -7px;
+  width: 13px;
+  height: 13px;
+  margin-top: -6.5px;
+  border-radius: 50%;
+  background: var(--rose);
+}
+
+/* The same, folded above the article where there's no room beside it. */
+.theme-doc-toc-mobile {
+  display: none;
+  margin: 18px 0 24px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+
+/* ─── Footer ────────────────────────────────────────── */
+.foot {
+  padding: 48px 0 36px;
+  background: var(--rail);
+  color: var(--rail-text);
+  font-size: 1rem;
+}
+
+.foot__groups {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.6fr) repeat(3, 1fr);
+  gap: 32px 40px;
+}
+
+.foot h2 {
+  margin: 0 0 6px;
+  color: var(--rail-ink);
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.foot ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.foot li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  color: var(--rail-text);
+}
+
+.foot li a:hover {
+  color: var(--rail-ink);
+}
+
+.foot p {
+  margin: 0;
+}
+
+.foot__about {
+  max-width: 28ch;
+}
+
+.foot :focus-visible {
+  outline-color: var(--rail-rose);
+}
+
+.foot .meta {
+  margin-top: 36px;
+  color: var(--rail-text);
+}
+
+/* ─── Page not found ────────────────────────────────── */
+.lost {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 72px 40px 104px;
+}
+
+/* A pane too narrow for its title. */
+.lost__pane {
+  overflow: hidden;
+  padding: 40px 44px 24px;
+  border: 3px dashed var(--wrong);
+}
+
+.lost h1 {
+  margin: 0 0 24px;
+  font-size: clamp(2.6rem, 8vw, 5.5rem);
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+}
+
+.lost em {
+  display: block;
+  width: max-content;
+  margin-right: calc(-44px - 0.42em);
+  margin-left: auto;
+  font-style: normal;
+}
+
+.lost ul {
+  margin: 24px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lost li a {
+  display: block;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+
+.lost li strong {
+  display: block;
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.lost li a:hover strong {
+  color: var(--rose);
+}
+
+/* ─── Smaller windows ───────────────────────────────── */
+@media (max-width: 1240px) {
+  .page--contents {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .contents {
+    display: none;
+  }
+
+  .theme-doc-toc-mobile {
+    display: block;
+  }
+}
+
+@media (max-width: 996px) {
+  :root,
+  html[data-theme='dark'] {
+    --ifm-navbar-padding-horizontal: 16px;
+  }
+
+  .page__body {
+    max-width: none;
+    padding: 16px 24px 56px;
+  }
+
+  .page-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0 20px;
+  }
+
+  .page-bar__pages {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 768px) {
+  body {
+    font-size: 1.0625rem;
+  }
+
+  .wide {
+    padding: 0 16px;
+  }
+
+  .page__body {
+    padding: 16px 16px 56px;
+  }
+
+  .foot__groups {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .lost {
+    padding: 32px 16px 64px;
+  }
+
+  .lost__pane {
+    padding: 28px 20px 12px;
+  }
+
+  .lost em {
+    margin-right: calc(-20px - 0.42em);
+  }
+
+  .markdown table th,
+  .markdown table td {
+    padding-right: 16px;
+  }
+}
+
+/* ─── Fingers ───────────────────────────────────────── */
+@media (pointer: coarse) {
+  .navbar__toggle,
+  .navbar__brand,
+  .find,
+  .navbar .clean-btn,
+  .foot li a,
+  .slab li a,
+  .menu__link,
+  .theme-doc-toc-mobile .clean-btn,
+  .theme-doc-toc-mobile .table-of-contents__link,
+  .breadcrumbs__link,
+  .segments button,
+  .search input,
+  .tools figcaption a {
+    min-width: 44px;
+    min-height: 44px !important;
+  }
+
+  .navbar__brand,
+  .find,
+  .foot li a,
+  .slab li a,
+  .theme-doc-toc-mobile .table-of-contents__link,
+  .breadcrumbs__link,
+  .tools figcaption a {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .find {
+    justify-content: center;
+  }
+
+  .pane__dot {
+    top: -12px;
+    right: -22px;
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}

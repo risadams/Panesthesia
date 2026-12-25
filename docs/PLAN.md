@@ -22,7 +22,7 @@ In priority order:
 
 ## Who it's for
 
-The maintainer first, as a daily tool on Windows. Nothing in the design may block going public later. Installers, signing and a docs site wait until the app has earned them ([ADR-0006](adr/0006-platforms.md)).
+The maintainer first, as a daily tool on Windows. Nothing in the design may block going public later. Installers and signing wait until the app has earned them ([ADR-0006](adr/0006-platforms.md)).
 
 ## Architecture
 
@@ -69,7 +69,7 @@ The first six steps are all part of 0.1.0. None of them is a release of its own.
 4. **Share.** Social previews that change as the title and description do, checks on a page's tags, and full-page pictures.
 5. **Check.** Contrast, tap sizes, focus order, headings, colour blindness and other sight, sideways scrolling, and broken links.
 6. **Workspaces.** Saved sets of panes, reloading when files change, and the rest of the agent's tools, with permissions for each site.
-7. **Later,** after 0.1.0. Separate sessions for each pane, network throttling, design overlays, recording, installers and signing, and a docs site.
+7. **Later,** after 0.1.0. Separate sessions for each pane, network throttling, design overlays, recording, installers and signing.
 
 How the steps run:
 

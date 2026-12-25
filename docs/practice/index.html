@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Loft & Line</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="name" href="index.html">Loft &amp; Line</a>
+      <nav aria-label="Site">
+        <a href="index.html#kites">Kites</a>
+        <a href="index.html#wind">Wind</a>
+        <a href="order.html">Order</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <div>
+          <h1>Kites for whatever the wind is doing</h1>
+          <p>Sewn by hand in four shapes. Tell us how hard it blows where you are, and we'll say which one flies.</p>
+          <a class="button" href="order.html">Order a kite</a>
+        </div>
+        <img src="diamond.svg" alt="" width="120" height="196">
+      </section>
+
+      <section id="kites">
+        <h2>The kites</h2>
+        <ul class="kites">
+        <li>
+          <img src="diamond.svg" alt="A red and yellow diamond kite with a tail" width="120" height="196">
+          <h3>Diamond</h3>
+          <p>The one you drew as a child. Easy to launch, happy in a breeze.</p>
+          <p class="price">$48</p>
+          <a class="button" href="order.html">Order the diamond</a>
+        </li>
+        <li>
+          <img src="delta.svg" alt="A teal and yellow delta kite" width="120" height="196">
+          <h3>Delta</h3>
+          <p>Flies in next to nothing. Good for slow evenings.</p>
+          <p class="price">$62</p>
+          <a class="button" href="order.html">Order the delta</a>
+        </li>
+        <li>
+          <img src="box.svg" width="120" height="196">
+          <h3>Box</h3>
+          <p>Two cells and no tail. Wants real wind, and holds steady in it.</p>
+          <p class="price">$85</p>
+          <a class="button" href="order.html">Order the box</a>
+        </li>
+        <li>
+          <img src="sled.svg" alt="A teal and cream sled kite" width="120" height="196">
+          <h3>Sled</h3>
+          <p>No sticks at all. Rolls up and lives in a coat pocket.</p>
+          <p class="price">$34</p>
+          <a class="button" href="order.html">Order the sled</a>
+        </li>
+        </ul>
+      </section>
+
+      <section id="wind">
+        <h2>Which wind, which kite</h2>
+        <table>
+          <tr><th>Wind</th><th>What you see</th><th>Diamond</th><th>Delta</th><th>Box</th><th>Sled</th></tr>
+          <tr><td>5 mph</td><td>Leaves rustle</td><td>Maybe</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+          <tr><td>10 mph</td><td>Flags lift</td><td>Yes</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+          <tr><td>18 mph</td><td>Dust blows</td><td>Yes</td><td>No</td><td>Yes</td><td>Maybe</td></tr>
+          <tr><td>25 mph</td><td>Small trees sway</td><td>No</td><td>No</td><td>Yes</td><td>No</td></tr>
+        </table>
+        <p class="hint">Over 30 mph, stay in and mend something.</p>
+      </section>
+    </main>
+    <footer>
+      <p>Loft &amp; Line, a kite shop that doesn't exist.</p>
+      <p class="find">
+        <a href="spring.html">Spring kites</a>
+        <a class="mail" href="mailto:kites@loft.example" aria-label="Write to us">@</a>
+      </p>
+    </footer>
+  </body>
+</html>

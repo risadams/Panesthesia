@@ -1,0 +1,24 @@
+# Each pane a device
+
+A pane isn't only a width. Its size, touch screen, colours, motion and browser name are set apart from the other panes, so you can have a dark phone beside a light laptop.
+
+Press the sliders in a pane's caption.
+
+![The settings of the tablet pane, open over the canvas](../img/pane-settings-light.webp#gh-light-mode-only)
+![The settings of the tablet pane, open over the canvas](../img/pane-settings-dark.webp#gh-dark-mode-only)
+
+| Setting | What it changes |
+|---|---|
+| Width and height | The size of the page, from 200 to 4000 each way |
+| Turn on its side | Swaps the two |
+| Touch screen | Whether the page is told it has one. It loads again |
+| Colours | Light, dark, or as your computer has it. It's what `prefers-color-scheme` answers |
+| Motion | Reduced or not, for `prefers-reduced-motion` |
+| Says it is | The browser name the page is given: Chrome or Edge as installed, Safari on an iPhone, an iPad or a Mac, or Chrome on Android. It loads again |
+| Moves with the others | Whether it [follows the other panes](moving-together.md) |
+
+The moon in a wide pane's caption turns its page dark in one press. To change them all at once, press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type "every pane".
+
+## What it can't tell you
+
+Every pane is drawn by Chromium, whatever it says it is. A pane that says it's Safari shows you what your site sends to Safari. It doesn't show how Safari would draw it. For that, open the page in Safari.

@@ -67,6 +67,19 @@ Everything is on its way to 0.1.0, in six steps that [the plan](docs/PLAN.md#ste
 
 A Go backend starts Chromium, drives it over the DevTools protocol and streams each pane into a Svelte page in a Wails v3 window. The reasons are in short decision records under [docs/adr/](docs/adr/), and the measurements behind them are in [docs/research/](docs/research/).
 
+## Docs
+
+[The docs](docs/README.md) say how to use every part of it, with walkthroughs on [a practice site](docs/practice/) that's broken on purpose. They're also a website, which [docs-site](docs-site/) builds. To see it on your own computer:
+
+```sh
+cd docs-site
+npm ci
+npm run build
+npm run serve
+```
+
+`npm start` shows changes as you write, without the search. A page that moves, or a new one, has a place in `docs-site/sidebars.js`. When the app's look changes, `npm run screenshots` takes the pictures again.
+
 ## Building from source
 
 You'll need Go 1.27.5 or newer, Node 24, and the Wails v3 command at the version pinned in `go.mod`:

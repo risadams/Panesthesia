@@ -1,0 +1,239 @@
+/* The search (src/pages/search.js), and the ways to it in the header and on the docs' front. */
+.find {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--rail-line);
+  border-radius: 4px;
+  color: var(--rail-text);
+  font-size: 1rem;
+}
+
+.find:hover {
+  border-color: var(--edge);
+  color: var(--rail-ink);
+}
+
+.find kbd {
+  border-color: var(--rail-line);
+  background: none;
+  color: inherit;
+}
+
+.find svg,
+.ask svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.ask {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 640px;
+  min-height: 54px;
+  margin-top: 26px;
+  padding: 0 18px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink-quiet);
+  font-size: 1.15rem;
+}
+
+.ask:hover {
+  border-color: var(--rose);
+  color: var(--ink);
+}
+
+.ask span {
+  flex: 1;
+}
+
+main.search {
+  padding-top: 40px;
+  padding-bottom: 56px;
+}
+
+.search h1 {
+  margin: 0 0 14px;
+  font-size: 2.4rem;
+  letter-spacing: -0.02em;
+}
+
+.search h1 label {
+  cursor: inherit;
+}
+
+.search form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+}
+
+.search input {
+  flex: 1 1 420px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0 18px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.3rem;
+}
+
+.search input::placeholder {
+  color: var(--ink-quiet);
+  opacity: 1;
+}
+
+/* The browser's own way to clear it, in ink. */
+.search input::-webkit-search-cancel-button {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  background:
+    linear-gradient(45deg, transparent 46%, var(--ink-soft) 46% 54%, transparent 54%),
+    linear-gradient(-45deg, transparent 46%, var(--ink-soft) 46% 54%, transparent 54%);
+  cursor: pointer;
+}
+
+.search select {
+  min-height: 44px;
+  margin-left: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+}
+
+/* Holds its line while it's empty, so the results don't jump. */
+.search [role='status'] {
+  min-height: 1.6em;
+  margin: 14px 0 0;
+}
+
+.search__results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: 32px 48px;
+  align-items: start;
+  margin-top: 20px;
+}
+
+.results {
+  --mark: var(--rose);
+  min-width: 0;
+}
+
+.results--internals {
+  --mark: var(--teal);
+}
+
+.results h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 3px solid var(--mark);
+  font-size: 1.4rem;
+  font-weight: 500;
+}
+
+.results ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results > ul > li {
+  border-bottom: 1px solid var(--line);
+}
+
+.results > p,
+.results > button {
+  margin: 16px 0;
+}
+
+.hit {
+  display: block;
+  padding: 13px 12px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.hit:hover {
+  background: var(--hover);
+}
+
+.hit strong {
+  display: block;
+  font-size: 1.2rem;
+  font-weight: 500;
+}
+
+.hit:hover strong {
+  color: var(--mark);
+}
+
+.hit span {
+  color: var(--ink-soft);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.hit mark {
+  background: color-mix(in srgb, var(--mark) 24%, transparent);
+  color: var(--ink);
+}
+
+/* The headings within a page. */
+.results li ul {
+  margin: 0 12px 14px;
+  border-left: 1px solid var(--edge);
+}
+
+.results li ul a {
+  display: block;
+  padding: 5px 14px;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.results li ul a:hover {
+  color: var(--mark);
+}
+
+.search__private {
+  max-width: 64ch;
+  margin: 32px 0 0;
+  color: var(--ink-quiet);
+  font-size: 1rem;
+}
+
+@media (max-width: 996px) {
+  .find {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+    border-color: transparent;
+  }
+
+  .find span,
+  .find kbd,
+  .ask kbd {
+    display: none;
+  }
+}

@@ -59,3 +59,15 @@ updates:
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
     labels: [dependencies, area:ui]
+
+  # The docs site (Docusaurus and what it's built with). None of it is in the app.
+  - package-ecosystem: npm
+    directory: /docs-site
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      docs-site:
+        update-types: [minor, patch]
+    labels: [dependencies, documentation]

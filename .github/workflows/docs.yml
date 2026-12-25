@@ -1,0 +1,89 @@
+name: Docs
+
+# Builds the website from docs/ (ADR 0007). A pull request that touches the docs gets a build, so a
+# dead link or a page that's in no menu is found before merging.
+#
+# Publishing is off. It starts when the repository has a variable PUBLISH_DOCS that says true, and
+# GitHub Pages is set to the gh-pages branch. From then on a push to main publishes the site, and so
+# does a release tag, because every stable release has docs of its own on it. GitHub doesn't apply
+# the paths below to tags.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "docs/**"
+      - "docs-site/**"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "docs-site/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Every run that publishes shares one group, so a tag and main never push gh-pages at once.
+concurrency:
+  group: docs-${{ github.event_name != 'pull_request' && 'publish' || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # This job installs and runs the site's npm packages, so its token can only read.
+  site:
+    name: Docs site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # All of the history and the tags, since each release's docs are made from its tag. Every run
+      # that publishes builds main, whatever started it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event_name != 'pull_request' && 'main' || '' }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      - run: npm ci
+        working-directory: docs-site
+      - run: npm test
+        working-directory: docs-site
+      - run: npm run build
+        working-directory: docs-site
+      - name: Keep the site for publishing
+        if: github.event_name != 'pull_request' && vars.PUBLISH_DOCS == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-site
+          path: docs-site/build
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # The only job that can write to the repository. It installs and builds nothing: it takes what the
+  # job above made.
+  publish:
+    name: Publish to GitHub Pages
+    needs: site
+    if: github.event_name != 'pull_request' && vars.PUBLISH_DOCS == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # To push gh-pages.
+    steps:
+      # The action below works in a checkout, and takes nothing from it but the repository.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-site
+          path: docs-site/build
+      - uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
+        with:
+          folder: docs-site/build
+          branch: gh-pages
+          clean: true

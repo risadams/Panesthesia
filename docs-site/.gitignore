@@ -1,0 +1,11 @@
+node_modules/
+.docusaurus/
+build/
+
+# Made before every build, from docs/ and the release tags.
+/internals/
+/static/practice/
+/versioned_docs/
+/versioned_sidebars/
+/versions.json
+/versions-info.json

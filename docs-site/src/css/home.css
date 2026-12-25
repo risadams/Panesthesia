@@ -1,0 +1,454 @@
+/* The front of the site (src/pages/index.js), and the three panes on it (src/components/Panes.js). */
+.home > section {
+  padding-top: 88px;
+}
+
+.home > section:last-child {
+  padding-bottom: 96px;
+}
+
+.home h2 {
+  margin: 0 0 14px;
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  letter-spacing: -0.022em;
+  line-height: 1.08;
+}
+
+.home p {
+  margin: 0;
+}
+
+.home .lede {
+  max-width: 60ch;
+  color: var(--ink-soft);
+  font-size: 1.22rem;
+  line-height: 1.5;
+}
+
+.home > .opening {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 32px 64px;
+  align-items: end;
+  padding-top: 64px;
+}
+
+.opening h1 {
+  margin: 0;
+  font-size: clamp(2.9rem, 5.9vw, 5.25rem);
+  letter-spacing: -0.032em;
+  line-height: 1.02;
+}
+
+/* A pane too narrow for its words, drawn as the app draws one. */
+.breaks {
+  position: relative;
+  display: inline-block;
+  padding: 0 0.12em 0.06em;
+  white-space: nowrap;
+}
+
+.breaks::before {
+  content: '';
+  position: absolute;
+  inset: 0.06em 0.62em -0.04em 0;
+  border: 3px dashed var(--wrong);
+  pointer-events: none;
+}
+
+.opening__side {
+  display: grid;
+  gap: 22px;
+  font-size: 1.22rem;
+  line-height: 1.5;
+}
+
+.opening__state {
+  color: var(--ink-quiet);
+  font-size: 1rem;
+}
+
+/* ─── The panes ─────────────────────────────────────── */
+/* The app's canvas, with its dots. */
+.home > .stage {
+  margin-top: 52px;
+  padding: 44px 0 36px;
+  overflow-x: clip; /* The last pane's dot reaches past the edge of a phone. */
+  border-block: 1px solid var(--line);
+  background: radial-gradient(circle, var(--line) 1px, transparent 1.4px) 0 0 / 22px 22px, var(--paper);
+}
+
+.panes {
+  container-type: inline-size;
+}
+
+/* --u is how much of the window one of the page's own pixels gets. */
+.panes__row {
+  --all: 2490;
+  --u: calc((100cqw - 64px) / var(--all));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pane {
+  flex: none;
+  width: calc(var(--w) * var(--u) + 2px);
+  margin: 0;
+}
+
+.pane figcaption {
+  margin-bottom: 4px;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pane figcaption span {
+  margin-left: 4px;
+  color: var(--ink-quiet);
+  font: 0.75rem var(--font-mono);
+}
+
+.pane__box {
+  position: relative;
+  box-sizing: content-box;
+  width: calc(var(--now) * var(--u));
+  border: 1px solid var(--edge);
+}
+
+.pane--sideways .pane__box {
+  outline: 3px dashed var(--wrong);
+  outline-offset: -2px;
+}
+
+.pane__ruler {
+  position: relative;
+  height: 20px;
+  border-bottom: 1px solid var(--edge);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(100 * var(--u) - 1px), var(--edge) 0 calc(100 * var(--u))) 0 100% / 100% 8px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 calc(20 * var(--u) - 1px), var(--edge) 0 calc(20 * var(--u))) 0 100% / 100% 4px no-repeat,
+    var(--paper-warm);
+}
+
+.pane__ruler b {
+  position: absolute;
+  top: 0;
+  left: calc(var(--at) * var(--u) - 1px);
+  padding: 4px 4px 4px 5px;
+  background: var(--teal);
+  color: var(--on-teal);
+  font: 0.75rem/0.75rem var(--font-mono);
+}
+
+.pane__dot {
+  position: absolute;
+  top: -3px;
+  right: -14px;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: radial-gradient(circle, var(--rose) 6.5px, transparent 7.2px);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.pane__dot:hover,
+.pane__dot:active {
+  background: radial-gradient(circle, var(--rose) 8.5px, transparent 9.2px);
+}
+
+.pane__hint {
+  position: absolute;
+  top: -27px;
+  right: -46px;
+  transform: rotate(-6deg);
+}
+
+.pane__page {
+  position: relative;
+  height: calc(var(--h) * var(--u));
+  overflow: hidden;
+  background: #fffdf6; /* The shop's own. */
+}
+
+.pane__page iframe,
+.pane__over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+}
+
+.panes--held iframe {
+  pointer-events: none;
+}
+
+.pane__over {
+  pointer-events: none;
+}
+
+.pane__ring,
+.pane__point {
+  position: absolute;
+  animation: appear 0.2s;
+}
+
+.pane__ring {
+  box-sizing: border-box;
+  border: calc(2px / var(--k)) solid #cb0162;
+}
+
+.pane__point {
+  width: calc(12px / var(--k));
+  height: calc(12px / var(--k));
+  margin: calc(-6px / var(--k)) 0 0 calc(-6px / var(--k));
+  border-radius: 50%;
+  background: #cb0162;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.pane__says {
+  height: 1.5rem;
+  color: var(--wrong);
+  font-size: 0.95rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.home .panes__about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 40px;
+  margin-top: 8px;
+}
+
+.panes__about span {
+  max-width: 78ch;
+}
+
+/* A finger scrolls the page, not what is in a frame. */
+@media (hover: none) {
+  .pane__page iframe {
+    pointer-events: none;
+  }
+
+  .with-pointer {
+    display: none;
+  }
+}
+
+/* ─── The tools ─────────────────────────────────────── */
+.tools {
+  display: grid;
+  grid-template-columns: minmax(260px, 350px) minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+  margin-top: 36px;
+}
+
+.tools ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tools button {
+  display: block;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: none;
+  color: var(--ink-soft);
+  font: 1rem/1.4 var(--font-serif);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tools button:hover {
+  background: var(--hover);
+}
+
+.tools button[aria-pressed='true'] {
+  border-left-color: var(--rose);
+  background: var(--paper-deep);
+}
+
+.tools strong {
+  display: block;
+  color: var(--ink);
+  font-size: 1.2rem;
+  font-weight: 500;
+}
+
+.tools figure {
+  margin: 0;
+}
+
+.tools figcaption {
+  margin-top: 12px;
+}
+
+.tools figcaption a {
+  color: var(--rose);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+/* ─── The agent ─────────────────────────────────────── */
+.home > .agent {
+  margin-top: 96px;
+  padding: 72px 0;
+  background: var(--paper-warm);
+}
+
+.agent__in {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 40px 72px;
+}
+
+.agent .theme-code-block {
+  margin: 28px 0 20px;
+}
+
+.agent__rules {
+  align-self: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent__rules li {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+
+.agent__rules li:first-child {
+  border-top: 0;
+}
+
+.agent__rules strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ─── The rest ──────────────────────────────────────── */
+.never {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 64px;
+  margin: 24px 0 28px;
+}
+
+.never div {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+.never dt {
+  font-size: 1.3rem;
+  font-weight: 500;
+}
+
+.never dd {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+}
+
+.home > .build {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 32px 64px;
+  align-items: center;
+}
+
+.build .buttons {
+  margin-top: 24px;
+}
+
+.build .theme-code-block {
+  margin: 0;
+}
+
+@media (max-width: 996px) {
+  .home > .opening,
+  .tools,
+  .agent__in,
+  .home > .build {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home > .opening {
+    padding-top: 44px;
+  }
+
+  /* The picture stays under the names of the tools, which say less here. */
+  .tools__list {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .tools button {
+    min-height: 44px;
+    border-bottom: 3px solid transparent;
+    border-left: 0;
+  }
+
+  .tools button[aria-pressed='true'] {
+    border-bottom-color: var(--rose);
+  }
+
+  .tools button span {
+    display: none;
+  }
+
+  .tools {
+    gap: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .home > section {
+    padding-top: 60px;
+  }
+
+  .home > .stage {
+    margin-top: 36px;
+    padding: 32px 0 28px;
+  }
+
+  /* The laptop would leave the other two too small to see. */
+  .panes__row {
+    --all: 1210;
+    --u: calc((100cqw - 32px) / var(--all));
+  }
+
+  .pane:nth-child(3) {
+    display: none;
+  }
+
+  .pane__hint {
+    right: -6px;
+  }
+
+  .never {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
