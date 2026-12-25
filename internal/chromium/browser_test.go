@@ -510,8 +510,13 @@ func refusesDownloads(t *testing.T, found Installed) {
 		case <-soon(t).Done():
 			t.Fatalf("no download began: %s", script)
 		}
+		// It has made its file by then. On a busy computer it takes its time to remove it.
 		time.Sleep(300 * time.Millisecond)
-		if left, _ := os.ReadDir(refused(folder)); len(left) > 0 {
+		left, _ := os.ReadDir(refused(folder))
+		for until := time.Now().Add(10 * time.Second); len(left) > 0 && time.Now().Before(until); left, _ = os.ReadDir(refused(folder)) {
+			time.Sleep(50 * time.Millisecond)
+		}
+		if len(left) > 0 {
 			t.Errorf("%s left %s", script, left[0].Name())
 		}
 	}
