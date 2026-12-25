@@ -69,7 +69,7 @@ A Go backend starts Chromium, drives it over the DevTools protocol and streams e
 
 ## Docs
 
-[The docs](docs/README.md) say how to use every part of it, with walkthroughs on [a practice site](docs/practice/) that's broken on purpose. They're also a website, which [docs-site](docs-site/) builds. To see it on your own computer:
+[The docs](docs/README.md) say how to use every part of it, with walkthroughs on [a practice site](docs/practice/) that's broken on purpose. They're also [a website](https://risadams.github.io/Panesthesia/), which [docs-site](docs-site/) builds. To see it on your own computer:
 
 ```sh
 cd docs-site

@@ -3,10 +3,9 @@ name: Docs
 # Builds the website from docs/ (ADR 0007). A pull request that touches the docs gets a build, so a
 # dead link or a page that's in no menu is found before merging.
 #
-# Publishing is off. It starts when the repository has a variable PUBLISH_DOCS that says true, and
-# GitHub Pages is set to the gh-pages branch. From then on a push to main publishes the site, and so
-# does a release tag, because every stable release has docs of its own on it. GitHub doesn't apply
-# the paths below to tags.
+# The site is on GitHub Pages, from the gh-pages branch. A push to main publishes it, and so does a
+# release tag, because every stable release has docs of its own on it. GitHub doesn't apply the paths
+# below to tags. Nothing is published unless the repository's variable PUBLISH_DOCS says true.
 on:
   push:
     branches: [main]

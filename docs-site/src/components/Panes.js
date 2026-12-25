@@ -200,7 +200,8 @@ export default function Panes() {
   // The frames are drawn as large as fits, and the CSS says how large that is.
   useEffect(() => {
     const read = () => {
-      const frame = frames.current[0].parentElement;
+      const frame = frames.current[0]?.parentElement;
+      if (!frame) return; // The page is being left, and the frames go before the watching ends.
       setScale(frame.getBoundingClientRect().width / Number(frame.dataset.width));
     };
     const observer = new ResizeObserver(read);
