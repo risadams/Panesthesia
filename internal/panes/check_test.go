@@ -39,6 +39,7 @@ func TestWhatAPageGetsWrong(t *testing.T) {
 			<div style="position: relative; height: 60px"><img src="/x" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%"><p style="position: relative; color: #eee">Over one beside it</p></div>
 			<p style="color: #888; filter: invert(1)">Changed after</p>`,
 		// What is scrolled out of sight is on its box all the same, and not on what lies beside that.
+		"/table": start + `<h1>Wind<br>and <b>k</b>ites</h1><table style="width: 3000px"><tr><th>Wind</th><th>What you see</th></tr><tr><td>5 mph</td><td>Leaves</td></tr></table>`,
 		"/scrolled": start + `<style>.box { overflow: auto; width: 200px; height: 40px; white-space: nowrap } .box i { display: inline-block; width: 500px } .row { display: flex; width: 900px }</style><h1>Scrolled</h1>
 			<div class="box" style="background: #000; color: #fff"><i></i><span>Light on dark</span></div>
 			<div class="box" style="background: #000; color: #fff"><div style="height: 300px"></div><p>Further down</p></div>
@@ -132,6 +133,11 @@ func TestWhatAPageGetsWrong(t *testing.T) {
 		if !slices.Equal(got, []string{"faint span#end 1.6 4.5 true"}) || one.Unsure > 0 {
 			t.Errorf("scrolled, pane %d has %v, and %d unsure", one.Pane, got, one.Unsure)
 		}
+	}
+
+	table := check("/table")[0]
+	if len(table.Findings) != 1 || table.Findings[0].Text != "Wind What you see 5 mph Leaves" || table.Headings[0].Text != "Wind and kites" {
+		t.Errorf("the words of a table are %+v, and the headings %+v", table.Findings, table.Headings)
 	}
 
 	unsure := check("/unsure")[0]

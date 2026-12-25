@@ -859,6 +859,25 @@
   }
   const plain = (text, most) => text.replace(/\s+/g, ' ').trim().slice(0, most)
 
+  /** The words of an element, with a space where one line, block or cell ends and the next begins. */
+  function wordsOf(element, most) {
+    const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+    const runsOn = (part) => part !== element && /^(inline|contents)$/.test(getComputedStyle(part).display)
+    let [words, last] = ['', element]
+    while (words.length < most * 2 && walker.nextNode()) {
+      const { currentNode } = walker
+      if (currentNode.localName === 'br') words += ' '
+      if (currentNode.nodeType !== Node.TEXT_NODE) continue
+      const text = currentNode.data.replace(/\s+/g, ' ')
+      let part = currentNode.parentElement
+      while (text !== ' ' && runsOn(part)) part = part.parentElement
+      if (text !== ' ' && part !== last) words += ' '
+      if (text !== ' ') last = part
+      words += text
+    }
+    return plain(words, most)
+  }
+
   function read(selector, room) {
     const root = document.documentElement
     const scroller = document.scrollingElement ?? root
@@ -1260,6 +1279,8 @@
     return own.map(({ id }, at) => ({ id, rules: rulesOf(made[at], true) }))
   }
 
+  let restyled = 0
+
   /**
    * Loads the site's own stylesheets again, and leaves the page as it is. Says no if some of its CSS
    * comes in a way that this wouldn't reach, and then the whole page has to be loaded.
@@ -1287,6 +1308,11 @@
     }
     const swapped = own.map((link) => {
       const next = link.cloneNode()
+      // The browser's inspector keeps the text of a stylesheet that was changed by its address, and would
+      // take the old one for the new. What follows a # makes it another, and no server is told of it.
+      const address = new URL(link.href)
+      address.hash = `again-${++restyled}`
+      next.href = address.href
       const loaded = new Promise((done) => ['load', 'error'].forEach((kind) => next.addEventListener(kind, () => done(kind === 'load'), { once: true })))
       link.after(next)
       return loaded.then((well) => {
@@ -1388,7 +1414,7 @@
       counts[kind] = (counts[kind] ?? 0) + 1
       if (counts[kind] > each) return void left++
       // What is typed in a field isn't told, and the text of a large part says nothing.
-      const text = /^(input|textarea|select)$/.test(element.localName) || element.querySelector('script, style') ? '' : plain(element.textContent, 80)
+      const text = /^(input|textarea|select)$/.test(element.localName) || element.querySelector('script, style') ? '' : wordsOf(element, 80)
       findings.push({ kind, layer: numberOf(element), name: naming(element), text, a, b, bad })
     }
 
@@ -1463,7 +1489,7 @@
         if (words?.length > 0) texts.push({ element, at: words[0], style })
         const level = /^h[1-6]$/.test(element.localName) && !element.role ? Number(element.localName[1]) : element.role === 'heading' ? Number(element.ariaLevel) || 2 : 0
         if (level && !unheard(element)) {
-          const text = plain(element.textContent || [...element.querySelectorAll('img[alt]')].map(({ alt }) => alt).join(' '), 200)
+          const text = wordsOf(element, 200) || plain([...element.querySelectorAll('img[alt]')].map(({ alt }) => alt).join(' '), 200)
           if (!text) find('empty', element, level)
           else {
             const skips = level > before + 1
@@ -1633,7 +1659,7 @@
             if (all.has(address)) {
               if (all.get(address).layers.length < EACH) all.get(address).layers.push(numberOf(element))
             } else if (all.size >= MOST) left++
-            else all.set(address, { address, problem: to === null ? 'address' : here ? 'part' : '', layers: [numberOf(element)], name: naming(element), text: plain(element.textContent, 80) })
+            else all.set(address, { address, problem: to === null ? 'address' : here ? 'part' : '', layers: [numberOf(element)], name: naming(element), text: wordsOf(element, 80) })
           }
         }
       }

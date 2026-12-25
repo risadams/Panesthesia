@@ -136,3 +136,83 @@ func TestThePanesLoadWhenFilesChange(t *testing.T) {
 		t.Error("a folder that isn't there is watched")
 	}
 }
+
+func TestAChangedRuleIsChangedInAFileThatWasSaved(t *testing.T) {
+	ctx, s, _ := running(t)
+	folder := t.TempDir()
+	write := func(css string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(folder, "shop.css"), []byte(css), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const css = "* { margin: 0 }\nh1 { height: 40px }\n"
+	write(css)
+	if err := os.WriteFile(filepath.Join(folder, "index.html"), []byte(`<!doctype html><link rel="stylesheet" href="shop.css"><h1>One</h1>`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.FileServer(http.Dir(folder)))
+	defer server.Close()
+	told := make(chan Watched, 10)
+	s.tell.Watched = func(watched Watched) { told <- watched }
+	if _, err := s.Open(ctx, server.URL); err != nil {
+		t.Fatal(err)
+	}
+	s.Settle(ctx)
+	if _, err := s.watchFolder(ctx, folder); err != nil {
+		t.Fatal(err)
+	}
+	rules := func() string {
+		t.Helper()
+		all, err := s.Rules(ctx, 4)
+		if err != nil {
+			t.Fatal(err)
+		}
+		said := []string{}
+		for _, one := range all {
+			said = append(said, fmt.Sprintf("%s:%d %s %v", one.File, one.Line, one.Selector, one.Declarations))
+		}
+		return strings.Join(said, ", ")
+	}
+	if got, err := s.Point(ctx, 4, 20, 20, true); err != nil || got.Name != "h1" {
+		t.Fatalf("%+v, %v", got, err)
+	}
+	all, err := s.Rules(ctx, 4)
+	if err != nil || len(all) != 2 {
+		t.Fatalf("%+v, %v", all, err)
+	}
+	if err := s.Edit(ctx, 4, all[0].Where, Change{Line: -1, Text: "width: 200px"}); err != nil {
+		t.Fatal(err)
+	}
+	for len(told) > 0 {
+		<-told
+	}
+	looks := "[getComputedStyle(document.querySelector('h1')).width, getComputedStyle(document.querySelector('h1')).color].join(' ')"
+	// The file is saved with other rules in it, and the change is still in the panes and in the list.
+	for _, color := range []string{"rgb(1, 1, 1)", "rgb(2, 2, 2)"} {
+		write(css + "h1 { color: " + color + " }\n")
+		select {
+		case <-told:
+		case <-time.After(15 * time.Second):
+			t.Fatal("nothing was told")
+		}
+		want := "shop.css:3 h1 [{color " + color + " false false}], shop.css:2 h1 [{height 40px false false} {width 200px false false}], shop.css:1 * [{margin 0 false false}]"
+		if got := rules(); got != want {
+			t.Errorf("the rules are %s", got)
+		}
+		for _, id := range []int{1, 4} {
+			if got := ask(ctx, t, s, id, looks); got != `"200px `+color+`"` {
+				t.Errorf("pane %d has %s", id, got)
+			}
+		}
+	}
+	if err := s.Revert(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := rules(); !strings.Contains(got, "shop.css:2 h1 [{height 40px false false}],") || !strings.HasPrefix(got, "shop.css:3 ") {
+		t.Errorf("put back, the rules are %s", got)
+	}
+	if got := ask(ctx, t, s, 4, looks); got != `"1024px rgb(2, 2, 2)"` {
+		t.Errorf("put back, it has %s", got)
+	}
+}
