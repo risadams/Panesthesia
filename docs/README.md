@@ -12,4 +12,4 @@
 - [The brand](BRAND.md): colours, type and words
 - [Decisions](adr/), each with its reasons, and the [research](research/) behind them
 
-The same pages are a website, which [docs-site](../docs-site) builds.
+The same pages are [a website](https://risadams.github.io/Panesthesia/), which [docs-site](../docs-site) builds.

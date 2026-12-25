@@ -69,7 +69,7 @@ tasks:
       - sh: '[ -d frontend/dist ]'
         msg: |
           frontend/dist isn't there yet, and the Go code embeds it. Run `wails3 build` once, or
-          build the frontend by hand as the README shows.
+          build the frontend by hand: `npm run build` in frontend.
     cmds:
       - go test -p 1 -parallel {{.SHARE}} {{.PKG}}
 

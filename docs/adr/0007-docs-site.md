@@ -15,7 +15,7 @@ The app has grown a dozen tools, and the README can't explain them all. People a
 - **The search runs in the browser,** with an index made by Pagefind. The site has no analytics, no cookies and no fonts from elsewhere.
 - **The front page shows the practice site in three frames that follow each other.** The walkthroughs use the same site, and it's broken on purpose.
 - **The pictures are taken by a script** that drives the real app, in a light and a dark window.
-- **Publishing is off until the maintainer turns it on,** with a repository variable. Every change to the docs is built before it's merged.
+- **[The site](https://risadams.github.io/Panesthesia/) is on GitHub Pages.** A change to the docs is built before it's merged, and published after. The repository variable `PUBLISH_DOCS` says whether changes are published.
 
 ## Consequences
 
