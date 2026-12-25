@@ -81,6 +81,9 @@ func (s *Service) Follow(ctx context.Context, address string) (Followed, error) 
 	}
 	limited, cancel := context.WithTimeout(ctx, follows)
 	defer cancel()
+	if _, status, own := s.served.ask(limited, address, 0); own && status != 0 {
+		return Followed{Status: status}, nil
+	}
 	got, err := stranger.request(limited, address, true)
 	switch {
 	case ctx.Err() != nil:
