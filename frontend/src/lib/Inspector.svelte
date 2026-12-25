@@ -15,6 +15,8 @@
     element?: Element
     /** The rules that were changed. */
     changes: Changed[]
+    /** How often a file of the site was saved. */
+    saves: number
     /** Does something, and says so if it fails. */
     attempt: (work: Promise<unknown>) => void
     /** Whether the page's elements are shown as a tree. */
@@ -27,7 +29,7 @@
     close: () => void
   }
 
-  const { panes, used, element, changes, attempt, layered, layer, aiming, aim, pick, close }: Props = $props()
+  const { panes, used, element, changes, saves, attempt, layered, layer, aiming, aim, pick, close }: Props = $props()
 
   const PROBLEMS: Record<string, string> = {
     missing: 'Not in this pane',
@@ -126,7 +128,7 @@
     {#if shape}
       <section aria-label="Its CSS">
         <h3>Its CSS <span class="number">{paneOf(shape.pane)?.width}</span></h3>
-        <Rules pane={shape.pane} stamp="{stamp} {undone}" {attempt} />
+        <Rules pane={shape.pane} stamp="{stamp} {undone} {saves}" {attempt} />
       </section>
     {/if}
 

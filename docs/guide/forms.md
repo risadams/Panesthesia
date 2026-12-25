@@ -2,7 +2,7 @@
 
 ## Fill a form in
 
-Press <kbd>Ctrl</kbd>+<kbd>K</kbd>, type "fill" and choose:
+Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>, type "fill" and choose:
 
 | | What it puts in |
 |---|---|
@@ -34,6 +34,6 @@ When a page asks for a file, you choose a sample that the app makes on the spot.
 
 Pictures and PDFs open as what they are. For rarer types only the name is right, and the app says so.
 
-To drop one on a page, press <kbd>Ctrl</kbd>+<kbd>K</kbd>, type "drop", and press where it should land.
+To drop one on a page, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>, type "drop", and press where it should land.
 
 A page never gets a file of yours. There's no way to choose one, and dragging one onto a pane does nothing.

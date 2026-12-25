@@ -311,6 +311,10 @@
   function say(what: string) {
     said = what
   }
+  /** Takes back what no longer holds, if it is still there. */
+  function unsay(what: string) {
+    if (said === what) said = ''
+  }
 
   // One pane can have the canvas to itself. The others sleep until all are shown again.
   let focus = $state<number>()
@@ -386,10 +390,12 @@
 
   // A folder whose changes load the pages again.
   let watched = $state.raw<Watched>()
+  let saves = $state(0) // How often something in it was saved. A rule may be another since.
   const folder = $derived(watched?.folder.split(/[\\/]/).findLast(Boolean) ?? '')
   $effect(() =>
     Events.On('watched', ({ data }) => {
       watched = data
+      saves++
       if (data.problem) problem = reason(data.problem)
       else say(`${(data.changed ?? []).join(', ')}${data.more > 0 ? ` and ${data.more} more` : ''} changed, so the ${data.styles ? 'styles' : 'pages'} loaded again.`)
     }),
@@ -425,7 +431,12 @@
   $effect(() => Events.On('tipped', ({ data }) => void (tip = data)))
 
   let question = $state.raw<Question>()
-  $effect(() => Events.On('questioned', ({ data }) => void (question = data.kind ? data : undefined)))
+  $effect(() =>
+    Events.On('questioned', ({ data }) => {
+      question = data.kind ? data : undefined
+      if (question?.files) unsay(filled)
+    }),
+  )
 
   let agent = $state.raw<State>()
   /** How tall the canvas's toolbar is. It takes two rows when there is little room. */
@@ -499,16 +510,21 @@
     const { fields, files, panes: many, refused } = await Panes.Fill(id, kind)
     const count = (what: number, one: string) => `${what} ${one}${what === 1 ? '' : 's'}`
     const names = refused ?? []
-    say(
-      [
-        `${kind === 'empty' ? 'Emptied' : 'Filled in'} ${count(fields, 'field')} in ${count(many, 'pane')}${kind === 'wrong' ? ', with mistakes' : ''}.`,
-        names.length > 0 && `Not accepted: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}.`,
-        files > 0 && kind !== 'empty' && `Press ${files === 1 ? 'the file field' : 'a file field'} to give it a sample.`,
-      ]
-        .filter(Boolean)
-        .join(' '),
-    )
+    filled = [
+      `${kind === 'empty' ? 'Emptied' : 'Filled in'} ${count(fields, 'field')} in ${count(many, 'pane')}${kind === 'wrong' ? ', with mistakes' : ''}.`,
+      names.length > 0 && `Not accepted: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}.`,
+      files > 0 && kind !== 'empty' && `Press ${files === 1 ? 'the file field' : 'a file field'} to give it a sample.`,
+    ]
+      .filter(Boolean)
+      .join(' ')
+    say(filled)
   }
+  // It is of one form, and says what to press there.
+  let filled = $state('')
+  $effect(() => {
+    void place?.address
+    untrack(() => unsay(filled))
+  })
 
   // The tree of the page's elements goes with the inspector, unless it was closed.
   const LAYERS = 'layers'
@@ -1124,7 +1140,7 @@
       </main>
     </div>
     {#if inspects}
-      <Inspector panes={shown} {used} element={picked} {changes} {attempt} {layered} {layer} {aiming} {aim} {pick} close={() => inspect(false)} />
+      <Inspector panes={shown} {used} element={picked} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {pick} close={() => inspect(false)} />
     {/if}
   </div>
 

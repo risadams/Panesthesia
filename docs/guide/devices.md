@@ -17,7 +17,7 @@ Press the sliders in a pane's caption.
 | Says it is | The browser name the page is given: Chrome or Edge as installed, Safari on an iPhone, an iPad or a Mac, or Chrome on Android. It loads again |
 | Moves with the others | Whether it [follows the other panes](moving-together.md) |
 
-The moon in a wide pane's caption turns its page dark in one press. To change them all at once, press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type "every pane".
+The moon in a wide pane's caption turns its page dark in one press. To change them all at once, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> and type "every pane".
 
 ## What it can't tell you
 

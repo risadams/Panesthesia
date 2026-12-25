@@ -23,7 +23,7 @@ A number on Build is how many rules you've changed. A number on Debug is how man
 
 Type an address and press <kbd>Enter</kbd>. The field offers the last ten you opened. The arrows beside it go back and forward in every pane, and the button at its end opens the page in your everyday browser.
 
-**Find a tool** opens a list of everything the app can do. Press <kbd>Ctrl</kbd>+<kbd>K</kbd>, type a word for what you want, and press <kbd>Enter</kbd>. If you only remember one thing from this page, make it that one.
+**Find a tool** opens a list of everything the app can do. Press <kbd>Ctrl</kbd>+<kbd>K</kbd>, type a word for what you want, and press <kbd>Enter</kbd>. If a page has the keyboard, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> does the same. If you only remember one thing from this page, make it that one.
 
 ![Find a tool, with "fill" typed in it and the ways to fill in a form listed first](../img/find-a-tool-light.webp#gh-light-mode-only)
 ![Find a tool, with "fill" typed in it and the ways to fill in a form listed first](../img/find-a-tool-dark.webp#gh-dark-mode-only)

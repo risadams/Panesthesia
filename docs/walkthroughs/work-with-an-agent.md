@@ -18,7 +18,7 @@ If you use Claude Code, it can look at the panes instead of guessing from your s
 ![The Agent panel, with a change that Claude Code is trying, and the buttons to keep or undo it](../img/agent-light.webp#gh-light-mode-only)
 ![The Agent panel, with a change that Claude Code is trying, and the buttons to keep or undo it](../img/agent-dark.webp#gh-dark-mode-only)
 
-5. Press **Keep** or **Undo** beside the change. The agent can see which you chose. If you kept it, ask it to write the change into `style.css`, which it does in its own way and under its own rules.
+5. Press **Keep** or **Undo** beside the change. The agent can see which you chose. If you kept it, ask it to write the change into `style.css`, which it does in its own way and under its own rules. Then press **Undo**, since the file has it now.
 6. Press **Stop the agent** when you're done.
 
 The agent asks you before it presses or types anything on a site, and before it opens a site that no pane is on. [Agent](../guide/agent.md) has the whole list of what it can do.

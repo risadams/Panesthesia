@@ -91,6 +91,9 @@ test('the rules are read again when the element looks different, and not when it
   await expect(page.locator('main .outline')).toHaveCount(2)
   await say(page, 'shaped', shape(1, '20px'))
   await expect.poll(read).toBe(before + 1)
+  // A file that was saved can have other rules that look the same.
+  await say(page, 'watched', { folder: 'C:\\bakery', changed: ['shop.css'], more: 0, styles: true, problem: '' })
+  await expect.poll(read).toBe(before + 2)
 })
 
 test('what was changed is listed, undone, and said by the tool', async ({ page, open }) => {
