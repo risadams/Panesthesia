@@ -1454,7 +1454,7 @@
         if (outside(box)) {
           find('wide', element, Math.round(box.width), room.room)
           around = true
-        } else if (words?.some(outside)) find('wide', element, Math.round(Math.max(...words.map(({ width }) => width))), room.room)
+        } else if (style.overflowX === 'visible' && words?.some(outside)) find('wide', element, Math.round(Math.max(...words.map(({ width }) => width))), room.room)
       }
       if (!root && style.overflowX !== 'visible') around = true
 
@@ -1497,18 +1497,30 @@
     const canvas = blank()
     for (const { element, at, style } of texts) {
       if (off(element) || unseen(element)) continue
-      const [x, y] = [at.left + at.width / 2, at.top + at.height / 2]
+      // Where the words are, and then where they'd be seen, for each box around them that they are
+      // scrolled out of or cut off by. What is outside such a box is beside them only there.
+      const places = [{ x: at.left + at.width / 2, y: at.top + at.height / 2, past: null }]
       if (at.right + scrollX < 0 || at.bottom + scrollY < 0) continue
       let words = ink(style.webkitTextFillColor)
       if (words[3] === 0) continue
       let ground = [0, 0, 0, 0]
       let whole = null // The first around it with nothing to be seen through it.
       let sure = true
+      let loose = '' // How what is placed is let out of the boxes around it, until the one it is placed in.
       for (let one = element; one && sure; one = above(one)) {
         const here = looksOf(one)
         if (here.odd) sure = false
         // One that is placed somewhere else isn't behind it. The page's own goes everywhere.
         const root = one === one.ownerDocument.body || one === one.ownerDocument.documentElement
+        const { position, overflowX, transform } = here.style
+        if (transform !== 'none' || (loose === 'absolute' && position !== 'static')) loose = ''
+        let { x, y } = places.at(-1)
+        if (!loose && !root && one.ownerDocument === element.ownerDocument && overflowX !== 'visible' && !holds(here.box, x, y)) {
+          const within = (from, to, where) => Math.min(Math.max(where, from + 1), to - 1)
+          ;[x, y] = [within(here.box.left, here.box.right, x), within(here.box.top, here.box.bottom, y)]
+          places.push({ x, y, past: one })
+        }
+        if (/absolute|fixed/.test(position)) loose = position
         if (!whole && (root || one.ownerDocument !== element.ownerDocument || holds(here.box, x, y))) {
           if (here.picture) sure = false
           ground = over(ground, here.ground)
@@ -1518,8 +1530,8 @@
         if (here.opacity < 1) [words, ground] = [words, ground].map((colour) => colour.map((part) => part * here.opacity))
       }
       // Something that isn't around it may lie behind it all the same.
-      sure &&= !painted.get(Math.floor(y / ROW))?.some(({ element: one, box }) =>
-        holds(box, x, y) && one.ownerDocument === element.ownerDocument && !one.contains(element) && !element.contains(one) && (!whole || whole.contains(one)))
+      sure &&= !places.some(({ x, y, past }, i) => painted.get(Math.floor(y / ROW))?.some(({ element: one, box }) =>
+        holds(box, x, y) && !past?.contains(one) && (places[i + 1]?.past.contains(one) ?? true) && one.ownerDocument === element.ownerDocument && !one.contains(element) && !element.contains(one) && (!whole || whole.contains(one))))
       if (!sure) {
         unsure++
         continue
