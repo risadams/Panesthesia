@@ -1,0 +1,261 @@
+/* The practice site. It has faults on purpose, which the walkthroughs in ../walkthroughs find. */
+:root {
+  --sky: #17324d;
+  --sun: #f2b632;
+  --air: #dcebf0;
+  --cloth: #fffdf6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--cloth);
+  color: var(--sky);
+  font: 17px/1.5 'Segoe UI', system-ui, sans-serif;
+}
+
+header,
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding: 12px 20px;
+}
+
+header nav {
+  display: flex;
+}
+
+header nav a {
+  padding: 10px 12px;
+}
+
+a {
+  color: inherit;
+}
+
+.name {
+  padding: 8px 0;
+  font-size: 22px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 38px;
+}
+
+h2 {
+  margin: 0 0 20px;
+  font-size: 28px;
+}
+
+.button {
+  display: inline-block;
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--sky);
+  color: var(--cloth);
+  font: 600 16px/22px 'Segoe UI', system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+main > section,
+main > h1,
+main > form {
+  padding: 32px 20px;
+}
+
+main > h1 {
+  padding-bottom: 0;
+}
+
+.hero {
+  display: grid;
+  gap: 24px;
+  background: var(--air);
+}
+
+.hero p {
+  max-width: 46ch;
+}
+
+.hero img {
+  justify-self: center;
+  transform: rotate(14deg);
+}
+
+.kites {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kites li {
+  padding: 20px;
+  background: var(--air);
+}
+
+.kites img {
+  display: block;
+  height: 150px;
+  margin: 0 auto 16px;
+}
+
+.kites h3 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.kites p {
+  margin: 6px 0;
+}
+
+.price {
+  font-weight: 700;
+}
+
+/* Fault: the table is wider than a phone. */
+table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #b9cdd6;
+  text-align: left;
+}
+
+/* Fault: too faint to read. */
+.hint {
+  color: #b3bcc2;
+}
+
+footer {
+  background: var(--sky);
+  color: var(--cloth);
+}
+
+/* Fault: too small for a finger. */
+.mail {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 12px;
+  border-radius: 50%;
+  background: var(--sun);
+  color: var(--sky);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+form {
+  display: grid;
+  gap: 18px;
+}
+
+label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 12px;
+  border: 1px solid #6d8797;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+:user-invalid {
+  border: 2px solid #b3261e;
+}
+
+form .button {
+  justify-self: start;
+}
+
+@media (min-width: 600px) {
+  .hero {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+
+  .hero img {
+    margin-right: 40px;
+  }
+
+  .kites {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  form {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  form .wide {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1000px) {
+  header,
+  footer,
+  main > section,
+  main > h1,
+  main > form {
+    padding-right: 64px;
+    padding-left: 64px;
+  }
+
+  h1 {
+    font-size: 60px;
+  }
+
+  .hero {
+    padding-top: 64px;
+    padding-bottom: 64px;
+  }
+
+  .hero h1 {
+    max-width: 14ch;
+  }
+
+  .hero img {
+    height: 300px;
+    width: auto;
+    margin-right: 120px;
+  }
+
+  .kites {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

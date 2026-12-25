@@ -1,0 +1,1 @@
+"use strict";(globalThis.webpackChunkpanesthesia_docs||=[]).push([[9092],{132(s){s.exports=JSON.parse('{"name":"docusaurus-plugin-content-docs","id":"internals"}')}}]);

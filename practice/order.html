@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Order a kite - Loft & Line</title>
+    <meta name="description" content="Pick a shape, tell us where you fly, and we'll sew it.">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="name" href="index.html">Loft &amp; Line</a>
+      <nav aria-label="Site">
+        <a href="index.html#kites">Kites</a>
+        <a href="index.html#wind">Wind</a>
+        <a href="order.html">Order</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Order a kite</h1>
+      <form>
+        <label>Name <input name="name" autocomplete="name" required></label>
+        <label>Email <input type="email" name="email" autocomplete="email" required></label>
+        <label>Street address <input name="address" autocomplete="street-address" required></label>
+        <label>ZIP code <input name="zip" autocomplete="postal-code" pattern="[0-9]{5}" required></label>
+        <label>Kite
+          <select name="kite" required>
+            <option value="">Choose one</option>
+            <option>Diamond</option>
+            <option>Delta</option>
+            <option>Box</option>
+            <option>Sled</option>
+          </select>
+        </label>
+        <label>How many <input type="number" name="count" min="1" max="4" required></label>
+        <label>Ready by <input type="date" name="day" required></label>
+        <label>A picture of where you fly <input type="file" name="place" accept="image/*"></label>
+        <label class="wide">Anything else <textarea name="note" rows="3"></textarea></label>
+        <button class="button">Send the order</button>
+      </form>
+    </main>
+    <script>
+      // Nothing is sent anywhere. It says what it would have sent, in the console.
+      document.querySelector('form').addEventListener('submit', (event) => {
+        event.preventDefault()
+        console.log('Order for ' + event.target.elements.name.value)
+      })
+    </script>
+    <footer>
+      <p>Loft &amp; Line, a kite shop that doesn't exist.</p>
+      <p class="find">
+        <a href="spring.html">Spring kites</a>
+        <a class="mail" href="mailto:kites@loft.example" aria-label="Write to us">@</a>
+      </p>
+    </footer>
+  </body>
+</html>
