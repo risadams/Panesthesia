@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Try a change in every pane | Panesthesia</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://risadams.github.io/Panesthesia/img/social-card.png"><meta data-rh="true" name="twitter:image" content="https://risadams.github.io/Panesthesia/img/social-card.png"><meta data-rh="true" property="og:url" content="https://risadams.github.io/Panesthesia/docs/walkthroughs/try-a-change"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Try a change in every pane | Panesthesia"><meta data-rh="true" name="description" content="The table in the kite shop is wider than a phone. You&#x27;ll mend that in the panes, see that it works at every width, and only then change the file."><meta data-rh="true" property="og:description" content="The table in the kite shop is wider than a phone. You&#x27;ll mend that in the panes, see that it works at every width, and only then change the file."><link data-rh="true" rel="icon" href="/Panesthesia/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://risadams.github.io/Panesthesia/docs/walkthroughs/try-a-change"><link data-rh="true" rel="alternate" href="https://risadams.github.io/Panesthesia/docs/walkthroughs/try-a-change" hreflang="en"><link data-rh="true" rel="alternate" href="https://risadams.github.io/Panesthesia/docs/walkthroughs/try-a-change" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Walkthroughs","item":"https://risadams.github.io/Panesthesia/docs/walkthroughs/"},{"@type":"ListItem","position":2,"name":"Try a change in every pane","item":"https://risadams.github.io/Panesthesia/docs/walkthroughs/try-a-change"}]}</script><link rel="apple-touch-icon" href="/Panesthesia/img/apple-touch-icon.png"><link rel="stylesheet" href="/Panesthesia/assets/css/styles.28ed669f.css">
-<script src="/Panesthesia/assets/js/runtime~main.414ad72b.js" defer="defer"></script>
+<script src="/Panesthesia/assets/js/runtime~main.933da367.js" defer="defer"></script>
 <script src="/Panesthesia/assets/js/main.16f29713.js" defer="defer"></script>
 </head>
 <body>
@@ -18,18 +18,19 @@
 <p>Open the <a class="" href="/Panesthesia/docs/walkthroughs">practice site</a> and press <strong>Build</strong> in the rail.</p>
 </li>
 <li class="">
-<p>Press the table in any pane. It&#x27;s far down the page, so scroll there first. The others come along. The inspector shows its box and its size in every pane.</p>
+<p>Press the table in one of the phones. It&#x27;s far down the page, so scroll there first. The others come along. What you&#x27;ve picked is the cell under the pointer, a <code>td</code> or a <code>th</code>.</p>
 </li>
 <li class="">
-<p>Under <strong>Its CSS</strong>, find the rule for <code>table</code>. One line in it says <code>min-width: 560px</code>.</p>
+<p>In the tree on the left, press <code>table</code>, a few lines up. The inspector shows its box and its size in every pane, and its rule is the first under <strong>Its CSS</strong>. One line in it says <code>min-width: 560px</code>.</p>
 </li>
 <li class="">
 <p>Clear the box beside that line, and every pane draws the page without it. The large phone is mended. The small one still scrolls sideways, because six columns don&#x27;t fit in 390 however hard you squeeze them. Looking at one phone, you might have stopped here.</p>
 <p>Tick the box again.</p>
 </li>
 <li class="">
-<p>In the tree on the left, press <code>section#wind</code>, which holds the table. In its first rule, press <strong>Add a line</strong>, type <code>overflow-x: auto</code> and press <kbd>Enter</kbd>.</p>
+<p>In the tree, press <code>section#wind</code>, which holds the table. In its first rule, the one for <code>main &gt; section</code>, press <strong>Add a line</strong>, type <code>overflow-x: auto</code> and press <kbd>Enter</kbd>.</p>
 <p>Neither phone scrolls sideways now. The table does, inside its own section, and the wide panes haven&#x27;t changed.</p>
+<p>The rules you see are those of the pane you pressed. Had you picked the table in a wide one, the first would be a rule for 1000 and up, which no phone uses.</p>
 </li>
 </ol>
 <p><img decoding="async" loading="lazy" alt="The inspector beside three panes, with an element&amp;#39;s box, its rules and its size in each pane" src="/Panesthesia/assets/images/inspector-light-f6c0aaccccae3393dbf50eef68e3fe0e.webp#gh-light-mode-only" width="1920" height="1200" class="img_ev3q">
