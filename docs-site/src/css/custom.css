@@ -277,6 +277,15 @@ kbd {
   white-space: nowrap;
 }
 
+.keys {
+  white-space: nowrap;
+}
+
+/* So that keys on one line don't touch those on the next. */
+td:has(kbd) {
+  line-height: 1.7;
+}
+
 /* ─── Header, and the window's ruler ────────────────── */
 .top {
   position: sticky;
@@ -359,6 +368,7 @@ kbd {
 }
 
 .navbar__toggle {
+  align-items: center;
   color: var(--rail-ink);
 }
 
@@ -795,7 +805,9 @@ code {
   color: var(--plum);
 }
 
+/* A link is too faint on the ground that other code has. */
 .markdown a code {
+  background: var(--paper-warm);
   color: inherit;
 }
 
@@ -1243,6 +1255,24 @@ code {
   .tools figcaption a {
     display: inline-flex;
     align-items: center;
+  }
+
+  /* Wider to press, and no wider to look at, so the gaps beside it stay even. */
+  .breadcrumbs__link,
+  .breadcrumbs__link:any-link:hover {
+    min-width: 0;
+    margin-inline: -7px;
+    padding-inline: 7px;
+  }
+
+  /* Padding above and below a link in text moves nothing. */
+  .markdown a,
+  .home .agent p a {
+    padding-block: 4px;
+  }
+
+  .markdown td > a:only-child {
+    padding-block: 12px;
   }
 
   .find {

@@ -513,8 +513,18 @@ func (s *Service) check(ctx context.Context, asked []int) string {
 		if one.Problem != "" {
 			fmt.Fprintf(&text, "Pane %d couldn't be looked at.\n", one.Pane)
 		}
-		if one.Unsure+one.Apart+one.Left > 0 {
-			fmt.Fprintf(&text, "In pane %d, %d texts lie over something that can't be measured, %d frames are from other sites, and there was no room for %d more.\n", one.Pane, one.Unsure, one.Apart, one.Left)
+		var not []string // What wasn't looked at.
+		if one.Unsure > 0 {
+			not = append(not, fmt.Sprintf("texts over a picture or an effect: %d", one.Unsure))
+		}
+		if one.Apart > 0 {
+			not = append(not, fmt.Sprintf("frames from other sites: %d", one.Apart))
+		}
+		if one.Left > 0 {
+			not = append(not, fmt.Sprintf("findings there was no room for: %d", one.Left))
+		}
+		if len(not) > 0 {
+			fmt.Fprintf(&text, "Pane %d, not judged: %s.\n", one.Pane, strings.Join(not, ", "))
 		}
 	}
 	return text.String()

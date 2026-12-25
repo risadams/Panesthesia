@@ -66,6 +66,9 @@ func TestAnAgentPressesAndTypes(t *testing.T) {
 
 	// Looking, without being asked.
 	contains(t, fine("check", nil), "p#wide", "scroll sideways", "is a field without a label", "in panes 1, 2")
+	if said := fine("check", nil); strings.Contains(said, ": 0") {
+		t.Errorf("it was told of nothing: %s", said)
+	}
 	contains(t, fine("network", nil), "GET "+shop.URL+"/ (document): 200 in panes 1, 2, 3, 4, 5, 6", "/gone.js?… (script): 404")
 	if said := fine("network", map[string]any{"wrong": true, "panes": []int{2}}); strings.Contains(said, "document") || strings.Contains(said, "hush") || !strings.Contains(said, "404 in pane 2") {
 		t.Errorf("of what went wrong it was told %s", said)

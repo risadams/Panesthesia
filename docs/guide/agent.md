@@ -7,7 +7,7 @@ Panesthesia has no agent of its own, and never calls a model. It opens a door on
 ## Let one connect
 
 1. Press **Agent** in the rail, then **Let an agent connect**.
-2. Copy the command and run it in your project's folder. It's for Claude Code. For another agent that speaks MCP over HTTP, use the address with the token as a bearer token.
+2. Copy the command and run it in your project's folder. It's for Claude Code, which finds the panes the next time you start it there. For another agent that speaks MCP over HTTP, use the address with the token as a bearer token.
 3. Ask your agent to look at the panes.
 
 The token is new each time you turn this on, so you'll connect again then. If Claude Code says there's one already, run `claude mcp remove panesthesia` first.
