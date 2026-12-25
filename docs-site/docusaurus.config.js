@@ -4,7 +4,9 @@ const path = require('node:path');
 const { internalsGlobs, sourceFile } = require('./src/places');
 const risInk = require('./src/prism/ris-ink');
 const parseFrontMatter = require('./src/front-matter');
+const keys = require('./src/remark/keys');
 const lastChanged = require('./src/remark/last-changed');
+const pictures = require('./src/remark/pictures');
 const repoLinks = require('./src/remark/repo-links');
 
 // The released versions of the docs, newest first: every stable tag, never a release candidate.
@@ -86,7 +88,7 @@ const config = {
         routeBasePath: 'internals',
         sidebarPath: require.resolve('./sidebars-internals.js'),
         editUrl: ({ docPath }) => `${editDocs}/${sourceFile(docPath)}`,
-        beforeDefaultRemarkPlugins: [repoLinks],
+        beforeDefaultRemarkPlugins: [repoLinks, keys, [pictures, { baseUrl }]],
       },
     ],
   ],
@@ -115,7 +117,7 @@ const config = {
             version === 'current' || (version === newest && existsSync(path.join(docs, docPath)))
               ? `${editDocs}/${docPath}`
               : undefined,
-          beforeDefaultRemarkPlugins: [lastChanged, repoLinks],
+          beforeDefaultRemarkPlugins: [lastChanged, repoLinks, keys, [pictures, { baseUrl }]],
         },
         // Turning the blog on needs package.json's css-select and domutils overrides looked at
         // first: its feeds use cheerio, which doesn't work with them.
