@@ -102,8 +102,8 @@ test('asks for no pictures of a pane out of sight', async ({ page, open }) => {
 test('each pane starts on a whole pixel, or its text is blurred', async ({ page, open }) => {
   await servePictures(page, Buffer.alloc(0))
   await open(answers)
-  const starts = await page.locator('canvas').evaluateAll((all) => all.map((canvas) => canvas.getBoundingClientRect()).flatMap(({ x, y }) => [x, y]))
-  expect(starts.length).toBeGreaterThan(0)
+  await expect(page.locator('main canvas')).toHaveCount(2)
+  const starts = await page.locator('main canvas').evaluateAll((all) => all.map((canvas) => canvas.getBoundingClientRect()).flatMap(({ x, y }) => [x, y]))
   expect(starts).toEqual(starts.map(Math.round))
 })
 
