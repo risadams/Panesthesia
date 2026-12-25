@@ -135,7 +135,7 @@ func (s *Service) Behind(ctx context.Context, id int) (Found, error) {
 	both.Go(func() {
 		at := web(head.Address)
 		robots := url.URL{Scheme: at.Scheme, Host: at.Host, Path: "/robots.txt"}
-		data, status, err := stranger.fetch(ctx, robots.String(), mostRobots)
+		data, status, err := s.fetch(ctx, stranger, robots.String(), mostRobots)
 		switch {
 		case err != nil:
 		case status >= 400 && status < 500:
@@ -156,7 +156,7 @@ func (s *Service) linked(ctx context.Context, stranger *clipboard, address strin
 	if web(address) == nil {
 		return Linked{Problem: "missing"}
 	}
-	data, status, err := stranger.fetch(ctx, address, mostPicture)
+	data, status, err := s.fetch(ctx, stranger, address, mostPicture)
 	got := Linked{Status: status, Size: len(data)}
 	switch {
 	case errors.Is(err, errTooLarge):
@@ -236,6 +236,18 @@ func (c *clipboard) enough(of resource) {
 	if of.Stream != "" {
 		_ = c.page.Send("IO.close", map[string]any{"handle": of.Stream})
 	}
+}
+
+// fetch returns what is at an address, which may be of a folder that is open as a site.
+func (s *Service) fetch(ctx context.Context, stranger *clipboard, address string, most int) (data []byte, status int, err error) {
+	data, status, own := s.served.ask(ctx, address, most)
+	switch {
+	case !own || status == 0:
+		return stranger.fetch(ctx, address, most)
+	case len(data) > most:
+		return nil, status, errTooLarge
+	}
+	return data, status, nil
 }
 
 // fetch has the browser fetch an address, and returns what the server answered.

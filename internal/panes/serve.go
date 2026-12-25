@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"mime"
 	"net"
@@ -117,6 +118,34 @@ func (f *served) again(address string) (string, error) {
 	}
 	at.Host = net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
 	return at.String(), nil
+}
+
+// ask returns what a folder that is a site now has at an address, or false if the address is of no such
+// folder. The browser can't be asked: its page for that is of no site, and a folder turns away what comes
+// from another.
+func (f *served) ask(ctx context.Context, address string, most int) (data []byte, status int, is bool) {
+	at := web(address)
+	if at == nil || at.Scheme != "http" || at.Hostname() != "127.0.0.1" {
+		return nil, 0, false
+	}
+	f.mu.Lock()
+	is = slices.ContainsFunc(f.all, func(one servedFolder) bool { return strconv.Itoa(one.Port) == at.Port() && f.going[one.Folder] != nil })
+	f.mu.Unlock()
+	if !is {
+		return nil, 0, false
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return nil, 0, true
+	}
+	answer, err := (&http.Client{Transport: &http.Transport{DisableKeepAlives: true}}).Do(request)
+	if err != nil {
+		return nil, 0, true
+	}
+	defer func() { _ = answer.Body.Close() }()
+	// One more than fits tells a file that is too large.
+	data, _ = io.ReadAll(io.LimitReader(answer.Body, int64(most)+1))
+	return data, answer.StatusCode, true
 }
 
 func (f *served) close() {

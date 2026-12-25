@@ -1,7 +1,10 @@
 package panes
 
 import (
+	"bytes"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"net"
 	"net/http"
@@ -95,6 +98,32 @@ func TestAFolderIsOpened(t *testing.T) {
 	}
 	s = next
 	seen("About us rgb(0, 0, 0)")
+}
+
+// The folder turns away other sites, and the app's own checks come from none.
+func TestAFoldersLinksAndPictureAreChecked(t *testing.T) {
+	ctx, s, _ := running(t)
+	var card bytes.Buffer
+	if err := png.Encode(&card, image.NewRGBA(image.Rect(0, 0, 1200, 630))); err != nil {
+		t.Fatal(err)
+	}
+	site := folderOf(t,
+		"index.html", `<meta property="og:image" content="/card.png"><a href="about">About</a><a href="gone">Gone</a>`,
+		"about.html", "About", "card.png", card.String(), "robots.txt", "User-agent: *\nDisallow: /", ".env", "secret")
+	at, err := s.Open(ctx, site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Settle(ctx)
+	for page, want := range map[string]int{"about": 200, "about.html": 200, "gone": 404, ".env": 404} {
+		if got, err := s.Follow(ctx, at+page); err != nil || got != (Followed{Status: want}) {
+			t.Errorf("%s: %+v, %v", page, got, err)
+		}
+	}
+	found, err := s.Behind(ctx, 1)
+	if err != nil || found.Picture.Width != 1200 || found.Picture.Height != 630 || found.Robots != "closed" {
+		t.Errorf("%d × %d, robots %s, %v", found.Picture.Width, found.Picture.Height, found.Robots, err)
+	}
 }
 
 func TestAFolderKeepsItsAddress(t *testing.T) {
