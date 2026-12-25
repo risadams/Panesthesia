@@ -380,8 +380,30 @@ kbd {
   background: var(--rail);
 }
 
+.navbar-sidebar__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The ruler stays above the open menu, so the menu starts below it. */
+.navbar-sidebar__items {
+  margin-top: var(--ruler);
+}
+
+.navbar-sidebar .navbar-sidebar__back {
+  padding: 10px 8px;
+  color: var(--ink-soft);
+}
+
+/* Room for the outline of the page you're on, which is 12px wider on the left. */
 .navbar-sidebar .menu {
+  padding: 12px 20px 32px;
   background: var(--paper);
+}
+
+.navbar-sidebar .menu__caret {
+  justify-content: flex-end;
 }
 
 /* One pixel of it is one pixel of the window. */
@@ -513,9 +535,14 @@ kbd {
   padding: 8px 0 8px 14px;
 }
 
+/* A group is clipped while it opens, so it's as wide as the outline of the page you're on. */
 .menu__list .menu__list {
-  margin: 0 0 6px;
+  margin: 0 0 6px -12px;
   padding: 0;
+}
+
+.menu__list .menu__list .menu__link {
+  margin-left: 0;
 }
 
 .theme-doc-sidebar-item-link .menu__link {
@@ -1222,6 +1249,11 @@ code {
     justify-content: center;
   }
 
+  .navbar [class*='toggle_'] {
+    width: 44px;
+    height: 44px;
+  }
+
   .pane__dot {
     top: -12px;
     right: -22px;
@@ -1234,6 +1266,8 @@ code {
   *,
   *::before,
   *::after {
-    transition: none !important;
+    /* Not none: Docusaurus waits for the end of one before it stops clipping what it opened. */
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }
