@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/risadams/Panesthesia/security/advisories/new
+    about: Report it privately. Please don't open a public issue.
+  - name: The docs
+    url: https://risadams.github.io/Panesthesia/docs
+    about: How every part of it works, and what it doesn't do.

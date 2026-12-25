@@ -48,8 +48,9 @@ func (c *clipboard) fill(ctx context.Context, text string) error {
 	err = c.page.Call(ctx, "Runtime.evaluate", map[string]any{
 		"userGesture": true, "returnByValue": true,
 		"expression": fmt.Sprintf(`(() => {
+			const text = %s
 			const field = document.body.appendChild(document.createElement('textarea'))
-			field.value = %s
+			field.value = text
 			field.select()
 			const copied = document.execCommand('copy')
 			field.remove()
