@@ -49,7 +49,7 @@ The app is then in `bin`. [Building it](docs/guide/install.md) says what Linux n
 
 ## Work on it
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the commands. [The plan](docs/PLAN.md) says where it's going, and [the decisions](docs/adr/) say why it's built this way. Found something wrong? [Open an issue](https://github.com/risadams/Panesthesia/issues).
+[CONTRIBUTING.md](CONTRIBUTING.md) has the commands. [The changelog](CHANGELOG.md) says what's new, [the plan](docs/PLAN.md) says where it's going, and [the decisions](docs/adr/) say why it's built this way. Found something wrong? [Open an issue](https://github.com/risadams/Panesthesia/issues).
 
 ## License
 

@@ -9,6 +9,7 @@ import { shortDate } from './dates';
 const papers = [
   ['/internals/plan', 'The plan', 'What it’s for, what it will never do, and how fast it has to be.'],
   ['/internals/brand', 'The brand', 'The mark, the colours, the type and the words.'],
+  ['/internals/releasing', 'Releasing', 'Versions, the changelog, and how a release is made.'],
 ];
 
 export default function InternalsHome() {

@@ -9,6 +9,7 @@
 **Building it**
 
 - [The plan](PLAN.md): what it's for, what it will never do, and how fast it has to be
+- [Releasing](RELEASING.md): versions, the changelog and how a release is made
 - [The brand](BRAND.md): colours, type and words
 - [Decisions](adr/), each with its reasons, and the [research](research/) behind them
 
