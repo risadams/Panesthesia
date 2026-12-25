@@ -972,7 +972,7 @@
 
   function sketch(element) {
     const style = getComputedStyle(element)
-    const sides = (name) => SIDES.map((side) => parseFloat(style.getPropertyValue(name.replace('*', side))) || 0)
+    const sides = (name) => SIDES.map((side) => parseFloat(style.getPropertyValue(name.replaceAll('*', side))) || 0)
     const styles = INSPECTED.map((name) => ({ name, value: plain(style.getPropertyValue(name), 300) })).filter(({ value }) => value)
     return { box: boxOf(element), margin: sides('margin-*'), border: sides('border-*-width'), padding: sides('padding-*'), styles, scale: sight.scale }
   }

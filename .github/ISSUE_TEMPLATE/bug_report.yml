@@ -1,0 +1,49 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [type:bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. Open a page…
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: The page
+      description: Its address, if it's public. If not, a few lines of HTML that show the same help most.
+  - type: input
+    id: version
+    attributes:
+      label: Panesthesia version
+      description: It's at the bottom right of the window. Add the commit you built, if you know it.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows, Linux, macOS]
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser in the panes
+      description: Chrome or Edge, and its version.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Pictures and anything else
+      description: Please leave out passwords, and addresses that aren't public.
