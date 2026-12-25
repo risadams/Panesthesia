@@ -16,6 +16,6 @@ Send someone a link to the kite shop, and all they see is its name. You'll give 
    <meta property="og:image" content="https://your-site.example/card.png">
    ```
 
-   It has to be a whole address, starting with `https://`, because the place that shows the link fetches it from elsewhere. Make it at least 600 × 315. An SVG isn't shown.
+   It has to be a whole address, starting with `https://`, because the place that shows the link fetches it from elsewhere. Make it at least 600 × 315. An SVG isn't shown. This address is made up, so Share says that it can't be reached. With one of your own, the picture shows.
 
 Each place decides for itself how a link looks, and some change it without saying. The previews are close, not exact.
