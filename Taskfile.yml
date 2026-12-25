@@ -5,6 +5,12 @@ vars:
   BIN_DIR: "bin"
   PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "npm"}}'
   VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+  # What the build says it is: `wails3 build VERSION=0.1.0` for a release, and otherwise the version
+  # after the latest one (docs/RELEASING.md). VERSION has to be here, and first: variables are worked
+  # out in order, and one that is only typed comes last.
+  VERSION: ''
+  APP_VERSION:
+    sh: 'node "{{.ROOT_DIR}}/scripts/version.mjs" {{.VERSION}}'
   # Target OS for build/package/run. Defaults to the host OS, and is overridden
   # by `wails3 build GOOS=...` (or the GOOS env var) for cross-compilation. The
   # tasks below dispatch to the matching platform Taskfile via this variable.
@@ -74,10 +80,11 @@ tasks:
       - go test -p 1 -parallel {{.SHARE}} {{.PKG}}
 
   test:unit:
-    summary: Runs the frontend's unit tests
+    summary: Runs the frontend's unit tests, and those of the build's scripts
     dir: frontend
     cmds:
       - npm test
+      - node --test "../scripts/*.test.mjs"
 
   test:browser:
     summary: Runs the browser tests on Chromium, then on WebKit

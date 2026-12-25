@@ -2,7 +2,7 @@
 //
 // The site has two sets of pages made from docs/. Docs, at /docs/, is for people using the app, with
 // a version for every release. Internals, at /internals/, is for people building it: the plan, the
-// brand, the decisions and the research. It has one copy, made from main. The files themselves stay
+// brand, releasing, the decisions and the research. It has one copy, made from main. The files themselves stay
 // together in docs/, where GitHub shows them.
 //
 // Everything that needs to know the difference reads it here: scripts/internals.mjs, which makes
@@ -13,7 +13,7 @@
 
 // The folders and files that are Internals, and what each is called there.
 const folders = { adr: 'decisions', research: 'research' };
-const files = { 'PLAN.md': 'plan.md', 'BRAND.md': 'brand.md' };
+const files = { 'PLAN.md': 'plan.md', 'BRAND.md': 'brand.md', 'RELEASING.md': 'releasing.md' };
 
 // Glob patterns for the files Docs leaves out.
 const internalsGlobs = [...Object.keys(folders).map((f) => `${f}/**`), ...Object.keys(files)];

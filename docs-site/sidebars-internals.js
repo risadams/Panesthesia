@@ -12,6 +12,7 @@ const sidebars = {
     doc('index', 'Everything here'),
     doc('plan', 'The plan'),
     doc('brand', 'The brand'),
+    doc('releasing', 'Releasing'),
     {
       type: 'category',
       label: 'Decisions',
