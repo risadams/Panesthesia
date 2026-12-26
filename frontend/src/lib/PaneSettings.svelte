@@ -30,6 +30,13 @@
     else field.value = String(key === 'density' ? density : key === 'slowed' ? (pane.slowed ?? 0) : (pane[key] ?? ''))
   }
 
+  // With a list to choose from, WebKit takes Enter as an answer to the list and not to the field, which
+  // then counts only once it is left.
+  function enter(event: KeyboardEvent) {
+    const field = event.currentTarget as HTMLInputElement
+    if (event.key === 'Enter') setTimeout(() => (field.blur(), field.focus()))
+  }
+
   // Zero is what a pane had that was kept from before they had one.
   const density = $derived(pane.density || 1)
   const DENSITIES = [1, 1.5, 2, 3, 4]
@@ -132,7 +139,7 @@
       <h3>Where the visitor is</h3>
       <label>
         Language
-        <input list="languages-{pane.id}" placeholder="As this computer" pattern={'[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}'} title="Such as ar or en-GB" value={pane.language ?? ''} onchange={(event) => set(event, 'language')} />
+        <input list="languages-{pane.id}" placeholder="As this computer" pattern={'[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}'} title="Such as ar or en-GB" value={pane.language ?? ''} onkeydown={enter} onchange={(event) => set(event, 'language')} />
       </label>
       <label class="check">
         <input type="checkbox" checked={pane.rtl ?? false} onchange={(event) => set(event, 'rtl')} />
@@ -140,11 +147,11 @@
       </label>
       <label>
         Time zone
-        <input list="zones-{pane.id}" placeholder="As this computer" value={pane.zone ?? ''} onchange={(event) => set(event, 'zone')} />
+        <input list="zones-{pane.id}" placeholder="As this computer" value={pane.zone ?? ''} onkeydown={enter} onchange={(event) => set(event, 'zone')} />
       </label>
       <label>
         Place
-        <input list="places-{pane.id}" placeholder="Not told" title="Latitude and longitude, such as 30.04, 31.24" value={pane.place ?? ''} onchange={(event) => set(event, 'place')} />
+        <input list="places-{pane.id}" placeholder="Not told" title="Latitude and longitude, such as 30.04, 31.24" value={pane.place ?? ''} onkeydown={enter} onchange={(event) => set(event, 'place')} />
       </label>
     </section>
     <section>
