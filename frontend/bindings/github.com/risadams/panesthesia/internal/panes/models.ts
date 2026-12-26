@@ -798,6 +798,12 @@ export interface Pane {
      * Whether the page is laid out from right to left, whatever it says.
      */
     "rtl"?: boolean;
+
+    /**
+     * Where it was put on a canvas that is laid out freely, such as "120,40", in the page's pixels. Empty
+     * is nowhere yet. The page never learns of it.
+     */
+    "spot"?: string;
 }
 
 /**
@@ -1024,6 +1030,11 @@ export interface Set {
      * Whether they are in one row.
      */
     "row": boolean;
+
+    /**
+     * Whether each is where it was put, which its Spot says.
+     */
+    "free"?: boolean;
 
     /**
      * What was open in them, if that was to be saved as well.

@@ -19,9 +19,20 @@ A new pane opens on the page the others are on.
 ## Lay them out
 
 - **Wrap** fills the canvas row by row. **Row** puts every pane side by side.
+- **Free** lets you put each pane anywhere. [More below](#put-them-anywhere).
 - **Fit** draws them as large as shows them all. The minus and plus set a zoom of your own, from 10% to 200%.
 
 The zoom only changes how large a pane is drawn. A pane of 390 is 390 wide to the page, however small it looks. Once a page stops moving it's drawn again for your screen's own pixels, so its text stays sharp.
+
+## Put them anywhere
+
+With many panes, the two that matter are rarely beside each other. Press **Free**, and they stay where they are until you move them.
+
+- **Move a pane** by dragging its name. From the keyboard, go to the button with four arrows on it and use the arrow keys. Each press moves it a little, and more with <kbd>Shift</kbd>.
+- **Look around** by dragging the canvas where there's no pane. It scrolls too, and the arrow keys move it once you've pressed it or come to it with <kbd>F6</kbd>.
+- **Tidy up** puts them beside and under each other again.
+
+A pane can lie over another, and the one you used last is on top. When you go to Wrap or Row and come back, they're where you put them, and a [saved set](sets.md) keeps that too.
 
 ## Focus on one
 

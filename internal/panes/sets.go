@@ -16,9 +16,10 @@ import (
 // Set is panes that were given a name, to be had again.
 type Set struct {
 	Name    string `json:"name"`
-	Panes   []Pane `json:"panes"`   // Numbered from 1, whatever they were.
-	Row     bool   `json:"row"`     // Whether they are in one row.
-	Address string `json:"address"` // What was open in them, if that was to be saved as well.
+	Panes   []Pane `json:"panes"`          // Numbered from 1, whatever they were.
+	Row     bool   `json:"row"`            // Whether they are in one row.
+	Free    bool   `json:"free,omitempty"` // Whether each is where it was put, which its Spot says.
+	Address string `json:"address"`        // What was open in them, if that was to be saved as well.
 }
 
 // sets is the file that holds them. It is read each time, so that what someone writes in it counts.
@@ -106,14 +107,15 @@ func (s *Service) Sets() ([]Set, error) {
 }
 
 // SaveSet gives the panes a name, as they are now, and returns every set. One that has the name
-// already is replaced. The address of the page that is open is only saved with them if that is wanted.
-func (s *Service) SaveSet(name string, row, page bool) ([]Set, error) {
+// already is replaced. The layout is "row" or "free", or empty if they are wrapped. The address of the page
+// that is open is only saved with them if that is wanted.
+func (s *Service) SaveSet(name, layout string, page bool) ([]Set, error) {
 	name, err := setName(name)
 	if err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
-	set := Set{Name: name, Panes: slices.Clone(s.panes), Row: row}
+	set := Set{Name: name, Panes: slices.Clone(s.panes), Row: layout == "row", Free: layout == "free"}
 	s.mu.Unlock()
 	if len(set.Panes) == 0 {
 		return nil, errors.New("there are no panes to save")

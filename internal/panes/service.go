@@ -44,6 +44,9 @@ type Pane struct {
 	Zone     string `json:"zone,omitempty"`     // The time zone, such as "Africa/Cairo".
 	Place    string `json:"place,omitempty"`    // Latitude and longitude, such as "30.04, 31.24".
 	RTL      bool   `json:"rtl,omitempty"`      // Whether the page is laid out from right to left, whatever it says.
+	// Where it was put on a canvas that is laid out freely, such as "120,40", in the page's pixels. Empty
+	// is nowhere yet. The page never learns of it.
+	Spot string `json:"spot,omitempty"`
 }
 
 // reference is the panes that the first launch begins with. Their sizes are those the performance targets are set for

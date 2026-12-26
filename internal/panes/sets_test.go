@@ -23,16 +23,16 @@ func TestSetsAreKeptByName(t *testing.T) {
 		t.Fatalf("at first there are %v, %v", all, err)
 	}
 	for _, name := range []string{"shop", "  Blog \t posts "} {
-		if _, err := s.SaveSet(name, name == "shop", true); err != nil {
+		if _, err := s.SaveSet(name, "row", true); err != nil {
 			t.Fatal(err)
 		}
 	}
-	s.panes = []Pane{{ID: 9, Width: 500, Height: 600, Touch: true}}
-	all, err := s.SaveSet("SHOP", false, false) // The same, however it is written.
+	s.panes = []Pane{{ID: 9, Width: 500, Height: 600, Touch: true, Spot: "120,40"}}
+	all, err := s.SaveSet("SHOP", "free", false) // The same, however it is written.
 	if err != nil || namesOf(all) != "Blog posts, SHOP" {
 		t.Fatalf("%s, %v", namesOf(all), err)
 	}
-	want := Set{Name: "SHOP", Panes: []Pane{{ID: 1, Width: 500, Height: 600, Touch: true}}}
+	want := Set{Name: "SHOP", Free: true, Panes: []Pane{{ID: 1, Width: 500, Height: 600, Touch: true, Spot: "120,40"}}}
 	if !reflect.DeepEqual(all[1], want) {
 		t.Errorf("got %+v", all[1])
 	}
@@ -49,12 +49,12 @@ func TestSetsAreKeptByName(t *testing.T) {
 		t.Errorf("%s, %v", namesOf(all), err)
 	}
 	for _, name := range []string{"", "  ", strings.Repeat("x", 61), "a\u202eb"} {
-		if _, err := s.SaveSet(name, false, false); err == nil {
+		if _, err := s.SaveSet(name, "", false); err == nil {
 			t.Errorf("%q is a name", name)
 		}
 	}
 	s.panes = nil
-	if _, err := s.SaveSet("none", false, false); err == nil {
+	if _, err := s.SaveSet("none", "", false); err == nil {
 		t.Error("nothing was saved as a set")
 	}
 
@@ -63,7 +63,7 @@ func TestSetsAreKeptByName(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.panes = slices.Clone(reference)
-	if _, err := s.SaveSet("more", false, false); err == nil {
+	if _, err := s.SaveSet("more", "", false); err == nil {
 		t.Error("a file that can't be read was written over")
 	}
 	if left, _ := os.ReadFile(s.sets.path); string(left) != `{"sets":[{` {
@@ -85,7 +85,7 @@ func TestUsingASet(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Settle(ctx)
-	if _, err := s.SaveSet("all", true, true); err != nil {
+	if _, err := s.SaveSet("all", "row", true); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range []int{2, 3, 4, 6} {
@@ -93,7 +93,7 @@ func TestUsingASet(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.SaveSet("two", false, false); err != nil {
+	if _, err := s.SaveSet("two", "", false); err != nil {
 		t.Fatal(err)
 	}
 	sizes := func(panes []Pane) []Pane {
