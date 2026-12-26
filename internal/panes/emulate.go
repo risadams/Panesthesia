@@ -30,6 +30,7 @@ const densest = 4
 type told struct {
 	mu       sync.Mutex // Never held during a Call, because what the browser reports needs it.
 	settings []setting
+	taken    []setting                 // What a phone takes of the page.
 	sight    setting                   // How the page is seen, or empty.
 	frames   map[string]*chromium.Page // Frames from other sites, by session. Each is told by itself.
 
@@ -122,6 +123,10 @@ func identityOf(name string, own *chromium.Browser, system string) (identity, er
 	return identity{}, fmt.Errorf("there is no browser called %q to be", name)
 }
 
+// thickest is how much of a page a notch, a strip or the browser's bars can take. The least pane is still a page
+// with it.
+const thickest = 150
+
 // slowest is how many times slower a pane's processor can be.
 const slowest = 20
 
@@ -186,6 +191,11 @@ func (p Pane) check() error {
 	}
 	if _, known := networks[p.Network]; !known {
 		return fmt.Errorf("there is no network called %q", p.Network)
+	}
+	for what, taken := range map[string]int{"notch": p.Notch, "strip": p.Strip, "browser's bars": p.Bars} {
+		if taken < 0 || taken > thickest {
+			return fmt.Errorf("a pane's %s can take up to %d pixels", what, thickest)
+		}
 	}
 	if p.Slowed < 0 || p.Slowed > slowest {
 		return fmt.Errorf("a pane's processor can be up to %d times slower", slowest)
@@ -342,11 +352,14 @@ func (p Pane) density() float64 {
 	return p.Density
 }
 
-// printed has a page that has just come be laid out for print, if the pane's are. The browser forgets
-// that with each page. This only sends, because it is called for what the browser says.
-func (p *page) printed() {
+// tellAgain tells a page that has just come what the browser forgets with each page: what a phone takes of it,
+// and whether it is laid out for print. This only sends, because it is called for what the browser says.
+func (p *page) tellAgain() {
 	p.told.mu.Lock()
 	defer p.told.mu.Unlock()
+	for _, setting := range p.told.taken {
+		_ = p.Send(setting.method, setting.params)
+	}
 	for _, setting := range p.told.settings {
 		if setting.params["media"] == "print" {
 			_ = p.Send(setting.method, setting.params)
@@ -355,9 +368,16 @@ func (p *page) printed() {
 }
 
 // size has the page be laid out for a pane of that size.
-func (p *page) size(ctx context.Context, pane Pane) error {
+func (p *page) size(ctx context.Context, pane Pane) error { return p.sizeAbove(ctx, pane, 0) }
+
+// sizeAbove leaves out what a keyboard takes.
+func (p *page) sizeAbove(ctx context.Context, pane Pane, keyboard int) error {
+	insets := pane.insets()
+	if keyboard > 0 {
+		insets["bottom"] = 0
+	}
 	size := setting{"Emulation.setDeviceMetricsOverride", map[string]any{
-		"width": pane.Width, "height": pane.Height, "deviceScaleFactor": pane.density(),
+		"width": pane.Width, "height": pane.Height - keyboard, "deviceScaleFactor": pane.density(),
 		// This is what makes a page that wasn't made for phones wider than one.
 		"mobile": pane.Touch,
 	}}
@@ -366,7 +386,19 @@ func (p *page) size(ctx context.Context, pane Pane) error {
 	p.drawing.late = p.drawing.cancel != nil
 	p.drawing.mu.Unlock()
 	p.told.dense.Store(math.Float64bits(pane.density()))
-	return p.Call(ctx, size.method, size.params, nil)
+	taken := []setting{
+		{"Emulation.setSafeAreaInsetsOverride", map[string]any{"insets": insets}},
+		{"Emulation.setSmallViewportHeightDifferenceOverride", map[string]any{"difference": pane.Bars}},
+	}
+	p.told.mu.Lock()
+	p.told.taken = taken
+	p.told.mu.Unlock()
+	for _, setting := range append([]setting{size}, taken...) {
+		if err := p.Call(ctx, setting.method, setting.params, nil); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // tellFrames has every frame from another site told what the page is. Each runs apart from the
@@ -455,6 +487,7 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 	defer page.mu.Unlock()
 	before := page.pane
 	if shown != before {
+		page.leave(ctx)
 		if err := page.emulate(ctx, shown, browser); err != nil {
 			_ = page.emulate(ctx, before, browser) // All of it or none.
 			return err

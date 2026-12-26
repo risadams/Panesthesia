@@ -470,6 +470,23 @@ export interface Item {
 }
 
 /**
+ * Keyboard is how much of a pane its keyboard covers.
+ */
+export interface Keyboard {
+    "pane": number;
+
+    /**
+     * Zero once it is put away.
+     */
+    "height": number;
+
+    /**
+     * Whether the page asked to be made less high for it, and is.
+     */
+    "room": boolean;
+}
+
+/**
  * Layer is one element of it.
  */
 export interface Layer {
@@ -803,6 +820,27 @@ export interface Pane {
      * Whether the page is laid out from right to left, whatever it says.
      */
     "rtl"?: boolean;
+
+    /**
+     * What a phone takes of the page, in the page's pixels.
+     * At the top, or at both sides when it is wider than it is high.
+     */
+    "notch"?: number;
+
+    /**
+     * At the bottom, for swiping.
+     */
+    "strip"?: number;
+
+    /**
+     * By how much the browser's bars make the page less high while they are out.
+     */
+    "bars"?: number;
+
+    /**
+     * Whether a keyboard comes up for a field.
+     */
+    "keys"?: boolean;
 
     /**
      * What it runs on. The panes share this computer, so it is no more than like it.

@@ -3,7 +3,7 @@
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Keyboard, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
   import { reason } from './lib/reason'
@@ -90,6 +90,10 @@
   /** How wide the pages are that scroll sideways. */
   let wide = $state<Record<number, number>>({})
   $effect(() => Events.On('fitted', ({ data }) => void (wide[data.pane] = data.wide)))
+
+  /** The keyboards that are up. */
+  let keyboards = $state.raw<Record<number, Keyboard>>({})
+  $effect(() => Events.On('raised', ({ data }) => void (keyboards = { ...keyboards, [data.pane]: data })))
 
   /** Where a pane is, if that isn't where the address says. */
   function elsewhere(id: number) {
@@ -754,7 +758,7 @@
         for (const [network, name] of Object.entries({ '': "this computer's network", ...NETWORKS })) all.push({ name: `Every pane ${network === 'none' ? 'without a network' : `on ${name}`}`, words: 'slow throttle offline connection speed mobile', go: () => everyPane({ network }) })
         for (const slowed of [0, 4]) all.push({ name: slowed ? `Every pane ${slowed} times slower` : "Every pane at this computer's speed", words: 'slow cpu processor throttle', go: () => everyPane({ slowed }) })
         // Each is turned on until every pane has it.
-        const wish = (key: 'forced' | 'opaque' | 'saving' | 'print' | 'rtl', on: string, off: string, words: string) => {
+        const wish = (key: 'forced' | 'opaque' | 'saving' | 'print' | 'rtl' | 'keys', on: string, off: string, words: string) => {
           const had = panes.every((pane) => pane[key])
           all.push({ name: `${had ? off : on} in every pane`, words, go: () => everyPane({ [key]: !had }) })
         }
@@ -762,6 +766,7 @@
         wish('opaque', 'Nothing seen through', 'Things seen through again', 'transparency reduced glass blur')
         wish('saving', 'Less data', 'As much data as usual', 'save saver reduced slow')
         wish('rtl', 'Lay the page out from right to left', 'Lay the page out its own way', 'rtl direction arabic hebrew bidi mirror')
+        wish('keys', 'A keyboard comes up for fields', 'No keyboard comes up', 'phone virtual screen touch typing soft')
         wish('print', 'Lay the page out for print', 'Lay the page out for a screen', 'paper media printer pdf')
       }
       if (!focus) {
@@ -1135,6 +1140,7 @@
                 elsewhere={elsewhere(pane.id)}
                 crashed={places[pane.id]?.crashed ?? false}
                 wide={wide[pane.id] ?? 0}
+                keyboard={keyboards[pane.id]}
                 use={() => (used = pane.id)}
                 picked={used === pane.id}
                 answered={() => (ask = undefined)}

@@ -44,6 +44,11 @@ type Pane struct {
 	Zone     string `json:"zone,omitempty"`     // The time zone, such as "Africa/Cairo".
 	Place    string `json:"place,omitempty"`    // Latitude and longitude, such as "30.04, 31.24".
 	RTL      bool   `json:"rtl,omitempty"`      // Whether the page is laid out from right to left, whatever it says.
+	// What a phone takes of the page, in the page's pixels.
+	Notch int  `json:"notch,omitempty"` // At the top, or at both sides when it is wider than it is high.
+	Strip int  `json:"strip,omitempty"` // At the bottom, for swiping.
+	Bars  int  `json:"bars,omitempty"`  // By how much the browser's bars make the page less high while they are out.
+	Keys  bool `json:"keys,omitempty"`  // Whether a keyboard comes up for a field.
 	// What it runs on. The panes share this computer, so it is no more than like it.
 	Network string `json:"network,omitempty"` // "fair", "slow", "slower" or "none". Empty is this computer's own.
 	Slowed  int    `json:"slowed,omitempty"`  // How many times slower its processor is, up to 20. Zero is as it is.
@@ -116,6 +121,7 @@ type page struct {
 	// pointing is held while the pointer is put where another pane has it.
 	pointing sync.Mutex
 	fitting  fitting
+	keyboard keyboard
 	shaping  shaping
 	marking  marking
 	reading  sync.Mutex // Held while its stylesheets are read.
@@ -173,6 +179,8 @@ type Tell struct {
 	Tipped func(Tip)
 	// Fitted is called when a pane's page begins or stops scrolling sideways.
 	Fitted func(Fits)
+	// Raised is called when a pane's keyboard comes up or is put away.
+	Raised func(Keyboard)
 	// Marked is called when what is marked has moved or changed in a pane.
 	Marked func(Marks)
 	// Arranged is called with every pane when an agent added or removed one.
