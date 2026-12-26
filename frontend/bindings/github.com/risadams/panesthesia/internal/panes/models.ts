@@ -405,6 +405,23 @@ export interface Head {
 }
 
 /**
+ * Header is something more that a site is sent with every request, by every pane. Its value may be a
+ * secret: it isn't logged, and Headers doesn't say it.
+ */
+export interface Header {
+    /**
+     * Its scheme, host and port.
+     */
+    "site": string;
+    "name": string;
+
+    /**
+     * Whether it is there again at the next launch, and so written down.
+     */
+    "keep": boolean;
+}
+
+/**
  * Heading is one of a page's headings.
  */
 export interface Heading {

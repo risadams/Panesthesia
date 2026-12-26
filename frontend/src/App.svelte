@@ -803,6 +803,7 @@
       all.push({ name: bench === 'agent' ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => flip('agent') })
       if (agent.on) all.push({ name: 'Stop the agent', words: 'claude mcp', go: () => attempt(AgentService.Stop()) })
     }
+    if (options) all.push({ name: 'Headers for a site', words: 'request key token staging send', go: () => (optioning = true) })
     if (options) all.push({ name: 'Options', at: `${command},`, words: 'settings preferences start browser chrome edge devices sizes', go: () => (optioning = true) })
     all.push({ name: isDark() ? 'Light window' : 'Dark window', words: 'theme night', go: flipTheme })
     return all
@@ -972,7 +973,7 @@
     <button class="icon" aria-label="Options" title="Options" aria-haspopup="dialog" disabled={!options} onclick={() => (optioning = true)}><Icon name="settings" size={20} /></button>
   </header>
 
-  {#if optioning && options}<OptionsDialog {options} {sets} changed={(now) => (options = now)} close={() => (optioning = false)} />{/if}
+  {#if optioning && options}<OptionsDialog {options} {sets} {address} changed={(now) => (options = now)} close={() => (optioning = false)} />{/if}
   {#if finding}<FindTool {tools} close={() => (finding = false)} />{/if}
 
   <div class="notices">

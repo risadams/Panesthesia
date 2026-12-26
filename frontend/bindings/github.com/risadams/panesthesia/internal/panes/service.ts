@@ -171,6 +171,13 @@ export function Head(id: number): $CancellablePromise<$models.Head> {
 }
 
 /**
+ * Headers returns the headers that sites are sent, without their values.
+ */
+export function Headers(): $CancellablePromise<$models.Header[] | null> {
+    return $Call.ByID(4229692759);
+}
+
+/**
  * InFront says whether the app's window is the one that is used. While it isn't, the panes take less.
  */
 export function InFront(is: boolean): $CancellablePromise<void> {
@@ -364,6 +371,14 @@ export function See(sight: string): $CancellablePromise<void> {
 }
 
 /**
+ * SendHeader has every pane send a header to a site, from its next request on, and returns them all. It takes the place of
+ * one with the same name.
+ */
+export function SendHeader(header: $models.Header, value: string): $CancellablePromise<$models.Header[] | null> {
+    return $Call.ByID(408340356, header, value);
+}
+
+/**
  * Sets returns the sets that were saved, by name.
  */
 export function Sets(): $CancellablePromise<$models.Set[] | null> {
@@ -391,6 +406,13 @@ export function ShowTools(width: number, height: number, density: number): $Canc
  */
 export function Speeds(): $CancellablePromise<$models.Speed[] | null> {
     return $Call.ByID(2621639843);
+}
+
+/**
+ * StopHeader no longer sends a header to a site, and returns those that are left.
+ */
+export function StopHeader(header: $models.Header): $CancellablePromise<$models.Header[] | null> {
+    return $Call.ByID(869381926, header);
 }
 
 /**

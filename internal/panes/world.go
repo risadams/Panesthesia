@@ -148,7 +148,7 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		if !p.settleIn(params) {
 			return
 		}
-		p.arrived()
+		s.arrived(p)
 		p.printed()
 		if s.styles.has(p.id) {
 			go func() {

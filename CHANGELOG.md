@@ -16,6 +16,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - A pane can ask for more or less contrast, forced colours, less data or nothing seen through, and show the page as it would be printed. (#150)
 - A pane can be somewhere else: another language, time zone or place, and laid out from right to left. (#151)
 - A pane can be on 4G, 3G or no network at all, with a processor that is slower than yours. (#152)
+- Headers that every pane sends to one site, such as the key of a staging site, and to no other. (#153)
 - A ruler on each pane that marks where the site's own CSS changes. Press a mark to add a pane there, or drag the end to resize. A pane that scrolls sideways says so. (#50, #55, #57, #58)
 - Drop-downs, date pickers, questions and signing in, with back, forward and reload, and copy and paste with the rest of your system. (#22, #23, #24, #32, #33, #39, #40, #41, #42, #44)
 - **Build** picks the same element in every pane, says what differs, and tries CSS that you copy or undo. The page's elements are a tree beside it. Changes are there again after a restart. (#61, #62, #68, #72, #73, #74, #121, #126)
