@@ -5,10 +5,15 @@ const plain = { touch: false, scheme: '', motion: '', agent: '' }
 const panes = [{ ...plain, id: 1, width: 400, height: 500 }, { ...plain, id: 2, width: 600, height: 500 }, { ...plain, id: 3, width: 800, height: 500 }]
 const answers = { 'panes.Panes': panes, 'panes.Show': null, 'panes.Input': null, 'panes.Change': null }
 
+/** Where a pane is, once it stands still. The zoom takes a moment to fit them all. */
 const box = async (page: Page, id: number) => {
-  const found = await page.locator(`#pane-${id}`).boundingBox()
-  if (!found) throw new Error(`pane ${id} isn't there`)
-  return found
+  for (let last = ''; ; ) {
+    const found = await page.locator(`#pane-${id}`).boundingBox()
+    if (!found) throw new Error(`pane ${id} isn't there`)
+    if (JSON.stringify(found) === last) return found
+    last = JSON.stringify(found)
+    await page.waitForTimeout(100)
+  }
 }
 
 test.beforeEach(async ({ page }) => {
