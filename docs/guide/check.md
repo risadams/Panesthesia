@@ -32,10 +32,14 @@ These buttons draw over every pane: boxes round every element, faint text, small
 
 ## See it as others do
 
-**See the pages** shows them without red, green, blue or any colour, blurred, or as in bright sun.
+**See the pages** shows them without red, green, blue or any colour, blurred, or as in bright sun. Four more are drawn over the panes: with cataracts, through a tunnel, without the middle, and on a dim screen.
 
 ![The kite shop as someone who doesn't see green sees it, in every pane](../img/sight-light.webp#gh-light-mode-only)
 ![The kite shop as someone who doesn't see green sees it, in every pane](../img/sight-dark.webp#gh-dark-mode-only)
+
+Those four have a slider for how strong they are. Through a tunnel and without the middle, the pointer is where the eye looks, in every pane at once, so move it as you'd look around.
+
+They're close enough to find what's hard to see, and not a measure of anyone's sight. The four that are drawn over the panes aren't in pictures you save or an agent takes.
 
 If two things on a page can't be told apart here, give them more than a colour: a word, a shape or a line.
 

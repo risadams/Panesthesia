@@ -1,7 +1,7 @@
 import type { Checked, Finding, Followed, Leading, Link } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
 
-/** The ways to see the pages, by Go's names for them (internal/panes/sight.go). */
-export const SIGHTS: Record<string, { name: string; about: string; words: string }> = {
+/** The ways to see the pages. The browser does some, by Go's names for them (internal/panes/sight.go), and the rest are drawn over the panes. */
+export const SIGHTS: Record<string, { name: string; about: string; words: string; drawn?: boolean }> = {
   '': { name: 'As they are', about: '', words: 'normal reset' },
   red: { name: 'Without red', about: 'About 1 man in 100 sees like this', words: 'protanopia' },
   green: { name: 'Without green', about: 'About 1 man in 100 sees like this, and 5 more see green less well', words: 'deuteranopia' },
@@ -9,6 +9,10 @@ export const SIGHTS: Record<string, { name: string; about: string; words: string
   grey: { name: 'Without colour', about: 'Very few people see like this. It also shows what only colour tells', words: 'achromatopsia greyscale grayscale' },
   blur: { name: 'Blurred', about: 'As without the glasses that someone needs', words: 'blurry low vision' },
   sun: { name: 'In bright sun', about: 'As on a phone outdoors', words: 'contrast washed out' },
+  cataract: { name: 'With cataracts', about: 'Clouded, faded and a little yellow, as many older people see', words: 'cloudy blurry low vision', drawn: true },
+  tunnel: { name: 'Through a tunnel', about: 'As glaucoma can leave it. The pointer is where they look', words: 'glaucoma peripheral field low vision', drawn: true },
+  middle: { name: 'Without the middle', about: 'As macular degeneration can leave it. The pointer is where they look', words: 'macular degeneration central low vision', drawn: true },
+  dim: { name: 'On a dim screen', about: 'As with the brightness turned down', words: 'dark brightness battery night', drawn: true },
 }
 
 /** What can be drawn over the pages, by Go's names for it (internal/panes/marks.go). */

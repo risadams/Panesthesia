@@ -90,6 +90,48 @@ test('the pages can be seen as others do, and the window says so until they no l
   await expect(page.getByRole('button', { name: /^Seen/ })).toHaveCount(0)
 })
 
+test('a sight that the browser has not got is drawn over the panes, as strong as is wanted', async ({ page, open }) => {
+  const backend = await open(answers)
+  /** How light a point of the first pane is, from 0 to 255. Its page is white. */
+  const light = async (x: number, y: number) => {
+    const box = (await page.locator('#pane-1 canvas').boundingBox())!
+    const picture = await page.screenshot({ clip: { x: Math.round(box.x + box.width * x), y: Math.round(box.y + box.height * y), width: 1, height: 1 } })
+    return page.evaluate(async (bytes) => {
+      const canvas = new OffscreenCanvas(1, 1).getContext('2d')!
+      canvas.drawImage(await createImageBitmap(new Blob([new Uint8Array(bytes)])), 0, 0)
+      return canvas.getImageData(0, 0, 1, 1).data[1]
+    }, [...picture])
+  }
+  const sights = page.getByRole('combobox', { name: 'See the pages' })
+  const strong = page.getByRole('slider', { name: 'How strong' })
+  await flip(page)
+  await expect(strong).toHaveCount(0)
+  await sights.selectOption({ label: 'On a dim screen' })
+  await expect(page.getByRole('status').last()).toContainText('The pages are seen on a dim screen.')
+  await expect.poll(() => light(0.5, 0.5)).toBeLessThan(130)
+  const half = await light(0.5, 0.5)
+  await strong.press('End')
+  await expect.poll(() => light(0.5, 0.5)).toBeLessThan(half - 40)
+
+  // Each keeps its own strength, and in these two the pointer is where they look, in every pane.
+  await sights.selectOption({ label: 'Through a tunnel' })
+  await expect(strong).toHaveValue('50')
+  const other = (await page.locator('#pane-2 canvas').boundingBox())!
+  await page.mouse.move(other.x + other.width * 0.2, other.y + other.height * 0.2)
+  await expect.poll(() => light(0.2, 0.2)).toBe(255)
+  expect(await light(0.9, 0.9)).toBeLessThan(30)
+  await sights.selectOption({ label: 'Without the middle' })
+  await expect.poll(() => light(0.2, 0.2)).toBeLessThan(150)
+  expect(await light(0.9, 0.9)).toBe(255)
+  await sights.selectOption({ label: 'With cataracts' })
+  await expect.poll(() => light(0.5, 0.5)).toBeLessThan(250)
+
+  // The browser is asked for nothing, and the way back is where it always is.
+  expect(backend.calls.filter(([name]) => name === 'panes.See').every(([, sight]) => sight === '')).toBe(true)
+  await page.getByRole('button', { name: 'Seen with cataracts. Go back' }).click()
+  await expect.poll(() => light(0.5, 0.5)).toBe(255)
+})
+
 test('links are followed when that is asked for, and the broken ones are listed', async ({ page, open }) => {
   const link = (address: string, layers: number[], problem = '') => ({ address, problem, layers, name: 'a', text: 'Go' })
   const site = 'https://bakery.example'

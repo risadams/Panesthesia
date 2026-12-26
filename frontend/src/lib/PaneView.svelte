@@ -10,6 +10,7 @@
   import Marks from './Marks.svelte'
   import Outline from './Outline.svelte'
   import Ruler from './Ruler.svelte'
+  import Veil from './Veil.svelte'
 
   interface Props {
     pane: Pane
@@ -64,13 +65,15 @@
     shape?: Shape
     /** What is marked here, if anything is. */
     marks?: MarksOf
+    /** What is drawn between the page and whoever looks, and how strong it is, from 0 to 1. */
+    sight?: { kind: string; strength: number }
     /** Whether it has the canvas to itself. */
     alone: boolean
     focus: () => void
     remove: () => void
   }
 
-  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, alone, focus, remove }: Props = $props()
+  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, sight, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -154,6 +157,7 @@
       {aiming}
       {point}
     >
+      {#if sight}<Veil sight={sight.kind} strength={sight.strength} scale={pixels.width / density / pane.width} />{/if}
       {#if marks || shape || pointed}
         <div class="over">
           {#if marks}<Marks {marks} scale={pixels.width / density / pane.width} />{/if}
