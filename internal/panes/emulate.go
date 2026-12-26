@@ -122,8 +122,7 @@ func identityOf(name string, own *chromium.Browser, system string) (identity, er
 	return identity{}, fmt.Errorf("there is no browser called %q to be", name)
 }
 
-// thickest is how much of a page a notch, a strip or the browser's bars can take. The least pane is still a page
-// with it.
+// thickest is how much of a page a notch or a strip can take. The least pane is still a page with it.
 const thickest = 150
 
 // slowest is how many times slower a pane's processor can be.
@@ -197,10 +196,13 @@ func (p Pane) check() error {
 	if err := checkOwn(p.Own); err != nil {
 		return err
 	}
-	for what, taken := range map[string]int{"notch": p.Notch, "strip": p.Strip, "browser's bars": p.Bars} {
+	for what, taken := range map[string]int{"notch": p.Notch, "strip": p.Strip} {
 		if taken < 0 || taken > thickest {
 			return fmt.Errorf("a pane's %s can take up to %d pixels", what, thickest)
 		}
+	}
+	if p.Bars < 0 || p.Bars > p.Height/2 {
+		return errors.New("the browser's bars can take up to half of a pane")
 	}
 	if p.Slowed < 0 || p.Slowed > slowest {
 		return fmt.Errorf("a pane's processor can be up to %d times slower", slowest)

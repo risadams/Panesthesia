@@ -6,6 +6,7 @@
   import { Service as Panes, type Ask, type Changed, type Element, type Keyboard, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
+  import { NAMED } from './lib/named'
   import { strayed } from './lib/own'
   import { reason } from './lib/reason'
   import AddMenu from './lib/AddMenu.svelte'
@@ -750,6 +751,7 @@
       for (const { width } of turns) all.push({ name: `Add a pane from ${width}`, at: 'where the site changes', words: 'breakpoint new', go: () => void add(ownSize(width, 900)) })
       for (const { group, all: devices } of DEVICES)
         for (const { name, pane } of devices) all.push({ name: `Add ${name}`, at: `${pane.width} × ${pane.height}`, words: `${group} new pane device`, go: () => void add(pane) })
+      for (const { name, words, pane } of NAMED) all.push({ name: `Add ${name}`, at: `${pane.width} × ${pane.height}`, words: `${words} new pane device`, go: () => void add(pane) })
       for (const { name, panes: those } of sets) all.push({ name: `Use the set ${name}`, at: (those ?? []).map(({ width }) => width).join(', '), words: 'saved workspace panes', go: () => void useSet(name) })
       all.push({ name: folder ? `Stop watching ${folder}` : 'Watch a folder', at: folder ? '' : 'reload when files change', words: 'live hot reload refresh files save', go: () => attempt(watch()) })
       if (!focus) all.push({ name: 'Save or change sets of panes', words: 'workspace name rename remove keep', go: () => (choosing = true) })
