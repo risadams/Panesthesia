@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import { foldOf, turned } from './named'
   import { LANGUAGES, PLACES, ZONES } from './where'
   import type { Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
 
@@ -8,10 +9,12 @@
     /** Whether it does what the others do, and whether any do. */
     synced: boolean
     together: boolean
+    /** The sessions that there are. */
+    sessions: string[]
     change: (part: Partial<Pane>) => Promise<void>
   }
 
-  let { pane, synced = $bindable(), together, change }: Props = $props()
+  let { pane, synced = $bindable(), together, sessions, change }: Props = $props()
 
   let panel: HTMLDetailsElement
   const name = $derived(`${pane.width} by ${pane.height}`)
@@ -23,11 +26,11 @@
   async function set(event: Event, key: Exclude<keyof Pane, 'id'>) {
     const field = event.currentTarget as HTMLInputElement
     if (!field.checkValidity()) return void field.reportValidity()
-    const value = { checkbox: field.checked, number: field.valueAsNumber }[field.type] ?? (key === 'density' ? Number(field.value) : field.value)
+    const value = { checkbox: field.checked, number: field.valueAsNumber }[field.type] ?? (key === 'density' || key === 'slowed' ? Number(field.value) : field.value)
     await change({ [key]: value })
     // If it couldn't be changed, the field says what still is.
     if (field.type === 'checkbox') field.checked = Boolean(pane[key])
-    else field.value = String(key === 'density' ? density : (pane[key] ?? ''))
+    else field.value = String(key === 'density' ? density : key === 'slowed' ? (pane.slowed ?? 0) : (pane[key] ?? ''))
   }
 
   // With a list to choose from, WebKit takes Enter as an answer to the list and not to the field, which
@@ -37,9 +40,18 @@
     if (event.key === 'Enter') setTimeout(() => (field.blur(), field.focus()))
   }
 
+  const fold = $derived(foldOf(pane))
+
   // Zero is what a pane had that was kept from before they had one.
   const density = $derived(pane.density || 1)
   const DENSITIES = [1, 1.5, 2, 3, 4]
+
+  const THICKEST = 150
+  const TAKEN = [
+    { key: 'notch', name: 'Notch', about: 'At the top, or at both sides when the pane is wider than high' },
+    { key: 'strip', name: 'Strip', about: 'At the bottom, for swiping' },
+    { key: 'bars', name: 'Bars', about: "By how much the browser's bars make the page less high" },
+  ] as const
 
   const WISHES = [
     { key: 'forced', name: 'As with a contrast theme' },
@@ -63,7 +75,9 @@
   }
 
   function close(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || !panel.open || !panel.contains(document.activeElement)) return
+    // WebKit gives a tick box that is pressed no focus, so then nothing has it.
+    const at = document.activeElement
+    if (event.key !== 'Escape' || !panel.open || !(at === document.body || panel.contains(at))) return
     panel.open = false
     panel.querySelector('summary')?.focus()
   }
@@ -88,7 +102,8 @@
         Height
         <input type="number" min={LEAST} max={MOST} required value={pane.height} onchange={(event) => set(event, 'height')} />
       </label>
-      <button type="button" onclick={() => void change({ width: pane.height, height: pane.width })}>Turn on its side</button>
+      <button type="button" onclick={() => void change(turned(pane))}>Turn on its side</button>
+      {#if fold}<button type="button" onclick={() => void change({ ...fold.pane, scheme: pane.scheme, motion: pane.motion })}>{fold.name.endsWith('open') ? 'Open it' : 'Fold it'}</button>{/if}
       <label>
         Density
         <select value={String(density)} onchange={(event) => set(event, 'density')}>
@@ -100,6 +115,35 @@
       <label class="check">
         <input type="checkbox" checked={pane.touch} onchange={(event) => set(event, 'touch')} />
         Touch screen
+      </label>
+    </section>
+    <section>
+      <h3>Its own site and sign-in</h3>
+      <label>
+        Site
+        <input placeholder="As the others" spellcheck="false" autocomplete="off" title="Such as staging.example.com" value={pane.own ?? ''} onchange={(event) => set(event, 'own')} />
+      </label>
+      <label class="check">
+        <input type="checkbox" disabled={!pane.own} checked={!pane.stays} onchange={(event) => change({ stays: !event.currentTarget.checked })} />
+        On the same page as the others
+      </label>
+      <label>
+        Sign-in
+        <input list="sessions-{pane.id}" placeholder="Shared" maxlength="60" spellcheck="false" autocomplete="off" title="Any name, such as Anna or Signed out" value={pane.session ?? ''} onkeydown={enter} onchange={(event) => set(event, 'session')} />
+      </label>
+      <p>Panes with the same name here share cookies and storage, and no others do. All of it is gone when the app closes, or when no pane has that name.</p>
+    </section>
+    <section>
+      <h3>What a phone takes</h3>
+      {#each TAKEN as { key, name, about } (key)}
+        <label title={about}>
+          {name}
+          <input type="number" min="0" max={key === 'bars' ? Math.floor(pane.height / 2) : THICKEST} required value={pane[key] ?? 0} onchange={(event) => set(event, key)} />
+        </label>
+      {/each}
+      <label class="check">
+        <input type="checkbox" checked={pane.keys ?? false} onchange={(event) => set(event, 'keys')} />
+        A keyboard for its fields
       </label>
     </section>
     <section>
@@ -165,6 +209,25 @@
           <option value="android">Chrome on Android</option>
         </select>
       </label>
+      <label>
+        Network
+        <select value={pane.network ?? ''} onchange={(event) => set(event, 'network')}>
+          <option value="">This computer's</option>
+          <option value="fair">4G</option>
+          <option value="slow">Poor 4G</option>
+          <option value="slower">3G</option>
+          <option value="none">None</option>
+        </select>
+      </label>
+      <label>
+        Processor
+        <select value={String(pane.slowed ?? 0)} onchange={(event) => set(event, 'slowed')}>
+          <option value="0">This computer's</option>
+          <option value="2">2 times slower</option>
+          <option value="4">4 times slower</option>
+          <option value="6">6 times slower</option>
+        </select>
+      </label>
       <label class="check">
         <input type="checkbox" bind:checked={synced} disabled={!together} aria-label="Move the {name} pane with the others" />
         Moves with the others
@@ -175,6 +238,7 @@
 </details>
 
 {#if opened}
+<datalist id="sessions-{pane.id}">{#each sessions as name (name)}<option value={name}></option>{/each}</datalist>
 <datalist id="languages-{pane.id}">{#each LANGUAGES as { code, name } (code)}<option value={code}>{name}</option>{/each}</datalist>
 <datalist id="zones-{pane.id}">{#each ZONES as zone (zone)}<option value={zone}></option>{/each}</datalist>
 <datalist id="places-{pane.id}">{#each PLACES as { name, at } (at)}<option value={at}>{name}</option>{/each}</datalist>
@@ -207,9 +271,9 @@
     box-sizing: border-box;
     max-height: calc(100dvh - 16px);
     overflow: auto;
-    columns: 2;
+    columns: 270px 3;
     column-gap: 28px;
-    width: min(640px, 100vw - 16px);
+    width: min(920px, 100vw - 16px);
     padding: 16px;
     border: 1px solid var(--edge);
     border-radius: 4px;
