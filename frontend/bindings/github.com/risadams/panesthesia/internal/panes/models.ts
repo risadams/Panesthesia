@@ -57,6 +57,22 @@ export interface Ask {
 }
 
 /**
+ * Block is one piece of structured data, as JSON. Microdata is written as JSON-LD would have it.
+ */
+export interface Block {
+    /**
+     * "JSON-LD" or "Microdata".
+     */
+    "from": string;
+    "text": string;
+
+    /**
+     * Whether there was more of it than is read.
+     */
+    "cut": boolean;
+}
+
+/**
  * Box is a part of a pane.
  */
 export interface Box {
@@ -142,6 +158,33 @@ export interface Checked {
 }
 
 /**
+ * Compared is how a pane's page differs from how it was. The window gets both pictures from /frames?was=
+ * and /frames?now= with their numbers.
+ */
+export interface Compared {
+    "was": number;
+    "now": number;
+    "wasSize": Size;
+    "nowSize": Size;
+
+    /**
+     * The parts that differ, from the top, in the pictures' pixels.
+     */
+    "boxes": Box[] | null;
+
+    /**
+     * Whether there are more than are told.
+     */
+    "more": boolean;
+
+    /**
+     * How much of the page differs, from 0 to 1.
+     */
+    "part": number;
+    "elsewhere": boolean;
+}
+
+/**
  * Declaration is a line of a rule.
  */
 export interface Declaration {
@@ -156,6 +199,15 @@ export interface Declaration {
 }
 
 /**
+ * Described is what a page says about itself to those that read more than its tags. All of it is the
+ * page's words.
+ */
+export interface Described {
+    "blocks": Block[] | null;
+    "manifest": Manifest;
+}
+
+/**
  * Device is a size that someone has given a name.
  */
 export interface Device {
@@ -163,6 +215,26 @@ export interface Device {
     "width": number;
     "height": number;
     "touch": boolean;
+}
+
+/**
+ * Earlier is a page as it was, with a picture of the whole of it for each size it was kept at. The
+ * pictures are in the app's own folder until they are removed.
+ */
+export interface Earlier {
+    "id": string;
+
+    /**
+     * In milliseconds, as a page's clock has it.
+     */
+    "at": number;
+    "address": string;
+    "sizes": Size[] | null;
+
+    /**
+     * How much room it takes.
+     */
+    "bytes": number;
 }
 
 /**
@@ -402,6 +474,28 @@ export interface Head {
      * The address of its picture, made whole, or empty if there is none that could be fetched.
      */
     "picture": string;
+
+    /**
+     * Rest is another once the page's structured data or the address of its manifest is.
+     */
+    "rest": string;
+}
+
+/**
+ * Header is something more that a site is sent with every request, by every pane. Its value may be a
+ * secret: it isn't logged, and Headers doesn't say it.
+ */
+export interface Header {
+    /**
+     * Its scheme, host and port.
+     */
+    "site": string;
+    "name": string;
+
+    /**
+     * Whether it is there again at the next launch, and so written down.
+     */
+    "keep": boolean;
 }
 
 /**
@@ -416,6 +510,35 @@ export interface Heading {
      * Whether it is more than one level below the one before.
      */
     "skips": boolean;
+}
+
+/**
+ * Icon is one that a manifest names, and what is there.
+ */
+export interface Icon {
+    /**
+     * As it is written.
+     */
+    "address": string;
+    "sizes": string;
+    "purpose": string;
+
+    /**
+     * "status", "large" or "unreadable".
+     */
+    "problem": string;
+    "status": number;
+
+    /**
+     * Zero for a drawing, which has any size.
+     */
+    "width": number;
+    "height": number;
+
+    /**
+     * A PNG of it that the browser made, no larger than it is shown. Nothing the site sent is in it but the colours.
+     */
+    "drawn": string | null;
 }
 
 /**
@@ -450,6 +573,23 @@ export interface Item {
      * Such as "HttpOnly".
      */
     "flags": string[] | null;
+}
+
+/**
+ * Keyboard is how much of a pane its keyboard covers.
+ */
+export interface Keyboard {
+    "pane": number;
+
+    /**
+     * Zero once it is put away.
+     */
+    "height": number;
+
+    /**
+     * Whether the page asked to be made less high for it, and is.
+     */
+    "room": boolean;
 }
 
 /**
@@ -592,6 +732,44 @@ export interface Linked {
      * In bytes, as it was fetched.
      */
     "size": number;
+}
+
+/**
+ * Manifest is what makes a site one that can be installed.
+ */
+export interface Manifest {
+    /**
+     * Empty if the page names none.
+     */
+    "address": string;
+
+    /**
+     * "status" if it can't be had, or "unreadable" if it isn't JSON.
+     */
+    "problem": string;
+
+    /**
+     * What the browser says is wrong in it.
+     */
+    "faults": string[] | null;
+    "name": string;
+    "short": string;
+    "start": string;
+    "display": string;
+    "theme": string;
+    "back": string;
+    "icons": Icon[] | null;
+
+    /**
+     * What the browser says keeps the page from being installed, by its own names for that. It may have the least
+     * size of an icon after a colon.
+     */
+    "kept": string[] | null;
+
+    /**
+     * The icon that the page has for a phone from Apple. Its address is empty if there is none.
+     */
+    "touch": Icon;
 }
 
 /**
@@ -786,6 +964,59 @@ export interface Pane {
      * Whether the page is laid out from right to left, whatever it says.
      */
     "rtl"?: boolean;
+
+    /**
+     * Whose sign-ins it has. Panes with the same name share them. Empty is the profile, as most have.
+     */
+    "session"?: string;
+
+    /**
+     * The site that it keeps to while the others go elsewhere, as it was typed.
+     */
+    "own"?: string;
+
+    /**
+     * Whether it stays at that address, and doesn't go to the same page there.
+     */
+    "stays"?: boolean;
+
+    /**
+     * What a phone takes of the page, in the page's pixels.
+     * At the top, or at both sides when it is wider than it is high.
+     */
+    "notch"?: number;
+
+    /**
+     * At the bottom, for swiping.
+     */
+    "strip"?: number;
+
+    /**
+     * By how much the browser's bars make the page less high while they are out.
+     */
+    "bars"?: number;
+
+    /**
+     * Whether a keyboard comes up for a field.
+     */
+    "keys"?: boolean;
+
+    /**
+     * Whether the page is shown as an app that was installed: without the browser's bars, and with a display mode
+     * of standalone.
+     */
+    "installed"?: boolean;
+
+    /**
+     * What it runs on. The panes share this computer, so it is no more than like it.
+     * "fair", "slow", "slower" or "none". Empty is this computer's own.
+     */
+    "network"?: string;
+
+    /**
+     * How many times slower its processor is, up to 20. Zero is as it is.
+     */
+    "slowed"?: number;
 }
 
 /**
@@ -983,6 +1214,24 @@ export interface Saved {
 }
 
 /**
+ * Scrolled is how far down its page a pane is, so that what the window lays over it can go along.
+ */
+export interface Scrolled {
+    "pane": number;
+
+    /**
+     * In the page's pixels.
+     */
+    "x": number;
+    "y": number;
+
+    /**
+     * How many of the pane's pixels make one of the page's.
+     */
+    "scale": number;
+}
+
+/**
  * Set is panes that were given a name, to be had again.
  */
 export interface Set {
@@ -1040,6 +1289,28 @@ export interface Shape {
 }
 
 /**
+ * Shot is a picture of a pane, to be copied or drawn on. The window gets it from /frames?shot= and the
+ * number.
+ */
+export interface Shot {
+    "number": number;
+
+    /**
+     * In the page's pixels.
+     */
+    "width": number;
+    "height": number;
+}
+
+/**
+ * Size is that of a pane.
+ */
+export interface Size {
+    "width": number;
+    "height": number;
+}
+
+/**
  * Speed is how fast a pane's page was. The panes load at the same time and share what the browser
  * keeps, so this compares them, and says little of a visitor's own wait. What hasn't happened is
  * zero, and the times are milliseconds after the page was asked for.
@@ -1080,6 +1351,11 @@ export interface Speed {
  */
 export interface Stored {
     "site": string;
+
+    /**
+     * The one that the pane is in, or nothing if it is in none of its own.
+     */
+    "session": string;
     "items": Item[] | null;
 
     /**
