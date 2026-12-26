@@ -39,6 +39,9 @@
     /** Where the pane is, if it isn't where the address says. */
     elsewhere: string
     crashed: boolean
+    /** How many errors its page has had, and what shows them. */
+    errors: number
+    hear: () => void
     /** How wide the page is, if it scrolls sideways. */
     wide: number
     /** Whether it is the one that was used last. */
@@ -70,7 +73,7 @@
     remove: () => void
   }
 
-  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, alone, focus, remove }: Props = $props()
+  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, errors, hear, wide, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -104,6 +107,9 @@
 <figure id="pane-{pane.id}" class:alone class:picked class:crashed class:wide={wide > 0} class:held={lies !== pane.width} class:tight={room < ROOMY} style:width={alone ? undefined : `${room}px`}>
   {#if !alone}
     <figcaption>
+      {#if errors > 0}
+        <button class="errors" aria-label="{errors === 1 ? '1 error' : `${errors} errors`} in the {pane.width} by {pane.height} pane" title="Show them in the console" onclick={hear}>{errors > 99 ? '99+' : errors}</button>
+      {/if}
       <strong title={name}>{name}</strong>
       {#if !name.startsWith(String(pane.width))}<span class="number">{pane.width}</span>{/if}
       <span class="tools">
@@ -198,6 +204,18 @@
     font-size: 16px;
     font-weight: 500;
     text-overflow: ellipsis;
+  }
+
+  /* It comes first, where a narrow pane's buttons don't cover it. */
+  .errors {
+    flex: none;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0 6px;
+    border-color: var(--wrong);
+    background: none;
+    color: var(--wrong);
+    font: 400 12px/20px var(--code);
   }
 
   .tools {

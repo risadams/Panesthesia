@@ -42,7 +42,7 @@ func init() {
 	application.RegisterEvent[panes.Question]("questioned")
 	application.RegisterEvent[panes.Place]("went")
 	application.RegisterEvent[panes.Fits]("fitted")
-	application.RegisterEvent[int]("logged")
+	application.RegisterEvent[panes.Errors]("logged")
 	application.RegisterEvent[panes.Shape]("shaped")
 	application.RegisterEvent[panes.Watched]("watched")
 	application.RegisterEvent[[]panes.Pane]("arranged")
@@ -79,7 +79,7 @@ func main() {
 		Fetched:      func(wrong int) { app.Event.Emit("fetched", wrong) },
 		Grown:        func(pane int) { app.Event.Emit("grown", pane) },
 		Changed:      func(rules int) { app.Event.Emit("changed", rules) },
-		Logged:       func(errors int) { app.Event.Emit("logged", errors) },
+		Logged:       func(errors panes.Errors) { app.Event.Emit("logged", errors) },
 		Linked: func(address string) {
 			if err := app.Browser.OpenURL(address); err != nil {
 				log.Print("opening a link in the system's browser failed") // Its address isn't for the log.

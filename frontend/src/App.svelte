@@ -3,7 +3,7 @@
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Errors, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
   import { reason } from './lib/reason'
@@ -12,6 +12,7 @@
   import { MARKS, SIGHTS } from './lib/check'
   import Check from './lib/Check.svelte'
   import Console from './lib/Console.svelte'
+  import { errorsOf } from './lib/console'
   import { DEVICES, nameOf, ownSize, type Wanted } from './lib/devices'
   import type { Tool } from './lib/find'
   import FindTool from './lib/FindTool.svelte'
@@ -151,7 +152,7 @@
       browser = 'ready'
       void locate()
       for (const fits of (await Panes.Fitting()) ?? []) wide[fits.pane] ??= fits.wide
-      errors = ((await Panes.Console()) ?? []).filter(({ kind }) => kind === 'error').length
+      errors = errorsOf((await Panes.Console()) ?? [])
       if (was) await Panes.Open(was)
       else {
         try {
@@ -607,7 +608,9 @@
 
   // What the pages say in the console. Only how many errors there are is told, and the rest is asked
   // for while it shows.
-  let errors = $state(0)
+  let errors = $state.raw<Errors>({ lines: 0, panes: {} })
+  const wrongIn = (pane: number) => errors.panes?.[`${pane}`] ?? 0
+  let heard = $state<number>()
   let lines = $state.raw<Line[]>([])
   const listen = newestOnly(async () => void (lines = (await Panes.Console()) ?? []))
   $effect(() =>
@@ -619,6 +622,11 @@
   $effect(() => {
     if (bench === 'Console') listen(undefined)
   })
+
+  function hear(pane: number) {
+    heard = pane
+    tabs.turn('Console')
+  }
 
   function attempt(work: Promise<unknown>) {
     problem = ''
@@ -783,6 +791,10 @@
     if (place?.address) all.push({ name: 'Drop a sample file on the page', words: 'upload drag attach form test picture pdf', go: drop })
     const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load', Stored: 'debug cookies local session storage indexeddb clear' }
     for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
+    if (usual) {
+      const { id, width } = usual
+      if (wrongIn(id) > 0) all.push({ name: "Show this pane's errors", at: String(width), words: 'debug console log javascript wrong', go: () => hear(id) })
+    }
     all.push({ name: `${checks ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => flip('check') })
     if (browser === 'ready') {
       for (const { kind, name, about } of MARKS) all.push({ name: `${drawn.includes(kind) ? 'Stop drawing' : 'Draw'} ${name.toLowerCase()} on the pages`, words: `${about} outline debug layout overlay focus contrast`, go: () => draw(kind) })
@@ -898,8 +910,8 @@
     <button aria-pressed={inspects} aria-label={changes.length > 0 ? `Build, ${changes.length === 1 ? '1 rule' : `${changes.length} rules`} changed` : 'Build'} disabled={browser !== 'ready'} onclick={() => inspect(!inspects)}>
       <Icon name="build" size={24} />Build{#if changes.length > 0}<b class="count">{changes.length}</b>{/if}
     </button>
-    <button aria-pressed={debugs} aria-label={errors > 0 ? `Debug, ${errors === 1 ? '1 error' : `${errors} errors`}` : 'Debug'} onclick={() => (bench = debugs ? undefined : debug)}>
-      <Icon name="debug" size={24} />Debug{#if errors > 0}<b class="count">{errors > 99 ? '99+' : errors}</b>{/if}
+    <button aria-pressed={debugs} aria-label={errors.lines > 0 ? `Debug, ${errors.lines === 1 ? '1 error' : `${errors.lines} errors`}` : 'Debug'} onclick={() => (bench = debugs ? undefined : debug)}>
+      <Icon name="debug" size={24} />Debug{#if errors.lines > 0}<b class="count">{errors.lines > 99 ? '99+' : errors.lines}</b>{/if}
     </button>
     <button aria-pressed={bench === 'devtools'} disabled={browser !== 'ready'} onclick={devtools}><Icon name="devtools" size={24} />DevTools</button>
     <button aria-pressed={checks} onclick={() => flip('check')}><Icon name="check" size={24} />Check</button>
@@ -1131,6 +1143,8 @@
                 ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
                 elsewhere={elsewhere(pane.id)}
                 crashed={places[pane.id]?.crashed ?? false}
+                errors={wrongIn(pane.id)}
+                hear={() => hear(pane.id)}
                 wide={wide[pane.id] ?? 0}
                 use={() => (used = pane.id)}
                 picked={used === pane.id}
@@ -1158,7 +1172,7 @@
   </div>
 
   {#if bench === 'Console'}
-    <Console {panes} {focus} {lines} {tabs} {pick} {attempt} close={() => (bench = undefined)} />
+    <Console {panes} {focus} {lines} bind:only={heard} {tabs} {pick} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'Network'}
     <Network {panes} {tabs} {pick} close={() => (bench = undefined)} />
   {:else if bench === 'Speed'}

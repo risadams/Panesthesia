@@ -16,6 +16,7 @@ export type {
     Declaration,
     Device,
     Element,
+    Errors,
     Event,
     Fetched,
     Filled,

@@ -185,8 +185,8 @@ type Tell struct {
 	// Fetched is called with how many of the pages' requests went wrong, when there is something
 	// new to them. Requests returns them.
 	Fetched func(wrong int)
-	// Logged is called with how many errors the console has, when anything in it has changed.
-	Logged func(errors int)
+	// Logged is called with the errors that the console has, when anything in it has changed.
+	Logged func(errors Errors)
 	// Save asks where to put a file with the name given, or if that is empty which folder to put files
 	// in. It returns nothing if there is no wish to.
 	Save func(name string) (string, error)

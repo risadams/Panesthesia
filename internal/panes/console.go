@@ -33,6 +33,13 @@ type Said struct {
 	Times int `json:"times"`
 }
 
+// Errors is how many lines of the console are errors, and how many of those each pane said. A pane
+// that said none isn't in it.
+type Errors struct {
+	Lines int         `json:"lines"`
+	Panes map[int]int `json:"panes"`
+}
+
 // console is what the pages of every pane have said since they loaded.
 type console struct {
 	mu     sync.Mutex
@@ -142,10 +149,13 @@ func (s *Service) logged() {
 	time.AfterFunc(chatty, func() {
 		c.mu.Lock()
 		c.due = false
-		errs := 0
+		errs := Errors{Panes: map[int]int{}}
 		for _, line := range c.lines {
 			if line.Kind == "error" {
-				errs++
+				errs.Lines++
+				for _, said := range line.Said {
+					errs.Panes[said.Pane]++
+				}
 			}
 		}
 		c.mu.Unlock()
