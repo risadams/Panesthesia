@@ -71,6 +71,7 @@ export type {
     Sheet,
     Shot,
     Size,
+    Source,
     Speed,
     Stacked,
     Stored,

@@ -1173,6 +1173,12 @@
   if (window === top) for (const [at, kind] of [[document, 'DOMContentLoaded'], [window, 'load']]) at.addEventListener(kind, () => report(JSON.stringify({ styled: true })), { once: true })
 
   // What the site keeps. A page that may not keep anything throws when it is asked.
+  /** The whole page as it is now, in HTML. */
+  function markup() {
+    const { doctype, documentElement } = document
+    return `${doctype ? `${new XMLSerializer().serializeToString(doctype)}\n` : ''}${documentElement?.outerHTML ?? ''}`
+  }
+
   function shelfOf(kind) {
     try {
       return kind === 'local' ? localStorage : sessionStorage
@@ -2610,6 +2616,7 @@
     leave,
     sideways,
     speed,
+    markup,
     stored,
     storedValue,
     store,

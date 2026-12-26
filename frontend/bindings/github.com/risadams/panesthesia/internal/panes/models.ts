@@ -1613,6 +1613,20 @@ export interface Size {
 }
 
 /**
+ * Source is a pane's page as its server sent it, and as it is now that its scripts have run. It can
+ * hold what is only for whoever is signed in, so it is only for the window.
+ */
+export interface Source {
+    "sent": string;
+    "now": string;
+
+    /**
+     * There was more of either than there is room for.
+     */
+    "cut": boolean;
+}
+
+/**
  * Speed is how fast a pane's page was. The panes load at the same time and share what the browser
  * keeps, so this compares them, and says little of a visitor's own wait. What hasn't happened is
  * zero, and the times are milliseconds after the page was asked for.

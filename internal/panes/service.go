@@ -143,6 +143,7 @@ type page struct {
 	shaping  shaping
 	posed    posed
 	marking  marking
+	sent     sent
 	reading  sync.Mutex // Held while its stylesheets are read.
 	sheetsMu sync.Mutex
 	sheets   []sheet // What the browser said of them since.

@@ -36,6 +36,7 @@
   import Sets from './lib/Sets.svelte'
   import Share, { type Part } from './lib/Share.svelte'
   import Speed from './lib/Speed.svelte'
+  import Source from './lib/Source.svelte'
   import Stored from './lib/Stored.svelte'
   import Tools from './lib/Tools.svelte'
   import Tree from './lib/Tree.svelte'
@@ -469,7 +470,7 @@
   let bench = $state<Bench>()
   const flip = (which: typeof bench) => (bench = bench === which ? undefined : which)
   // Debug opens the one that was open last.
-  const DEBUG = ['Console', 'Network', 'Speed', 'Stored'] as const
+  const DEBUG = ['Console', 'Network', 'Speed', 'Stored', 'Source'] as const
   let debug = $state<(typeof DEBUG)[number]>('Console')
   let sharing = $state<Part>('link')
   const debugs = $derived(DEBUG.some((name) => name === bench))
@@ -985,8 +986,8 @@
       for (const [kind, { name, words }] of Object.entries(FILLS)) all.push({ name, words, go: () => attempt(fill(id, kind)) })
     }
     if (place?.address) all.push({ name: 'Drop a sample file on the page', words: 'upload drag attach form test picture pdf', go: drop })
-    const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls inp load largest jumps', Stored: 'debug cookies local session storage indexeddb clear' }
-    for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
+    const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls inp load largest jumps', Stored: 'debug cookies local session storage indexeddb clear', Source: 'debug html markup view sent server difference diff' }
+    for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name === 'Source' ? 'the source of the page' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
     if (usual) {
       const { id, width } = usual
       if (wrongIn(id) > 0) all.push({ name: "Show this pane's errors", at: String(width), words: 'debug console log javascript wrong', go: () => hear(id) })
@@ -1425,6 +1426,8 @@
     <Speed panes={shown} {tabs} {pick} show={showIn} close={() => (bench = undefined)} />
   {:else if bench === 'Stored'}
     <Stored pane={usual} {tabs} {attempt} close={() => (bench = undefined)} />
+  {:else if bench === 'Source'}
+    <Source pane={usual} at="{places[usual?.id ?? 0]?.address} {places[usual?.id ?? 0]?.loading}" {tabs} close={() => (bench = undefined)} />
   {:else if bench === 'check'}
     <Check
       bind:this={check}

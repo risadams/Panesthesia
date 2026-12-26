@@ -206,9 +206,9 @@ func (s *Service) fetching() {
 	})
 }
 
-// watching has the browser say what a page or a frame asks for. What came isn't kept by it, only
-// that it did.
-var watching = setting{"Network.enable", map[string]any{"maxTotalBufferSize": 0, "maxResourceBufferSize": 0}}
+// watching has the browser say what a page or a frame asks for. It keeps little of what came, and only
+// for long enough that sent can take the page itself.
+var watching = setting{"Network.enable", map[string]any{"maxTotalBufferSize": 4_000_000, "maxResourceBufferSize": 4_000_000}}
 
 type reply struct {
 	Status  int     `json:"status"`
@@ -256,6 +256,7 @@ func (s *Service) overhear(p *page, of *chromium.Page) {
 				one.State, one.Size, one.Took = "done", int(sent.First.Length), millis(sent.At-one.at)
 			})
 		} else if of == p.Page && sent.ID == sent.Loader && sent.Frame == p.Frame() {
+			p.sent.begin(sent.Loader)
 			s.network.forget(p.id)
 			s.network.mu.Lock()
 			s.network.began[p.id] = sent.At
@@ -290,6 +291,9 @@ func (s *Service) overhear(p *page, of *chromium.Page) {
 		var done struct {
 			At     float64 `json:"timestamp"`
 			Length float64 `json:"encodedDataLength"`
+		}
+		if id := request(params); of == p.Page && p.sent.is(id) {
+			go p.sent.take(of, id)
 		}
 		if json.Unmarshal(params, &done) == nil {
 			s.network.change(goingID{of, p.Page, request(params)}, true, func(one going) {
