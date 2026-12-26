@@ -28,6 +28,7 @@ type Place struct {
 // whereabouts keeps track of one pane's Place.
 type whereabouts struct {
 	loading, crashed atomic.Bool
+	turned           atomic.Bool // Whether what comes next is the page of another tab.
 
 	mu    sync.Mutex
 	last  Place
@@ -140,8 +141,9 @@ func (s *Service) watch(ctx context.Context, p *page) error {
 			p.interrupted()
 			s.withdraw(p, "files", "certificate") // It was the page before that wanted them.
 			s.certificates.undoubted(p)
+			s.forget(p)
 		},
-		"Page.navigatedWithinDocument": func() {},
+		"Page.navigatedWithinDocument": func() { s.forget(p) },
 	} {
 		p.On(event, func(params json.RawMessage) {
 			if ofPage(params) {
@@ -263,6 +265,32 @@ func (s *Service) Go(ctx context.Context, where string) error {
 		failed = errors.Join(failed, <-failures)
 	}
 	return failed
+}
+
+// Turn opens the address of another tab, as Open does. There is nothing to go back to after that: where
+// the panes have been belongs to the tab that was left.
+func (s *Service) Turn(ctx context.Context, to string) (string, error) {
+	s.mu.Lock()
+	for _, page := range s.pages {
+		page.where.turned.Store(true)
+	}
+	s.mu.Unlock()
+	return s.Open(ctx, to)
+}
+
+// forget drops where a pane has been, if the page that has just come is that of another tab. Before it
+// has come, the browser would keep the page that is still there. It returns at once.
+func (s *Service) forget(p *page) {
+	if !p.where.turned.Swap(false) {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), describing)
+		defer cancel()
+		if p.Call(ctx, "Page.resetNavigationHistory", nil, nil) == nil {
+			s.locate(p)
+		}
+	}()
 }
 
 func (p *page) travel(ctx context.Context, where string) error {

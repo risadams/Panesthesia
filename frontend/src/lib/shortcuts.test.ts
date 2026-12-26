@@ -27,7 +27,11 @@ describe('shortcut', () => {
 
   it('brings back what was removed with the keys that a browser has for it', () => {
     expect([shortcut(key('T', 'cs'), false, true), shortcut(key('T', 'ms'), true, true)]).toEqual(['restore', 'restore'])
-    expect([shortcut(key('t', 'c'), false, true), shortcut(key('t', 'm'), true, true)]).toEqual([undefined, undefined])
+  })
+
+  it('opens a tab and turns to another with the keys that a browser has for it', () => {
+    expect([shortcut(key('t', 'c'), false, true), shortcut(key('t', 'm'), true, true)]).toEqual(['tab', 'tab'])
+    for (const mac of [false, true]) expect([shortcut(key('Tab', 'c'), mac, true), shortcut(key('Tab', 'cs'), mac, true), shortcut(key('Tab'), mac, true)]).toEqual(['next', 'previous', undefined])
   })
 
   it('hides the tools wherever the keys go, and leaves hiding the app to a Mac', () => {

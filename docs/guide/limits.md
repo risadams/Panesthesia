@@ -14,7 +14,7 @@ The panes are Chromium. A pane can say it's Safari, and it's still drawn by Chro
 
 ### Your everyday browser
 
-No extensions, no bookmarks, no saved passwords and no history past the last ten addresses. The panes don't [warn you of dangerous sites](opening.md#dangerous-sites) either.
+No extensions, no bookmarks, no saved passwords and no history past your tabs and the last ten addresses. The panes don't [warn you of dangerous sites](opening.md#dangerous-sites) either.
 
 ## Not yet
 
