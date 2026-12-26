@@ -32,6 +32,7 @@ type Reading struct {
 
 var (
 	errSelector = errors.New("that isn't a CSS selector")
+	errEarly    = errors.New("the page has nothing in it yet. Try again in a moment")
 	errMissing  = errors.New("nothing that shows has that selector")
 )
 
@@ -108,8 +109,17 @@ func (s *Service) Read(ctx context.Context, id int, selector string, room int) (
 		return Reading{}, err
 	}
 	var reading Reading
-	if err := page.inWorld(ctx, "read", &reading, selector, room); err != nil {
-		return Reading{}, err
+	for until := time.Now().Add(describing); ; {
+		if err := page.inWorld(ctx, "read", &reading, selector, room); err != nil {
+			return Reading{}, err
+		}
+		if reading.Refuse != "early" {
+			break
+		}
+		if time.Now().After(until) {
+			return Reading{}, errEarly
+		}
+		time.Sleep(30 * time.Millisecond)
 	}
 	if reading.Refuse != "" {
 		return Reading{}, errSelector
