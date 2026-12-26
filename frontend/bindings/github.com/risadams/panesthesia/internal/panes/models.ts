@@ -595,6 +595,18 @@ export interface Linked {
 }
 
 /**
+ * Local is a site that answers on this computer.
+ */
+export interface Local {
+    "address": string;
+
+    /**
+     * What its page says it is, if it does.
+     */
+    "title": string;
+}
+
+/**
  * Mark is one thing that is marked.
  */
 export interface Mark {

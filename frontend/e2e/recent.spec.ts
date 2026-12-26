@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 test('what was opened is offered again, and can be cleared', async ({ page, open }) => {
   let backend = await open(answers)
   const field = page.getByLabel('Address', { exact: true })
-  const list = page.getByRole('listbox', { name: 'Recent addresses' })
+  const list = page.getByRole('listbox', { name: 'Addresses to open' })
   await field.click()
   await expect(list).toHaveCount(0) // There is nothing yet.
   for (const address of ['localhost:5173', 'localhost:4000', 'example.com']) {
@@ -61,5 +61,33 @@ test('an address that could not be opened is not kept', async ({ page, open }) =
   await field.press('Enter')
   await expect(page.getByRole('alert')).toContainText('nothing answers there')
   await field.click()
-  await expect(page.getByRole('listbox', { name: 'Recent addresses' })).toHaveCount(0)
+  await expect(page.getByRole('listbox', { name: 'Addresses to open' })).toHaveCount(0)
+})
+
+test('sites that run on this computer are offered when the list opens, and not before', async ({ page, open }) => {
+  const backend = await open({
+    ...answers,
+    'panes.Running': [
+      { address: 'http://localhost:4321/', title: '' },
+      { address: 'http://localhost:5173/', title: 'The bakery' },
+    ],
+  })
+  const looked = () => backend.calls.filter(([name]) => name === 'panes.Running').length
+  const field = page.getByLabel('Address', { exact: true })
+  const list = page.getByRole('listbox', { name: 'Addresses to open' })
+  await expect(page.getByText('1 awake')).toBeVisible()
+  expect(looked()).toBe(0)
+  await field.click()
+  await expect(page.getByText('Running on this computer')).toBeVisible()
+  await expect(list.getByRole('option')).toHaveText(['localhost:4321/', /^localhost:5173\/\s*The bakery$/])
+  await expect(page.getByRole('button', { name: 'Clear the recent addresses' })).toHaveCount(0)
+  expect(looked()).toBe(1)
+
+  // By its title as well.
+  await field.fill('bak')
+  await expect(list.getByRole('option')).toHaveCount(1)
+  await field.press('ArrowDown')
+  await field.press('Enter')
+  await expect(field).toHaveValue('http://localhost:5173/')
+  expect(backend.calls.filter(([name]) => name === 'panes.Open')).toEqual([['panes.Open', 'http://localhost:5173/']])
 })

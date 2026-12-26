@@ -32,6 +32,7 @@ export type {
     Line,
     Link,
     Linked,
+    Local,
     Mark,
     Marks,
     Meta,

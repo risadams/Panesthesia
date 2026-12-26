@@ -8,6 +8,14 @@ Type an address and press <kbd>Enter</kbd>. Every pane opens it.
 
 The field offers the last ten addresses you opened. They stay on your computer, and **Clear the recent addresses** at the end of the list removes them.
 
+## Sites that run on your computer
+
+Under those are the sites that answer on your own computer, with their titles. The app looks for them when you open the list, and at no other time. It asks for the front page of the ports that development servers usually take, such as 3000, 4321, 5173 and 8080, and the next few after them.
+
+- A site on another port isn't in the list. Type its port, and it's among the recent ones from then on.
+- A site that only answers over `https` isn't either.
+- It only looks. It doesn't start or stop a server, and it asks no other computer.
+
 ## Go back, forward and reload
 
 The arrows beside the address move every pane. So do <kbd>Alt</kbd>+<kbd>←</kbd> and <kbd>Alt</kbd>+<kbd>→</kbd>, and the side buttons of a mouse that has them. <kbd>F5</kbd> reloads, and <kbd>Ctrl</kbd>+<kbd>F5</kbd> reloads without the cache.

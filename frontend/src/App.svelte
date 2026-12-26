@@ -3,7 +3,7 @@
   import { tick, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Wish, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Local, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Wish, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
   import { reason } from './lib/reason'
@@ -30,7 +30,7 @@
   import { atRight, pin, tray, type Tabs } from './lib/Bench.svelte'
   import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
   import Recent from './lib/Recent.svelte'
-  import { matching, recall as recallRecent, remember as rememberRecent, withNewest } from './lib/recent'
+  import { answers, matching, recall as recallRecent, type Offer, remember as rememberRecent, withNewest } from './lib/recent'
   import { recall as recallLeft, remember, type Bench } from './lib/left'
   import PaneList from './lib/PaneList.svelte'
   import PaneView from './lib/PaneView.svelte'
@@ -848,8 +848,21 @@
   let recent = $state.raw(recallRecent())
   let listing = $state(false)
   let pointer = $state(-1)
-  const offered = $derived(listing ? matching(recent, entry === 'typing' ? address : '').filter((one) => entry === 'typing' || one !== place?.address) : [])
+  // What answers on this computer is looked for whenever the list opens, and at no other time.
+  let running = $state.raw<Local[]>([])
+  const offered = $derived.by((): Offer[] => {
+    if (!listing) return []
+    const typed = entry === 'typing'
+    const wanted = typed ? address : ''
+    const been = matching(recent, wanted).filter((one) => typed || one !== place?.address)
+    const titles = new Map(running.map(({ address, title }) => [address, title]))
+    return [
+      ...been.map((one) => ({ address: one, title: titles.get(one) ?? '', here: false })),
+      ...running.filter((one) => !been.includes(one.address) && one.address !== place?.address && answers(one, wanted)).map((one) => ({ ...one, here: true })),
+    ]
+  })
   function list(on: boolean) {
+    if (on && !listing) Panes.Running().then((all) => (running = all ?? []), () => (running = []))
     listing = on
     pointer = -1
   }
@@ -863,7 +876,7 @@
     else if (step && !listing) list(true)
     // Before the first is the field itself.
     else if (step && offered.length > 0) pointer = ((pointer + 1 + step + offered.length + 1) % (offered.length + 1)) - 1
-    else if (event.key === 'Enter' && offered[pointer]) address = offered[pointer]
+    else if (event.key === 'Enter' && offered[pointer]) address = offered[pointer].address
     else return
     if (event.key !== 'Enter') event.preventDefault()
   }
@@ -1009,7 +1022,7 @@
       <button type="button" class="icon" aria-label="Open in your everyday browser" title="Open in your everyday browser" disabled={!place?.address} onclick={outside}><Icon name="outside" /></button>
       {#if offered.length > 0}
         <Recent
-          addresses={offered}
+          {offered}
           bind:at={pointer}
           use={(one) => {
             address = one

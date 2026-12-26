@@ -1,14 +1,16 @@
-<!-- The addresses that were opened last, under the field for the next. The keys never leave that. -->
+<!-- The addresses that were opened last and the sites that run on this computer, under the field for the next. The keys never leave that. -->
 <script lang="ts">
+  import type { Offer } from './recent'
+
   interface Props {
-    addresses: string[]
+    offered: Offer[]
     /** Which of them the arrows are on, or -1. */
     at: number
     use: (address: string) => void
     clear: () => void
   }
 
-  let { addresses, at = $bindable(), use, clear }: Props = $props()
+  let { offered, at = $bindable(), use, clear }: Props = $props()
 
   /** A press here would take the keys from the field, which closes this before the press is over. */
   const stay = (event: Event) => event.preventDefault()
@@ -16,13 +18,14 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="recent" onmousedown={stay}>
-  <div id="recent" role="listbox" aria-label="Recent addresses">
-    {#each addresses as address, i (address)}
+  <div id="recent" role="listbox" aria-label="Addresses to open">
+    {#each offered as { address, title, here }, i (address)}
+      {#if here && !offered[i - 1]?.here}<p role="presentation">Running on this computer</p>{/if}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <div id="recent-{i}" role="option" tabindex="-1" aria-selected={i === at} title={address} onpointermove={() => (at = i)} onclick={() => use(address)}>{address.replace(/^http:\/\//, '')}</div>
+      <div id="recent-{i}" role="option" tabindex="-1" aria-selected={i === at} title={address} onpointermove={() => (at = i)} onclick={() => use(address)}>{address.replace(/^http:\/\//, '')}{#if title}<span>{title}</span>{/if}</div>
     {/each}
   </div>
-  <button type="button" onclick={clear}>Clear the recent addresses</button>
+  {#if offered.some(({ here }) => !here)}<button type="button" onclick={clear}>Clear the recent addresses</button>{/if}
 </div>
 
 <style>
@@ -45,6 +48,24 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     cursor: pointer;
+  }
+
+  span {
+    margin-inline-start: 16px;
+    color: var(--quiet);
+    font-family: var(--reading);
+  }
+
+  p {
+    margin: 0;
+    padding: 6px 12px 2px;
+    color: var(--quiet);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  [aria-selected='true'] span {
+    color: inherit;
   }
 
   [aria-selected='true'] {
