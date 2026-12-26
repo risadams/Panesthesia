@@ -19,6 +19,9 @@ const (
 	most  = 4000
 )
 
+// densest is how many of its screen's pixels can make one of a pane's.
+const densest = 4
+
 // told is what a pane's page is told about where it is.
 type told struct {
 	mu       sync.Mutex // Never held during a Call, because what the browser reports needs it.
@@ -28,6 +31,7 @@ type told struct {
 
 	touch atomic.Bool
 	scale atomic.Uint64 // How far the browser has shrunk the page to fit, as the bits of a float.
+	dense atomic.Uint64 // How many of its screen's pixels make one of its own, as the bits of a float.
 }
 
 type setting struct {
@@ -52,6 +56,14 @@ func touching(on bool) setting {
 func (t *told) shrunk() float64 {
 	if scale := math.Float64frombits(t.scale.Load()); scale > 0 {
 		return scale
+	}
+	return 1
+}
+
+// density returns how many of its screen's pixels the page is told make one of its own.
+func (t *told) density() float64 {
+	if density := math.Float64frombits(t.dense.Load()); density > 0 {
+		return density
 	}
 	return 1
 }
@@ -109,6 +121,9 @@ func identityOf(name string, own *chromium.Browser, system string) (identity, er
 func (p Pane) check() error {
 	if p.Width < least || p.Width > most || p.Height < least || p.Height > most {
 		return fmt.Errorf("a pane can be from %d to %d pixels each way", least, most)
+	}
+	if p.Density != 0 && !(p.Density >= 1 && p.Density <= densest) {
+		return fmt.Errorf("a pane's density can be from 1 to %d", densest)
 	}
 	switch p.Scheme {
 	case "", "light", "dark":
@@ -182,10 +197,18 @@ func (p *page) emulate(ctx context.Context, pane Pane, own *chromium.Browser) er
 	return nil
 }
 
+// density returns how many of its screen's pixels make one of the page's.
+func (p Pane) density() float64 {
+	if p.Density == 0 {
+		return 1
+	}
+	return p.Density
+}
+
 // size has the page be laid out for a pane of that size.
 func (p *page) size(ctx context.Context, pane Pane) error {
 	size := setting{"Emulation.setDeviceMetricsOverride", map[string]any{
-		"width": pane.Width, "height": pane.Height, "deviceScaleFactor": 1,
+		"width": pane.Width, "height": pane.Height, "deviceScaleFactor": pane.density(),
 		// This is what makes a page that wasn't made for phones wider than one.
 		"mobile": pane.Touch,
 	}}
@@ -193,6 +216,7 @@ func (p *page) size(ctx context.Context, pane Pane) error {
 	p.drawing.size = size
 	p.drawing.late = p.drawing.cancel != nil
 	p.drawing.mu.Unlock()
+	p.told.dense.Store(math.Float64bits(pane.density()))
 	return p.Call(ctx, size.method, size.params, nil)
 }
 
@@ -299,7 +323,8 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 	}
 	s.mu.Unlock()
 	s.keep()
-	if pane.Touch != before.Touch || pane.Agent != before.Agent {
+	// A picture that has come isn't exchanged for a smaller one, so density counts too.
+	if pane.Touch != before.Touch || pane.Agent != before.Agent || pane.density() != before.density() {
 		return page.reload(ctx, false)
 	}
 	return nil

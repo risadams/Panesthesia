@@ -278,7 +278,7 @@ func TestAnAgentAtWork(t *testing.T) {
 	if result.IsError {
 		t.Fatal(said)
 	}
-	contains(t, said, "Pane 1 (390 by 844, touch, says it is iphone): at "+at, "Pane 6 (1920 by 1080)")
+	contains(t, said, "Pane 1 (390 by 844, touch, density 3, says it is iphone): at "+at, "Pane 6 (1920 by 1080)")
 	if result, said := use("open", map[string]any{"address": at + "/more"}); result.IsError { // Nobody is asked again.
 		t.Error(said)
 	}

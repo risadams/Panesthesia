@@ -221,6 +221,9 @@ func called(pane panes.Pane) string {
 	if pane.Touch {
 		parts = append(parts, "touch")
 	}
+	if pane.Density > 1 {
+		parts = append(parts, fmt.Sprintf("density %v", pane.Density))
+	}
 	if pane.Scheme != "" {
 		parts = append(parts, pane.Scheme)
 	}

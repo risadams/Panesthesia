@@ -30,14 +30,17 @@ type Pane struct {
 	// The browser it says it is: "iphone", "safari", "android", or empty for the one it is. It is
 	// drawn by Chromium whatever it says.
 	Agent string `json:"agent"`
+	// How many of its screen's pixels make one of the page's, from 1 to 4. Zero is one. Only the page is
+	// told so: the pictures of it are as large as they would be anyway.
+	Density float64 `json:"density,omitempty"`
 }
 
 // reference is the panes that the first launch begins with. Their sizes are those the performance targets are set for
 // (docs/PLAN.md).
 var reference = []Pane{
-	{ID: 1, Width: 390, Height: 844, Touch: true, Agent: "iphone"},
-	{ID: 2, Width: 430, Height: 932, Touch: true, Agent: "iphone"},
-	{ID: 3, Width: 768, Height: 1024, Touch: true, Agent: "safari"},
+	{ID: 1, Width: 390, Height: 844, Touch: true, Agent: "iphone", Density: 3},
+	{ID: 2, Width: 430, Height: 932, Touch: true, Agent: "iphone", Density: 3},
+	{ID: 3, Width: 768, Height: 1024, Touch: true, Agent: "safari", Density: 2},
 	{ID: 4, Width: 1024, Height: 768},
 	{ID: 5, Width: 1280, Height: 800},
 	{ID: 6, Width: 1920, Height: 1080},

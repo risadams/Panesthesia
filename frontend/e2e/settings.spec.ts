@@ -24,6 +24,10 @@ test('each setting changes its own pane and nothing else', async ({ page, open }
   await expect.poll(last).toEqual({ ...phone, scheme: 'dark', motion: 'reduce', agent: 'android' })
   await first(page).getByLabel('Touch screen').uncheck()
   await expect.poll(last).toEqual({ ...phone, scheme: 'dark', motion: 'reduce', agent: 'android', touch: false })
+  // One that was kept from before panes had a density has that of a desktop.
+  await expect(first(page).getByLabel('Density')).toHaveValue('1')
+  await first(page).getByLabel('Density').selectOption('3')
+  await expect.poll(last).toEqual({ ...phone, scheme: 'dark', motion: 'reduce', agent: 'android', touch: false, density: 3 })
 
   await first(page).getByRole('spinbutton', { name: 'Width' }).fill('500')
   await page.keyboard.press('Enter')

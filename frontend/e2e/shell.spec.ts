@@ -38,8 +38,8 @@ test('panes are added by size, and removed down to none', async ({ page, open })
   await page.keyboard.press('Enter')
   await expect(canvases(page)).toHaveCount(5)
   expect(calls('panes.Add')).toEqual([
-    { ...plain, id: 0, width: 768, height: 1024, touch: true, agent: 'safari' },
-    { ...plain, id: 0, width: 640, height: 900, touch: true },
+    { ...plain, id: 0, width: 768, height: 1024, touch: true, agent: 'safari', density: 2 },
+    { ...plain, id: 0, width: 640, height: 900, touch: true, density: 2 },
   ])
   // A new one moves with the others from the start, and is the one that is used.
   await expect.poll(() => calls('panes.Together').at(-1)).toEqual([1, 2, 3, 4, 5])
