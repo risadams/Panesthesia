@@ -299,7 +299,7 @@ func (p *page) ruling(ctx context.Context, sheets []sheet) ([]ruling, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer p.letGo()
+	defer p.letGo(object)
 	// The browser only numbers what is in a document that it was asked for.
 	if err := p.Call(ctx, "DOM.getDocument", map[string]any{"depth": 0}, nil); err != nil {
 		return nil, err
