@@ -1464,17 +1464,137 @@
     return [from(element.getAttribute('aria-labelledby')), element.getAttribute('aria-label'), labels, own, pressed, element.title, element.placeholder].some((text) => text?.trim())
   }
 
-  function check(touch, each = EACH) {
+  // What ARIA has, by https://www.w3.org/TR/wai-aria-1.2/, with what 1.3 adds and browsers know.
+  const ROLES = new Set(('alert alertdialog application article banner blockquote button caption cell checkbox code columnheader combobox comment complementary contentinfo ' +
+    'definition deletion dialog directory document emphasis feed figure form generic grid gridcell group heading image img insertion link list listbox listitem log main mark marquee math menu menubar ' +
+    'menuitem menuitemcheckbox menuitemradio meter navigation none note option paragraph presentation progressbar radio radiogroup region row rowgroup rowheader scrollbar search searchbox ' +
+    'separator slider spinbutton status strong subscript suggestion superscript switch tab table tablist tabpanel term textbox time timer toolbar tooltip tree treegrid treeitem').split(' '))
+  const EVERYWHERE = new Set(('atomic braillelabel brailleroledescription busy controls current describedby description details disabled dropeffect errormessage flowto grabbed haspopup hidden ' +
+    'invalid keyshortcuts label labelledby live owns relevant roledescription').split(' '))
+  const CELLS = 'cell columnheader gridcell rowheader'
+  const RANGES = 'meter progressbar scrollbar separator slider spinbutton'
+  const LISTED = 'article comment listitem menuitem menuitemcheckbox menuitemradio option radio row tab treeitem'
+  // The roles that each of the rest is for.
+  const FITS = Object.fromEntries(Object.entries({
+    activedescendant: 'application combobox grid group listbox menu menubar radiogroup row searchbox spinbutton tablist textbox toolbar tree treegrid',
+    autocomplete: 'combobox searchbox textbox',
+    checked: 'checkbox menuitemcheckbox menuitemradio option radio switch treeitem',
+    colcount: 'grid table treegrid', rowcount: 'grid table treegrid',
+    colindex: `${CELLS} row`, colindextext: CELLS, colspan: CELLS, rowindex: `${CELLS} row`, rowindextext: `${CELLS} row`, rowspan: CELLS,
+    expanded: 'application button checkbox columnheader combobox gridcell link listbox menuitem menuitemcheckbox menuitemradio row rowheader switch tab treeitem',
+    level: 'comment heading listitem row treeitem',
+    modal: 'alertdialog dialog',
+    multiline: 'searchbox textbox',
+    multiselectable: 'grid listbox tablist tree treegrid',
+    orientation: 'combobox listbox menu menubar radiogroup scrollbar separator slider tablist toolbar tree treegrid',
+    placeholder: 'combobox searchbox textbox',
+    posinset: LISTED, setsize: LISTED,
+    pressed: 'button',
+    readonly: 'checkbox columnheader combobox grid gridcell listbox menuitemcheckbox menuitemradio radiogroup rowheader searchbox slider spinbutton switch textbox treegrid',
+    required: 'checkbox columnheader combobox gridcell listbox radiogroup rowheader searchbox spinbutton switch textbox tree treegrid',
+    selected: 'columnheader gridcell option row rowheader tab treeitem',
+    sort: 'columnheader rowheader',
+    valuemax: RANGES, valuemin: RANGES, valuenow: RANGES, valuetext: RANGES,
+  }).map(([name, roles]) => [name, new Set(roles.split(' '))]))
+  // What a role says nothing without, unless the element has it by itself.
+  const NEEDS = { checkbox: 'checked', menuitemcheckbox: 'checked', menuitemradio: 'checked', radio: 'checked', switch: 'checked', combobox: 'expanded', heading: 'level', meter: 'valuenow', scrollbar: 'valuenow', slider: 'valuenow' }
+  // The roles that elements have by themselves, or may have. Of those that aren't here nothing is said.
+  const OWN = Object.fromEntries(Object.entries({
+    article: 'article', aside: 'complementary', button: 'button', datalist: 'listbox', details: 'group', dialog: 'dialog', div: 'generic', fieldset: 'group', footer: 'contentinfo', form: 'form',
+    h1: 'heading', h2: 'heading', h3: 'heading', h4: 'heading', h5: 'heading', h6: 'heading', header: 'banner', hr: 'separator', i: 'generic', b: 'generic', li: 'listitem', main: 'main', menu: 'list',
+    meter: 'meter', nav: 'navigation', ol: 'list', optgroup: 'group', option: 'option', output: 'status', p: 'paragraph', progress: 'progressbar', section: 'region', select: 'combobox listbox', span: 'generic',
+    summary: 'button', table: 'table', tbody: 'rowgroup', td: 'cell gridcell', textarea: 'textbox', tfoot: 'rowgroup', th: 'cell columnheader gridcell rowheader', thead: 'rowgroup', tr: 'row', ul: 'list',
+  }).map(([name, roles]) => [name, roles.split(' ')]))
+  const TYPES = { button: 'button', checkbox: 'checkbox switch', email: 'textbox combobox', image: 'button', number: 'spinbutton', radio: 'radio', range: 'slider', reset: 'button', search: 'searchbox combobox', submit: 'button', tel: 'textbox combobox', text: 'textbox combobox', url: 'textbox combobox' }
+
+  /** The first role that an element says it has and that exists, or else those it may have by itself. Undefined if that can't be told. */
+  function rolesOf(element) {
+    const said = element.getAttribute('role')?.toLowerCase().split(/\s+/).find(isRole)
+    if (said) return [said]
+    if (element.localName === 'a' || element.localName === 'area') return element.hasAttribute('href') ? ['link'] : ['generic']
+    if (element.localName === 'input') return TYPES[element.type]?.split(' ')
+    return OWN[element.localName]
+  }
+  const isRole = (name) => ROLES.has(name) || /^(doc|graphics)-[a-z]+$/.test(name)
+
+  // What names another element by its id. Some may well name one that is only made once it is wanted.
+  const LEADS = { 'aria-labelledby': true, 'aria-describedby': true, 'aria-details': true, for: true, headers: true, popovertarget: true, 'aria-controls': false, 'aria-owns': false, 'aria-activedescendant': false, 'aria-errormessage': false, 'aria-flowto': false, list: true }
+
+  /** What is wrong with an element's role and its ARIA, one at a time: the kind of fault, what it is about, and whether it is wrong for sure. */
+  function* misused(element) {
+    if (!element.hasAttributes()) return
+    const names = element.getAttributeNames()
+    const role = element.getAttribute('role')?.trim().toLowerCase()
+    if (role && !role.split(/\s+/).some(isRole)) yield ['role', plain(role, 60), true]
+    const roles = rolesOf(element)
+    for (const name of names) {
+      const value = element.getAttribute(name).trim()
+      if (name.startsWith('aria-')) {
+        const short = name.slice(5)
+        if (!EVERYWHERE.has(short) && !FITS[short]) yield ['aria', plain(name, 60), true]
+        else if (FITS[short] && value && roles && !roles.some((one) => FITS[short].has(one))) yield ['unfit', `${name} ${roles[0]}`, true]
+        // Nothing without a role can be named, and most screen readers then say nothing of it.
+        else if (/^(label|labelledby)$/.test(short) && value && roles?.[0] === 'generic' && !element.hasAttribute('contenteditable')) yield ['unfit', `${name} generic`, false]
+      }
+      if (LEADS[name] === undefined || !value || (name === 'for' && !/^(label|output)$/.test(element.localName)) || (name === 'headers' && !/^t[dh]$/.test(element.localName)) || (name === 'list' && element.localName !== 'input')) continue
+      // What is closed is often only made once it opens.
+      if (!LEADS[name] && (element.getAttribute('aria-expanded') === 'false' || element.getAttribute('aria-selected') === 'false')) continue
+      const lost = value.split(/\s+/).find((id) => !element.getRootNode().getElementById?.(id))
+      if (lost !== undefined) yield ['lost', `${name} ${plain(lost, 60)}`, LEADS[name]]
+    }
+    const needs = NEEDS[role?.split(/\s+/).find(isRole)]
+    const has = needs && (element.hasAttribute(`aria-${needs}`) || /^(input|select|h[1-6]|meter|progress)$/.test(element.localName))
+    if (needs && !has) yield ['needs', `aria-${needs} ${role.split(/\s+/).find(isRole)}`, true]
+  }
+
+  /** Between how light a colour looks and what the screen is told, both ways (https://bottosson.github.io/posts/oklab/). */
+  const straight = (part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4)
+  const bent = (part) => (part <= 0.0031308 ? part * 12.92 : 1.055 * part ** (1 / 2.4) - 0.055)
+  function lab([r, g, b]) {
+    const [red, green, blue] = [r, g, b].map((part) => straight(part / 255))
+    const [l, m, s] = [0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue, 0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue, 0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue].map(Math.cbrt)
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]
+  }
+  function unlab([light, a, b]) {
+    const [l, m, s] = [light + 0.3963377774 * a + 0.2158037573 * b, light - 0.1055613458 * a - 0.0638541728 * b, light - 0.0894841775 * a - 1.291485548 * b].map((part) => part ** 3)
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s]
+      .map((part) => Math.round(255 * Math.min(1, Math.max(0, bent(Math.max(0, part))))))
+  }
+
+  const nearest = new Map()
+  /** The colour most like one that stands out enough from what is behind it, or '' if none does. */
+  function passing(words, ground, needs) {
+    const key = `${words} ${ground} ${needs}`
+    if (nearest.has(key)) return nearest.get(key)
+    const behind = light(ground)
+    const [from, a, b] = lab(words)
+    let found = ''
+    for (let step = 0.001; step <= 1 && !found; step += 0.001) {
+      for (const to of [from - step, from + step]) {
+        if (to < 0 || to > 1) continue
+        const colour = unlab([to, a, b])
+        const own = light(colour)
+        if ((Math.max(own, behind) + 0.05) / (Math.min(own, behind) + 0.05) < needs) continue
+        found = `#${colour.map((part) => part.toString(16).padStart(2, '0')).join('')}`
+        break
+      }
+    }
+    if (nearest.size > 500) nearest.clear()
+    nearest.set(key, found)
+    return found
+  }
+
+  function check(touch, strict, each = EACH) {
     const findings = []
     const headings = []
     const counts = {}
     let [seen, left, unsure, apart] = [0, 0, 0, 0]
-    const find = (kind, element, a = 0, b = 0, bad = true) => {
+    const find = (kind, element, a = 0, b = 0, bad = true, what = '') => {
       counts[kind] = (counts[kind] ?? 0) + 1
       if (counts[kind] > each) return void left++
       // What is typed in a field isn't told, and the text of a large part says nothing.
       const text = /^(input|textarea|select)$/.test(element.localName) || element.querySelector('script, style') ? '' : wordsOf(element, 80)
-      findings.push({ kind, layer: numberOf(element), name: naming(element), text, a, b, bad })
+      findings.push({ kind, layer: numberOf(element), name: naming(element), text, a, b, bad, what })
     }
 
     const looks = new Map()
@@ -1515,6 +1635,7 @@
     }
     const room = sideways()
     let before = 0
+    const mains = []
 
     const outside = (box) => room.wide > 0 && box.width > 0 && box.right + scrollX > room.room + 1
     const walk = (element, held, top) => {
@@ -1542,6 +1663,11 @@
         } else if (style.overflowX === 'visible' && words?.some(outside)) find('wide', element, Math.round(Math.max(...words.map(({ width }) => width))), room.room)
       }
       if (!root && style.overflowX !== 'visible') around = true
+
+      if (!element.closest('[aria-hidden="true" i]')) {
+        for (const [kind, what, bad] of misused(element)) find(kind, element, 0, 0, bad, what)
+        if (seenHere && top && (element.role ? element.role === 'main' : element.localName === 'main')) mains.push(element)
+      }
 
       if (seenHere) {
         if (!root && (picture || ground[3] > 0 || /^(img|video|canvas|iframe|object|embed)$/.test(element.localName))) paint(element, looksOf(element))
@@ -1578,6 +1704,7 @@
     walk(document.documentElement, false, true)
 
     if (!document.documentElement.lang.trim()) find('lang', document.documentElement)
+    if (mains.length !== 1) find('main', mains[1] ?? document.documentElement, mains.length, 0, mains.length > 1)
 
     const canvas = blank()
     for (const { element, at, style } of texts) {
@@ -1591,6 +1718,7 @@
       let ground = [0, 0, 0, 0]
       let whole = null // The first around it with nothing to be seen through it.
       let sure = true
+      let clear = words[3] === 1 // Whether its colour is all there is to it.
       let loose = '' // How what is placed is let out of the boxes around it, until the one it is placed in.
       for (let one = element; one && sure; one = above(one)) {
         const here = looksOf(one)
@@ -1612,6 +1740,7 @@
           words = over(words, here.ground)
           if (ground[3] > 0.999) whole = one
         }
+        if (here.opacity < 1) clear = false
         if (here.opacity < 1) [words, ground] = [words, ground].map((colour) => colour.map((part) => part * here.opacity))
       }
       // Something that isn't around it may lie behind it all the same.
@@ -1624,8 +1753,9 @@
       const [one, other] = [light(over(words, canvas)), light(over(ground, canvas))].sort((a, b) => b - a)
       const ratio = Math.floor(((one + 0.05) / (other + 0.05)) * 10 + 1e-6) / 10
       const size = parseFloat(style.fontSize)
-      const needs = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5
-      if ((one + 0.05) / (other + 0.05) < needs - 0.005) find('faint', element, ratio, needs)
+      const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700)
+      const needs = strict ? (large ? 4.5 : 7) : large ? 3 : 4.5
+      if ((one + 0.05) / (other + 0.05) < needs - 0.005) find('faint', element, ratio, needs, true, clear ? passing(over(words, canvas), over(ground, canvas), needs) : '')
     }
 
     // Says so once it is another page.
@@ -1795,11 +1925,11 @@
   // is doesn't, so that is asked for again whenever the page moves.
   let marked = null
 
-  function gather(kinds, touch) {
+  function gather(kinds, touch, strict) {
     const all = []
     const walked = []
     if (['faint', 'small', 'headings'].some((kind) => kinds.includes(kind))) {
-      const { findings, headings } = check(touch, 1000)
+      const { findings, headings } = check(touch, strict, 1000)
       const at = (layer) => numbered.get(layer)?.deref()
       for (const { kind, layer, a, b, bad } of findings) {
         if (kinds.includes(kind) && (kind === 'faint' || kind === 'small')) all.push({ kind, element: at(layer), label: kind === 'faint' ? `${a}:1` : `${a} × ${b}`, bad })
@@ -1829,13 +1959,13 @@
         all.push({ kind: 'stacked', element, label: idle ? `${z} does nothing` : z || (why === 'position' ? style.position : why), bad: idle })
       }
     }
-    return { kinds: String(kinds), touch, all: all.filter(({ element }) => element), boxes: kinds.includes('boxes') ? walked : [] }
+    return { kinds: String(kinds), touch, strict, all: all.filter(({ element }) => element), boxes: kinds.includes('boxes') ? walked : [] }
   }
 
   /** Everything marked that is in sight. */
-  function marks(kinds, touch, anew) {
+  function marks(kinds, touch, strict, anew) {
     const MOST = 2000
-    if (anew || marked?.kinds !== String(kinds) || marked.touch !== touch) marked = kinds.length > 0 ? gather(kinds, touch) : null
+    if (anew || marked?.kinds !== String(kinds) || marked.touch !== touch || marked.strict !== strict) marked = kinds.length > 0 ? gather(kinds, touch, strict) : null
     const inSight = (element) => {
       if (!element.isConnected) return null
       const box = boxOf(element)

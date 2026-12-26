@@ -456,7 +456,9 @@ export interface Finding {
     /**
      * "faint", with how much it stands out and how much it should. "small", with its width and height.
      * "wide", with its width and the room there is. "heading", with its level and that of the one before.
-     * "order", with its place in the order of Tab. "empty", "picture", "field", "nameless" and "lang".
+     * "order", with its place in the order of Tab. "main", with how many main parts there are. "role",
+     * "aria", "unfit", "needs" and "lost" are about roles, ARIA and ids. "empty", "picture", "field",
+     * "nameless" and "lang".
      */
     "kind": string;
 
@@ -477,6 +479,12 @@ export interface Finding {
      * Whether it is wrong, and not only worth a look.
      */
     "bad": boolean;
+
+    /**
+     * The nearest colour that would pass for "faint", if there is one. The role there is none of, or the
+     * attribute, and then the role or the id that it is about.
+     */
+    "what"?: string;
 }
 
 /**
@@ -578,6 +586,40 @@ export interface Heading {
      * Whether it is more than one level below the one before.
      */
     "skips": boolean;
+}
+
+/**
+ * Heard is what the browser tells a screen reader about the element that is picked.
+ */
+export interface Heard {
+    /**
+     * As a Shape has it.
+     */
+    "problem": string;
+
+    /**
+     * Why it is told nothing, if it isn't, by the browser's name for that: "ariaHiddenElement". It is
+     * "uninteresting" for what only holds other things.
+     */
+    "left": string;
+    "role": string;
+    "name": string;
+
+    /**
+     * Where the name is from: "contents", "aria-label", "label", "alt" and such.
+     */
+    "from": string;
+
+    /**
+     * Its description.
+     */
+    "about": string;
+    "value": string;
+
+    /**
+     * "expanded", "not expanded", "level 2".
+     */
+    "states": string[] | null;
 }
 
 /**

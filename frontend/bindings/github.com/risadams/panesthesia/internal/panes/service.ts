@@ -215,6 +215,14 @@ export function Headers(): $CancellablePromise<$models.Header[] | null> {
 }
 
 /**
+ * Heard returns what a screen reader is told about the picked element in a pane. It is the browser's own
+ * answer, and what is made of it is up to each of them.
+ */
+export function Heard(id: number): $CancellablePromise<$models.Heard> {
+    return $Call.ByID(464605437, id);
+}
+
+/**
  * InFront says whether the app's window is the one that is used. While it isn't, the panes take less.
  */
 export function InFront(is: boolean): $CancellablePromise<void> {
@@ -539,6 +547,13 @@ export function StopRecording(): $CancellablePromise<void> {
  */
 export function Stored(id: number): $CancellablePromise<$models.Stored> {
     return $Call.ByID(3641744028, id);
+}
+
+/**
+ * Strictly has text need the stricter contrast, which is 7:1, or 4.5:1 if it is large (WCAG 1.4.6).
+ */
+export function Strictly(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1339673, on);
 }
 
 /**

@@ -11,6 +11,7 @@ Press **Build** in the rail, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>, a
 
 - **Box:** margin, border, padding and content, for the pane you picked in. Press a width further down to see another pane's.
 - **What lies over it:** the sheet it's on, what covers it and how much of it, and why. Something that can't be seen but takes the presses is told of too.
+- **What a screen reader is told:** what the element is, its name and where that's from, and how it is, such as expanded. It's the browser's own answer. Each screen reader has its own way of saying it.
 - **Its CSS:** your site's own rules for the element, with file and line.
 - **In every pane:** how large it is at each width, or why it isn't there.
 - **What differs:** the styles that aren't the same in all of them, and which panes have which. This is often all you need.

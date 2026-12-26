@@ -115,7 +115,7 @@ func (s *Service) remark(p *page, anew bool) {
 		touch := p.pane.Touch
 		p.mu.Unlock()
 		got := Marks{Boxes: []Box{}, Marks: []Mark{}}
-		if err := p.inWorld(ctx, "marks", &got, kinds, touch, m.anew.Swap(false)); err != nil && trouble(err) == "busy" {
+		if err := p.inWorld(ctx, "marks", &got, kinds, touch, s.strict.Load(), m.anew.Swap(false)); err != nil && trouble(err) == "busy" {
 			return // Its next picture has it be looked at again.
 		}
 		got.Pane = p.id

@@ -32,6 +32,7 @@ export type {
     Head,
     Header,
     Heading,
+    Heard,
     Icon,
     Item,
     Keyboard,

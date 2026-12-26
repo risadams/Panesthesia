@@ -95,6 +95,8 @@ export const test = base.extend<Fixtures>({
         'panes.Sets': [],
         'panes.Watched': { folder: '', changed: [], more: 0, styles: false, problem: '' },
         'panes.Mark': null,
+        'panes.Strictly': null,
+        'panes.Heard': { problem: 'missing', left: '', role: '', name: '', from: '', about: '', value: '', states: [] },
         'panes.Links': [],
         'panes.Stack': { problem: '', plates: [], left: 0 },
         'panes.Over': { problem: '', sheets: [], own: false, over: [], left: 0 },

@@ -34,20 +34,23 @@ export interface Fault {
   text: string
   bad: boolean
   about: string
+  /** A colour that would do, as #rrggbb. */
+  colour?: string
   /** Where it leads if it is a link, and what is wrong with it without saying where. */
   link?: { address: string; about: string }
   places: { pane: number; layers: number[] }[]
 }
 
 // The order they are listed in. What breaks a page comes first.
-const KINDS = ['wide', 'faint', 'field', 'nameless', 'picture', 'small', 'heading', 'empty', 'lang', 'order']
+const KINDS = ['wide', 'faint', 'field', 'nameless', 'picture', 'role', 'aria', 'unfit', 'needs', 'lost', 'small', 'heading', 'empty', 'lang', 'main', 'order']
 
-function aboutOf({ kind, a, b, bad }: Finding): string {
+function aboutOf({ kind, a, b, bad, what = '' }: Finding): string {
+  const [name, of] = what.split(' ')
   switch (kind) {
     case 'wide':
       return a > b ? `The page scrolls sideways. This is ${a} wide, and there is room for ${b}.` : `The page scrolls sideways. This is ${a} wide, and starts too far over.`
     case 'faint':
-      return `The text is too faint: ${a}:1, and it needs ${b}:1.`
+      return `The text is too faint: ${a}:1, and it needs ${b}:1.${what && ` The nearest colour that passes is ${what}.`}`
     case 'field':
       return "The field has no label, so a screen reader can't say what it is for."
     case 'nameless':
@@ -64,6 +67,18 @@ function aboutOf({ kind, a, b, bad }: Finding): string {
       return "The page doesn't say what language it is in. Add a lang to its html."
     case 'order':
       return `Tab comes here out of turn. Take away its tabindex of ${a}.`
+    case 'role':
+      return `There is no role called ${what}.`
+    case 'aria':
+      return `There is no attribute called ${what}.`
+    case 'unfit':
+      return of === 'generic' ? `${name} does nothing here, because the element has no role.` : `${name} does nothing for its role, which is ${of}.`
+    case 'needs':
+      return `Its role is ${of}, and that says nothing without ${name}.`
+    case 'lost':
+      return `Its ${name} leads to ${of}, and nothing ${bad ? '' : 'here now '}has that id.`
+    case 'main':
+      return a ? `The page has ${a} main parts, and nobody can tell which one it is about.` : 'The page has no main part to skip to. Put what it is about in a main.'
   }
   return ''
 }
@@ -77,8 +92,8 @@ export function faults(all: Checked[]): Fault[] {
   const found = new Map<string, Fault & { worst: Finding }>()
   for (const { pane, findings } of all) {
     for (const finding of findings ?? []) {
-      const { kind, name, text, bad, layer, a, b } = finding
-      const key = [kind, name, bad, ...(/^(heading|empty)$/.test(kind) ? [a, b, text] : [])].join('|')
+      const { kind, name, text, bad, layer, a, b, what } = finding
+      const key = [kind, name, bad, ...(/^(heading|empty)$/.test(kind) ? [a, b, text] : []), ...(kind === 'faint' ? [] : [what])].join('|')
       const fault = found.get(key) ?? { key, kind, name, text, bad, about: '', places: [], worst: finding }
       found.set(key, fault)
       if (worse(finding, fault.worst) > 0) Object.assign(fault, { worst: finding, text })
@@ -88,7 +103,7 @@ export function faults(all: Checked[]): Fault[] {
     }
   }
   return [...found.values()]
-    .map(({ worst, ...fault }) => ({ ...fault, about: aboutOf(worst) }))
+    .map(({ worst, ...fault }) => ({ ...fault, about: aboutOf(worst), ...(worst.kind === 'faint' && /^#[0-9a-f]{6}$/.test(worst.what ?? '') ? { colour: worst.what } : {}) }))
     .sort((one, other) => Number(other.bad) - Number(one.bad) || KINDS.indexOf(one.kind) - KINDS.indexOf(other.kind))
 }
 

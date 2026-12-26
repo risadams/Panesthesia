@@ -10,13 +10,18 @@ Press **Check** in the rail. It looks at every pane and lists what it finds, wor
 | It finds | Why it matters |
 |---|---|
 | What makes the page scroll sideways | The most common fault on phones, and hard to spot by eye |
-| Text that's too faint | It needs 4.5:1 against what's behind it, or 3:1 if it's large |
+| Text that's too faint | It needs 4.5:1 against what's behind it, or 3:1 if it's large. The nearest colour that passes is given |
 | Things too small for a finger | In panes with a touch screen. 44 each way is comfortable |
 | Pictures, fields and buttons without words | A screen reader can't say what they are |
 | Headings that skip a level or are empty | They're how many people find their way down a page |
+| Roles and ARIA attributes that don't exist, don't fit, or lack what they need | They do nothing, or say something that isn't so |
+| Ids that lead nowhere, as in a `for` or an `aria-labelledby` | The name or the description they stand for is lost |
+| No main part, or several | People skip to it past the menus |
 | A page that doesn't say its language, or a Tab order out of turn | |
 
 Press **Show** to outline one in every pane, and again for the next like it. The list keeps up as the page changes.
+
+**Text needs 7:1** asks for the stricter contrast, which is 4.5:1 for large text. It stays on until you clear it.
 
 An empty list doesn't mean nothing is wrong. No tool can tell whether an `alt` is true or a heading makes sense.
 
