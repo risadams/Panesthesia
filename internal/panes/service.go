@@ -85,6 +85,7 @@ type Service struct {
 	samples      samples
 	served       served
 	certificates certificates
+	headers      headers
 	sight        atomic.Pointer[setting] // How the pages are seen, if that isn't as they are.
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
@@ -216,6 +217,8 @@ func NewService(find func() (chromium.Installed, error), folder string, tell Tel
 	s.edits.path = filepath.Join(folder, "changes.json")
 	s.edits.read()
 	s.options.path = filepath.Join(folder, "options.json")
+	s.headers.path = filepath.Join(folder, "headers.json")
+	s.headers.read()
 	s.begin()
 	return s
 }
@@ -309,14 +312,22 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	}
 	s.hear(made, opened)
 	s.overhear(made, opened)
+	s.head(opened)
 	if err := made.tellFrames(ctx, func(frame *chromium.Page) {
 		s.hear(made, frame)
 		s.overhear(made, frame)
+		s.head(frame)
+		if patterns := s.headers.patterns(); len(patterns) > 0 {
+			holdIn(frame, patterns, false)
+		}
 	}); err != nil {
 		return nil, err
 	}
 	if err := made.emulate(ctx, pane, browser); err != nil {
 		return nil, err
+	}
+	if len(s.headers.patterns()) > 0 {
+		s.hold(made)
 	}
 	if seen := s.sight.Load(); seen != nil {
 		if err := made.see(ctx, *seen); err != nil {
