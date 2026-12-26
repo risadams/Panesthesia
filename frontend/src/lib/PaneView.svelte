@@ -1,6 +1,6 @@
 <script lang="ts">
   import { devicePixelRatio } from 'svelte/reactivity/window'
-  import { Service as Panes, type Ask, type Pane, type Marks as MarksOf, type Note, type Shape, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Keyboard, type Pane, type Marks as MarksOf, type Note, type Scrolled, type Shape, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import type { Picture } from './frames'
   import { across, ROOMY } from './layout'
   import { nameOf } from './devices'
@@ -9,7 +9,12 @@
   import PaneSettings from './PaneSettings.svelte'
   import Marks from './Marks.svelte'
   import Outline from './Outline.svelte'
+  import type { Laid } from './overlay'
+  import Overlay from './Overlay.svelte'
+  import { siteOf } from './own'
   import Ruler from './Ruler.svelte'
+  import Veil from './Veil.svelte'
+  import Taken from './Taken.svelte'
 
   interface Props {
     pane: Pane
@@ -32,6 +37,8 @@
     pictures: (pane: number, show: (picture: Picture) => void) => () => void
     /** Whether the panes are synced at all. */
     together: boolean
+    /** The sessions that there are. */
+    sessions: string[]
     /** Whether this one is, when they are. */
     synced: boolean
     /** Why the pane didn't do what was done in another, if it didn't. */
@@ -39,8 +46,13 @@
     /** Where the pane is, if it isn't where the address says. */
     elsewhere: string
     crashed: boolean
+    /** How many errors its page has had, and what shows them. */
+    errors: number
+    hear: () => void
     /** How wide the page is, if it scrolls sideways. */
     wide: number
+    /** What has come up for a field, if anything has. */
+    keyboard?: Keyboard
     /** Whether it is the one that was used last. */
     picked: boolean
     /** Says that the pane is being used. */
@@ -64,13 +76,18 @@
     shape?: Shape
     /** What is marked here, if anything is. */
     marks?: MarksOf
+    /** What is drawn between the page and whoever looks, and how strong it is, from 0 to 1. */
+    sight?: { kind: string; strength: number }
+    /** What the window lays over it to compare it with, and how far down its page it is. */
+    laid?: Laid
+    scrolled?: Scrolled
     /** Whether it has the canvas to itself. */
     alone: boolean
     focus: () => void
     remove: () => void
   }
 
-  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, alone, focus, remove }: Props = $props()
+  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, sessions, synced = $bindable(), note, elsewhere, crashed, errors, hear, wide, keyboard, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, sight, laid, scrolled, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -97,6 +114,10 @@
   const density = $derived(devicePixelRatio.current ?? 1)
   const name = $derived(nameOf(pane))
   const pixels = $derived({ width: Math.round(pane.width * zoom * density), height: Math.round(pane.height * zoom * density) })
+  // A page that makes room for a keyboard is less high meanwhile.
+  const above = $derived(pane.height - (keyboard?.room ? keyboard.height : 0))
+  const page = $derived({ width: pane.width, height: above })
+  const drawn = $derived({ width: pixels.width, height: Math.round(above * zoom * density) })
   const room = $derived(Math.max(across({ ...pane, width: lies }, zoom), Math.round(lies * zoom * density) / density))
 
 </script>
@@ -104,8 +125,14 @@
 <figure id="pane-{pane.id}" class:alone class:picked class:crashed class:wide={wide > 0} class:held={lies !== pane.width} class:tight={room < ROOMY} style:width={alone ? undefined : `${room}px`}>
   {#if !alone}
     <figcaption>
+      {#if errors > 0}
+        <button class="errors" aria-label="{errors === 1 ? '1 error' : `${errors} errors`} in the {pane.width} by {pane.height} pane" title="Show them in the console" onclick={hear}>{errors > 99 ? '99+' : errors}</button>
+      {/if}
       <strong title={name}>{name}</strong>
       {#if !name.startsWith(String(pane.width))}<span class="number">{pane.width}</span>{/if}
+      {#if pane.own}<span class="own" title={pane.stays ? `It stays at ${pane.own}` : `The same page at ${siteOf(pane.own)}`}>{siteOf(pane.own)}</span>{/if}
+      {#if pane.installed}<span class="own" title="Shown as an installed app">Installed</span>{/if}
+      {#if pane.session}<span class="own" title="It has a sign-in of its own, called {pane.session}">{pane.session}</span>{/if}
       <span class="tools">
         {#if pixels.width / density >= 240}
           <button
@@ -116,7 +143,7 @@
             onclick={() => change({ scheme: pane.scheme === 'dark' ? '' : 'dark' })}><Icon name="night" size={14} /></button
           >
         {/if}
-        <PaneSettings {pane} {change} {together} bind:synced />
+        <PaneSettings {pane} {change} {together} {sessions} bind:synced />
         <button class="icon small" aria-label="Focus on the {pane.width} by {pane.height} pane" title="Focus" onclick={focus}><Icon name="focus" size={14} /></button>
         <button class="icon small" aria-label="Remove the {pane.width} by {pane.height} pane" title="Remove" onclick={remove}><Icon name="close" size={14} /></button>
       </span>
@@ -139,8 +166,8 @@
       />
     {/if}
     <Glass
-      page={pane}
-      {pixels}
+      {page}
+      pixels={drawn}
       {density}
       label="The page at {pane.width} by {pane.height}"
       typed="the {pane.width} by {pane.height} pane"
@@ -154,15 +181,19 @@
       {aiming}
       {point}
     >
-      {#if marks || shape || pointed}
+      {#if sight}<Veil sight={sight.kind} strength={sight.strength} scale={pixels.width / density / pane.width} />{/if}
+      {#if marks || shape || pointed || laid}
         <div class="over">
+          {#if laid}<Overlay {laid} pane={pane.width} zoom={pixels.width / density / pane.width} {scrolled} />{/if}
           {#if marks}<Marks {marks} scale={pixels.width / density / pane.width} />{/if}
           {#if shape && !shape.problem}<Outline {shape} scale={pixels.width / density / pane.width} />{/if}
           {#if pointed && !pointed.problem}<Outline shape={pointed} scale={pixels.width / density / pane.width} name={pointedName} parts />{/if}
         </div>
       {/if}
+      <Taken {pane} scale={pixels.width / density / pane.width} keyboard={keyboard?.height ?? 0} putAway={() => void Panes.PutAway(pane.id)} />
       <span class="status" role="status">{status}</span>
     </Glass>
+    {#if drawn.height < pixels.height}<div style:height="{(pixels.height - drawn.height) / density}px"></div>{/if}
   </div>
   {#if wide > 0 && !alone}<p class="note" title="The page is {wide} wide">Scrolls sideways</p>{/if}
 </figure>
@@ -193,11 +224,29 @@
     white-space: nowrap;
   }
 
+  .own {
+    overflow: hidden;
+    color: var(--teal);
+    text-overflow: ellipsis;
+  }
+
   strong {
     overflow: hidden;
     font-size: 16px;
     font-weight: 500;
     text-overflow: ellipsis;
+  }
+
+  /* It comes first, where a narrow pane's buttons don't cover it. */
+  .errors {
+    flex: none;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0 6px;
+    border-color: var(--wrong);
+    background: none;
+    color: var(--wrong);
+    font: 400 12px/20px var(--code);
   }
 
   .tools {

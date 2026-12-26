@@ -6,6 +6,8 @@ it('names a pane after the device it is the size of', () => {
   expect(nameOf({ width: 844, height: 390, scheme: '' })).toBe('Phone, on its side')
   expect(nameOf({ width: 1280, height: 800, scheme: 'dark' })).toBe('Laptop, dark')
   expect(nameOf({ width: 800, height: 1280, scheme: '' })).toBe('800 × 1280')
+  expect(nameOf({ width: 390, height: 844, scheme: 'dark', network: 'slower', slowed: 4 })).toBe('Phone, dark, 3G, 4× slower')
+  expect(nameOf({ width: 390, height: 844, scheme: '', network: '', slowed: 1 })).toBe('Phone')
   const names = DEVICES.flatMap(({ all }) => all.map(({ pane }) => nameOf(pane)))
   expect(new Set(names).size).toBe(names.length)
 })

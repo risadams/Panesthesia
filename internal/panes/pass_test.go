@@ -12,7 +12,7 @@ func TestASetIsPassedOnAsAFile(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "given.json")
 	named := ""
 	mine := NewService(nil, t.TempDir(), Tell{Save: func(name string) (string, error) { named = name; return file, nil }})
-	set := Set{Name: "Shop: a/b", Row: true, Address: "https://shop.example/secret", Panes: []Pane{{ID: 1, Width: 500, Height: 600, Touch: true}, {ID: 2, Width: 900, Height: 700, Language: "ar"}}}
+	set := Set{Name: "Shop: a/b", Row: true, Address: "https://shop.example/secret", Panes: []Pane{{ID: 1, Width: 500, Height: 600, Touch: true}, {ID: 2, Width: 900, Height: 700, Language: "ar", Own: "staging.shop.example", Stays: true, Session: "Anna"}}}
 	if err := writeWhole(mine.sets.path, keptSets{[]Set{set}}); err != nil {
 		t.Fatal(err)
 	}
@@ -23,15 +23,17 @@ func TestASetIsPassedOnAsAFile(t *testing.T) {
 		t.Errorf("the file is offered as %q", named)
 	}
 	written, _ := os.ReadFile(file)
-	if strings.Contains(string(written), "shop.example") {
-		t.Errorf("the address is in the file: %s", written)
+	for _, own := range []string{"shop.example", "stays", "Anna"} {
+		if strings.Contains(string(written), own) {
+			t.Errorf("%s is in the file: %s", own, written)
+		}
 	}
 	if _, err := mine.PassSet("none"); err == nil {
 		t.Error("a set that isn't there was saved")
 	}
 
 	yours := NewService(nil, t.TempDir(), Tell{ChooseFile: func() (string, error) { return file, nil }})
-	set.Address = ""
+	set = toPass(set)
 	for _, name := range []string{"Shop: a/b", "Shop: a/b 2"} { // The second time its name is taken.
 		set.Name = name
 		got, err := yours.TakeSets()
@@ -66,7 +68,7 @@ func TestAFileFromElsewhereIsChecked(t *testing.T) {
 	if kept, err := s.Sets(); err != nil || len(kept) != 0 {
 		t.Errorf("%+v, %v", kept, err)
 	}
-	got, err := take(`{"sets":[{"name":"ok","address":"https://elsewhere.example/","panes":[{"id":7,"width":500,"height":600},{"width":1,"height":1}]}]}`)
+	got, err := take(`{"sets":[{"name":"ok","address":"https://elsewhere.example/","panes":[{"id":7,"width":500,"height":600,"own":"elsewhere.example","stays":true,"session":"Bert"},{"width":1,"height":1}]}]}`)
 	if err != nil || !reflect.DeepEqual(got.Sets, []Set{{Name: "ok", Panes: []Pane{{ID: 1, Width: 500, Height: 600}}}}) {
 		t.Errorf("%+v, %v", got, err)
 	}

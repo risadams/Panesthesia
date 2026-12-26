@@ -3,7 +3,9 @@
   import { Service as Panes, type Pane, type Request } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import Bench, { type Tabs } from './Bench.svelte'
   import { nameOf } from './devices'
+  import RequestHeaders from './RequestHeaders.svelte'
   import { newestOnly } from './input'
+  import { has, kindOf, KINDS } from './narrow'
   import { answer, bytes, rowsOf, time, wrong } from './network'
 
   interface Props {
@@ -23,8 +25,12 @@
   })
 
   let onlyWrong = $state(false)
-  const rows = $derived(rowsOf(requests).filter((row) => !onlyWrong || row.wrong))
+  let kind = $state('')
+  let typed = $state('')
+  const rows = $derived(rowsOf(requests).filter((row) => (!onlyWrong || row.wrong) && (!kind || kindOf(row.kind) === kind) && has(typed, row.method, row.address, row.kind, row.answer)))
   let open = $state<number>()
+  /** The pane whose headers are shown, of the request that is open. */
+  let headed = $state<number>()
 
   /** The panes that asked for it, unless they all did. */
   function by(ids: number[]) {
@@ -38,6 +44,11 @@
 
 <Bench title="Network" about="Every pane, since its page was opened" {tabs} {close}>
   {#snippet controls()}
+    <input type="search" aria-label="Find a request" placeholder="Find a request" bind:value={typed} autocomplete="off" spellcheck="false" />
+    <select aria-label="Kind" bind:value={kind}>
+      <option value="">Every kind</option>
+      {#each [...Object.keys(KINDS), 'Other'] as name (name)}<option value={name}>{name}</option>{/each}
+    </select>
     <div class="group" role="group" aria-label="Network shows">
       <button aria-pressed={!onlyWrong} onclick={() => (onlyWrong = false)}>Everything</button>
       <button aria-pressed={onlyWrong} onclick={() => (onlyWrong = true)}>What went wrong</button>
@@ -47,7 +58,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div class="scroll" tabindex="0" role="region" aria-label="Requests">
     {#if rows.length === 0}
-      <p>{requests.length > 0 ? 'Nothing went wrong.' : 'The pages have asked for nothing yet.'}</p>
+      <p>{requests.length > 0 ? (typed || kind ? 'No request is like that.' : 'Nothing went wrong.') : 'The pages have asked for nothing yet.'}</p>
     {:else}
       <table>
         <thead>
@@ -57,7 +68,10 @@
           {#each rows as row (row.id)}
             <tr class:wrong={row.wrong}>
               <th scope="row">
-                <button aria-expanded={open === row.id} title={row.address} onclick={() => (open = open === row.id ? undefined : row.id)}>
+                <button aria-expanded={open === row.id} title={row.address} onclick={() => {
+                  open = open === row.id ? undefined : row.id
+                  headed = undefined
+                }}>
                   {#if row.method !== 'GET'}<b>{row.method}</b>{/if}
                   {row.name}
                 </button>
@@ -79,10 +93,12 @@
                       <button aria-label="Pick {nameOf(pane)}" title={nameOf(pane)} onclick={() => pick(pane.id)}>{pane.width}</button>
                       {#if one}
                         {answer(one)}{one.why ? `, ${one.why}` : ''}{one.size ? `, ${bytes(one.size)}` : ''}{one.cached ? ', cached' : ''}{one.took ? `, ${time(one.took)} from ${time(one.began)}` : ''}
+                        <button class="show" aria-expanded={headed === pane.id} aria-label="Headers in {nameOf(pane)}" onclick={() => (headed = headed === pane.id ? undefined : pane.id)}>Headers</button>
                       {:else}
                         Didn't ask for it
                       {/if}
                     </p>
+                    {#if one && headed === pane.id}<RequestHeaders request={row.id} pane={pane.id} stamp={requests} />{/if}
                   {/each}
                 </td>
               </tr>
@@ -188,6 +204,10 @@
     padding: 0 6px;
     margin-inline-end: 8px;
     font: inherit;
+  }
+
+  .more .show {
+    margin-inline-start: 8px;
   }
 
   @container bench (max-width: 760px) {

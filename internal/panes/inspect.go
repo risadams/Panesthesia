@@ -102,6 +102,7 @@ func (s *Service) point(ctx context.Context, leader *page, pick bool, function s
 	}
 	turn := 0
 	if pick {
+		s.letGo()
 		s.picked.mu.Lock()
 		s.picked.turn++
 		s.picked.wanted, turn = hit.Wanted, s.picked.turn
@@ -136,6 +137,7 @@ func (s *Service) point(ctx context.Context, leader *page, pick bool, function s
 
 // Unpick ends it.
 func (s *Service) Unpick() {
+	s.letGo()
 	s.picked.mu.Lock()
 	defer s.picked.mu.Unlock()
 	s.picked.wanted = nil
