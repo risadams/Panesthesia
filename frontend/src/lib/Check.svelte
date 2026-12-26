@@ -1,12 +1,13 @@
 <!-- What the page gets wrong, in which panes, and where. -->
 <script lang="ts">
-  import { Events } from '@wailsio/runtime'
+  import { Clipboard, Events } from '@wailsio/runtime'
   import { untrack } from 'svelte'
   import { Service as Panes, type Checked, type Followed, type Leading, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import Bench from './Bench.svelte'
   import { brief, brokenLinks, faults, MARKS, SIGHTS, toFollow, unknowns, verdict, type Fault } from './check'
   import { nameOf } from './devices'
   import { newestOnly } from './input'
+  import { allAsMarkdown, oneAsMarkdown } from './report'
 
   interface Props {
     /** The panes that are awake. */
@@ -15,6 +16,8 @@
     pane?: Pane
     /** Changes whenever a page comes or has loaded. */
     at: string
+    /** Where a pane is. */
+    address: (pane: number) => string
     /** Picks an element, and has every pane scroll to it. */
     show: (pane: number, layer: number) => void
     /** How the pages are seen. */
@@ -23,10 +26,13 @@
     /** What is drawn over the pages. */
     drawn: string[]
     draw: (kind: string) => void
+    say: (what: string) => void
+    /** Says so if it fails. */
+    attempt: (work: Promise<unknown>) => void
     close: () => void
   }
 
-  const { panes, pane, at, show, sight, see, drawn, draw, close }: Props = $props()
+  const { panes, pane, at, address, show, sight, see, drawn, draw, say, attempt, close }: Props = $props()
 
   // A page that never holds still is looked at this often at most.
   const REST = 1500
@@ -45,11 +51,14 @@
   const headings = $derived(all?.find((one) => one.pane === pane?.id)?.headings ?? [])
 
   let looking = $state(false)
+  let hasLooked: () => void
+  const first = new Promise<void>((done) => (hasLooked = done))
   const look = newestOnly(async () => {
     looking = true
     looked = (await Panes.Check().catch(() => undefined)) ?? looked ?? []
     led = (await Panes.Links().catch(() => undefined)) ?? led
     looking = false
+    hasLooked()
     await new Promise((done) => setTimeout(done, REST))
   })
   const sizes = $derived(panes.map(({ id, width, height, scheme, touch }) => [id, width, height, scheme, touch].join()).join(' '))
@@ -104,6 +113,29 @@
     last = { key, pane: place.pane, turn }
     show(place.pane, place.layers[turn])
   }
+  // What was found, for someone who isn't here.
+  const seen = $derived(panes.map(({ id, width }) => ({ pane: id, width, address: address(id) })))
+  const some = $derived(all !== undefined && !all.every(({ problem }) => problem === 'missing'))
+  const NONE = 'There is no page to say anything about. Open one first.'
+  let copied = $state('')
+  async function copy(text: string) {
+    await Clipboard.SetText(text)
+    copied = text
+  }
+  /** Copies all of it, once there has been a look. */
+  export async function copyAll() {
+    await first
+    if (!some) throw new Error(NONE)
+    await copy(allAsMarkdown(found, unknown, seen))
+    say('Copied what Check found.')
+  }
+  /** Saves all of it where the user says, once there has been a look. */
+  export async function save() {
+    await first
+    if (!some) throw new Error(NONE)
+    const at = seen.find(({ pane: id }) => id === pane?.id) ?? seen[0]
+    if (await Panes.SaveReport(at.address, allAsMarkdown(found, unknown, seen))) say('Saved the report.')
+  }
   const times = ({ places }: Fault) => Math.max(...places.map(({ layers }) => layers.length))
 </script>
 
@@ -130,7 +162,11 @@
         </div>
       </section>
       <section aria-label="What needs a look">
-        <h3>What needs a look</h3>
+        <div class="top">
+          <h3>What needs a look</h3>
+          <button title="As Markdown" onclick={() => attempt(copyAll())}>{copied === allAsMarkdown(found, unknown, seen) ? 'Copied' : 'Copy all'}</button>
+          <button title="A Markdown file with all of this" onclick={() => attempt(save())}>Save a report</button>
+        </div>
         {#if found.length === 0}<p>Nothing was found. That doesn't mean that nothing is wrong.</p>{/if}
         <ul>
           {#each found as fault (fault.key)}
@@ -151,6 +187,7 @@
                   {/each}
                 {/if}
                 <button aria-label="Show {fault.name}: {fault.about}" onclick={() => go(fault)}>{last?.key === fault.key && times(fault) > 1 ? 'Next' : 'Show'}</button>
+                <button aria-label="Copy {fault.name}: {fault.about}" title="As Markdown" onclick={() => attempt(copy(oneAsMarkdown(fault, seen)))}>{copied === oneAsMarkdown(fault, seen) ? 'Copied' : 'Copy'}</button>
               </div>
             </li>
           {/each}
@@ -241,6 +278,17 @@
   h3 {
     margin: 0 0 4px;
     font: 500 16px/24px var(--reading);
+  }
+
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .top h3 {
+    flex: 1;
   }
 
   small,

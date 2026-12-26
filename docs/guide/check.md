@@ -20,6 +20,12 @@ Press **Show** to outline one in every pane, and again for the next like it. The
 
 An empty list doesn't mean nothing is wrong. No tool can tell whether an `alt` is true or a heading makes sense.
 
+## Hand it to someone else
+
+**Copy**, beside a fault, copies it as Markdown for an issue or a message: what's wrong, the element, its words, the widths and the address. **Copy all** has the whole list, and **Save a report** puts it in a file where you choose.
+
+What follows a `?` in an address is left out, because it can hold a password or a key. The page's own words aren't, so read them before you pass them on.
+
 ## Draw on the pages
 
 These buttons draw over every pane: boxes round every element, faint text, small targets, headings, and the order that Tab goes in. Nothing is put into the page itself. **Drawn on**, in the strip, clears them.

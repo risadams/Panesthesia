@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Events } from '@wailsio/runtime'
-  import { untrack } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
   import { Service as Panes, type Ask, type Changed, type Element, type Keyboard, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Scrolled, type Set as Saved, type Shot, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
@@ -587,6 +587,13 @@
 
   // What a check shows is outlined for as long as the bench is open, or the inspector is.
   const checks = $derived(bench === 'check')
+  let check = $state<Check>()
+  /** Has Check do something with what it found, opened first if it isn't. */
+  async function withCheck(does: 'copyAll' | 'save') {
+    bench = 'check'
+    await tick()
+    await check?.[does]()
+  }
   $effect(() => {
     if (!checks) return
     return () => {
@@ -881,6 +888,10 @@
     const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load', Stored: 'debug cookies local session storage indexeddb clear' }
     for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
     all.push({ name: `${checks ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => flip('check') })
+    if (place?.address) {
+      all.push({ name: 'Copy what needs a look', at: 'as Markdown', words: 'check findings faults issue export clipboard', go: () => attempt(withCheck('copyAll')) })
+      all.push({ name: 'Save a report of what needs a look', at: 'as Markdown', words: 'check findings faults export file audit', go: () => attempt(withCheck('save')) })
+    }
     if (browser === 'ready') {
       for (const { kind, name, about } of MARKS) all.push({ name: `${drawn.includes(kind) ? 'Stop drawing' : 'Draw'} ${name.toLowerCase()} on the pages`, words: `${about} outline debug layout overlay focus contrast`, go: () => draw(kind) })
       for (const [key, { name, words }] of Object.entries(SIGHTS)) {
@@ -1293,9 +1304,11 @@
     <Stored pane={usual} {tabs} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'check'}
     <Check
+      bind:this={check}
       panes={shown}
       pane={usual}
       at={shown.map(({ id }) => `${places[id]?.address} ${places[id]?.loading}`).join(' ')}
+      address={(id) => places[id]?.address ?? ''}
       show={(id, layer) => {
         pick(id)
         point(id, { layer, pick: true })
@@ -1304,6 +1317,8 @@
       see={(wanted) => attempt(see(wanted))}
       {drawn}
       {draw}
+      {say}
+      {attempt}
       close={() => (bench = undefined)}
     />
   {:else if bench === 'compare'}

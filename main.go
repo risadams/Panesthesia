@@ -209,7 +209,8 @@ func chooseWhere(app *application.App, window *application.WebviewWindow, name s
 		return dialog.PromptForSingleSelection()
 	}
 	kind := filepath.Ext(name)
-	dialog := app.Dialog.SaveFile().SetFilename(name).AddFilter(map[string]string{".png": "PNG picture", ".mp4": "MP4 film", ".webm": "WebM film"}[kind], "*"+kind)
+	dialog := app.Dialog.SaveFile().SetFilename(name)
+	dialog.AddFilter(map[string]string{".png": "PNG picture", ".mp4": "MP4 film", ".webm": "WebM film", ".md": "Markdown"}[kind], "*"+kind)
 	if window != nil {
 		dialog.AttachToWindow(window)
 	}
