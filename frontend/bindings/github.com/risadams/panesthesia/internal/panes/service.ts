@@ -347,6 +347,14 @@ export function SavePages(id: number): $CancellablePromise<$models.Saved> {
 }
 
 /**
+ * SaveReport saves what was found on a page, as text, wherever the user wants it. It reports whether it
+ * was saved: nobody has to choose a place.
+ */
+export function SaveReport(address: string, text: string): $CancellablePromise<boolean> {
+    return $Call.ByID(529225080, address, text);
+}
+
+/**
  * SaveSet gives the panes a name, as they are now, and returns every set. One that has the name
  * already is replaced. The address of the page that is open is only saved with them if that is wanted.
  */

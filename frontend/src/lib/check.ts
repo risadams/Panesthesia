@@ -29,6 +29,8 @@ export interface Fault {
   text: string
   bad: boolean
   about: string
+  /** Where it leads if it is a link, and what is wrong with it without saying where. */
+  link?: { address: string; about: string }
   places: { pane: number; layers: number[] }[]
 }
 
@@ -98,12 +100,21 @@ export const brief = (address: string) => {
   return short.length > 70 ? `${short.slice(0, 69)}…` : short
 }
 
+const WHY: Record<string, string> = { nowhere: 'There is no site of that name', certificate: "The site's certificate isn't good" }
+const NOTHING = 'Nothing answered'
+
 function aboutLink({ address, problem }: Link, answer?: Followed): string {
   if (problem === 'part') return `The link leads to ${address.slice(address.indexOf('#'))}, and nothing on the page is called that.`
   if (problem) return `The link goes to ${brief(address)}, which isn't an address.`
   if (answer?.status) return `The link is broken. ${brief(address)} answered ${answer.status}.`
-  const why = { nowhere: 'There is no site of that name', certificate: "The site's certificate isn't good" }[answer?.problem ?? ''] ?? 'Nothing answered'
-  return `The link is broken. ${why}: ${brief(address)}.`
+  return `The link is broken. ${WHY[answer?.problem ?? ''] ?? NOTHING}: ${brief(address)}.`
+}
+
+/** The same without the address, which may have something in it that isn't for everyone. */
+function plainlyAboutLink({ problem }: Link, answer?: Followed): string {
+  if (problem) return problem === 'part' ? "The link leads to a part of the page that isn't there." : "The link goes to what isn't an address."
+  if (answer?.status) return `The link is broken. It answered ${answer.status}.`
+  return `The link is broken. ${WHY[answer?.problem ?? ''] ?? NOTHING}.`
 }
 
 /** The links that don't work, as faults. Those that can be followed have to be first. */
@@ -115,7 +126,7 @@ export function brokenLinks(all: Leading[], answers: ReadonlyMap<string, Followe
       if (!link.problem && !(answer && verdict(answer) === 'broken')) continue
       const key = `link|${link.address}`
       const { name, text } = link
-      const fault = found.get(key) ?? { key, kind: 'link', name, text, bad: true, about: aboutLink(link, answer), places: [] }
+      const fault = found.get(key) ?? { key, kind: 'link', name, text, bad: true, about: aboutLink(link, answer), link: { address: link.address, about: plainlyAboutLink(link, answer) }, places: [] }
       found.set(key, fault)
       fault.places.push({ pane, layers: link.layers ?? [] })
     }

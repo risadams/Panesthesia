@@ -27,6 +27,23 @@ func TestNamesOfPictures(t *testing.T) {
 	}
 }
 
+func TestAReportGoesWhereItIsWanted(t *testing.T) {
+	to := filepath.Join(t.TempDir(), "mine.md")
+	var name string
+	s := &Service{tell: Tell{Save: func(wanted string) (string, error) {
+		name = wanted
+		return to, nil
+	}}}
+	saved, err := s.SaveReport("https://bakery.example/menu/rye?token=1", "# Found")
+	if text, _ := os.ReadFile(to); !saved || err != nil || string(text) != "# Found" || name != "bakery.example-menu-rye.md" { //nolint:gosec // The test wrote it.
+		t.Errorf("%v, %v: %q as %s", saved, err, text, name)
+	}
+	to = ""
+	if saved, err := s.SaveReport("", "# Found"); saved || err != nil || name != "page.md" {
+		t.Errorf("with nowhere to go: %v, %v, as %s", saved, err, name)
+	}
+}
+
 func TestPicturesOfWholePages(t *testing.T) {
 	ctx, s, _ := running(t)
 	var dot bytes.Buffer

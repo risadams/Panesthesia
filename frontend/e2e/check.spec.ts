@@ -117,6 +117,35 @@ test('links are followed when that is asked for, and the broken ones are listed'
   expect(followed()).toBe(3)
 })
 
+test('what was found is copied or saved, without what follows a ? in the address', async ({ page, open }) => {
+  const copied: string[] = []
+  const backend = await open({ ...answers, 'panes.Places': [1, 2].map((pane) => ({ pane, turn: 1, address: 'https://bakery.example/menu?token=secret', loading: false, back: false, forward: false, crashed: false })), 'panes.SaveReport': true })
+  await page.route('**/wails/runtime', async (route) => {
+    const { object, args } = route.request().postDataJSON() as { object: number; args?: { text?: string } }
+    if (object !== 1) return route.fallback()
+    copied.push(args?.text ?? '')
+    await route.fulfill({ status: 200, body: '' })
+  })
+  // From Find a tool it opens by itself.
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('save a report')
+  await page.keyboard.press('Enter')
+  const saved = () => backend.calls.filter(([name]) => name === 'panes.SaveReport')
+  await expect.poll(() => saved().length).toBe(1)
+  await expect(page.getByText('Saved the report.')).toBeVisible()
+  expect(saved()[0][2]).toContain('## The page scrolls sideways. This is 700 wide, and there is room for 390.')
+  expect(saved()[0][2]).toContain('- Page: <https://bakery.example/menu>')
+  expect(saved()[0][2]).not.toContain('secret')
+
+  const list = page.getByRole('region', { name: 'What needs a look' })
+  await list.getByRole('button', { name: 'Copy all' }).click()
+  await expect(list.getByRole('button', { name: 'Copied' })).toBeVisible()
+  await list.getByRole('listitem').last().getByRole('button', { name: /^Copy/ }).click()
+  await expect(list.getByRole('listitem').last()).toContainText('Copied')
+  expect(copied[0]).toBe(saved()[0][2])
+  expect(copied[1]).toContain('- Element: `p.faint`, 2 times\n- Its words: `<b>Rye</b>`\n- Widths: 390, 1280\n')
+})
+
 test('what matters is drawn over the pages, and the page itself is let be', async ({ page, open }) => {
   const backend = await open(answers)
   const asked = () => backend.calls.filter(([name]) => name === 'panes.Mark').map(([, kinds]) => kinds)
