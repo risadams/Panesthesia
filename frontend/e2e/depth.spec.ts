@@ -25,6 +25,7 @@ test.beforeEach(async ({ page }) => {
 
 test('a page is pulled apart in its sheets, and each keeps only what is seen of it', async ({ page, open }) => {
   const backend = await open(answers)
+  await expect(page.locator('#pane-1 canvas')).toBeVisible()
   await page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>('#pane-1 canvas')!
     Object.assign(canvas, { width: 400, height: 600 })
