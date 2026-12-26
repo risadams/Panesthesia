@@ -5,7 +5,6 @@
   import { nameOf } from './devices'
   import Glass from './Glass.svelte'
   import Icon from './Icon.svelte'
-  import PaneSettings from './PaneSettings.svelte'
   import Marks from './Marks.svelte'
   import Outline from './Outline.svelte'
   import type { Laid } from './overlay'
@@ -39,12 +38,9 @@
     look: () => void
     /** Asks for this pane's pictures. What it returns stops them. */
     pictures: (pane: number, show: (picture: Picture) => void) => () => void
-    /** Whether the panes are synced at all. */
-    together: boolean
-    /** The sessions that there are. */
-    sessions: string[]
-    /** Whether this one is, when they are. */
-    synced: boolean
+    /** Whether its settings are open, and what opens or closes them. */
+    setting: boolean
+    settings: () => void
     /** Why the pane didn't do what was done in another, if it didn't. */
     note?: Note
     /** Where the pane is, if it isn't where the address says. */
@@ -91,7 +87,7 @@
     remove: () => void
   }
 
-  let { pane, at, put, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, sessions, synced = $bindable(), note, elsewhere, crashed, errors, hear, wide, keyboard, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, sight, laid, scrolled, alone, focus, remove }: Props = $props()
+  const { pane, at, put, zoom, lies, turns, resize, widen, hold, add, look, pictures, setting, settings, note, elsewhere, crashed, errors, hear, wide, keyboard, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, sight, laid, scrolled, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -173,7 +169,7 @@
             onclick={() => change({ scheme: pane.scheme === 'dark' ? '' : 'dark' })}><Icon name="night" size={14} /></button
           >
         {/if}
-        <PaneSettings {pane} {change} {together} {sessions} bind:synced />
+        <button class="icon small" aria-label="Settings of the {pane.width} by {pane.height} pane" title="Settings" aria-pressed={setting} onclick={settings}><Icon name="settings" size={14} /></button>
         <button class="icon small" aria-label="Focus on the {pane.width} by {pane.height} pane" title="Focus" onclick={focus}><Icon name="focus" size={14} /></button>
         <button class="icon small" aria-label="Remove the {pane.width} by {pane.height} pane" title="Remove" onclick={remove}><Icon name="close" size={14} /></button>
       </span>

@@ -9,12 +9,15 @@ Press **Build** in the rail, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>, a
 
 ## What it shows
 
-- **Box:** margin, border, padding and content, for the pane you picked in. Press a width further down to see another pane's.
-- **What lies over it:** the sheet it's on, what covers it and how much of it, and why. Something that can't be seen but takes the presses is told of too.
-- **What a screen reader is told:** what the element is, its name and where that's from, and how it is, such as expanded. It's the browser's own answer. Each screen reader has its own way of saying it.
+**Element** shows it in groups. Press the name of one to fold it or open it, and it stays so for whatever you pick next. While a group is folded, it says in a few words what's in it.
+
 - **Its CSS:** your site's own rules for the element, with file and line.
-- **In every pane:** how large it is at each width, or why it isn't there.
-- **What differs:** the styles that aren't the same in all of them, and which panes have which. This is often all you need.
+- **In every pane:** how large it is at each width, or why it isn't there. Press a width to see that pane's CSS and box. **What differs** below has the styles that aren't the same in all of them, and which panes have which. This is often all you need.
+- **Hold it as:** see [below](#hold-a-state).
+- **Box:** margin, border, padding and content, for the pane you picked in.
+- **What a screen reader is told:** what the element is, its name and where that's from, and how it is, such as expanded. It's the browser's own answer. Each screen reader has its own way of saying it.
+- **What lies over it:** the sheet it's on, what covers it and how much of it, and why. Something that can't be seen but takes the presses is told of too.
+- **All its styles:** what the browser made of all the rules.
 
 **Layers**, beside **Element** at the top of the panel, is the page as a tree. Use it for what you can't reach with the pointer, such as something behind something else. Arrow keys open and close its parts.
 

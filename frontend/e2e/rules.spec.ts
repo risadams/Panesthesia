@@ -30,7 +30,7 @@ async function pick(page: Page) {
   await page.getByRole('button', { name: /^Build/ }).click()
   await page.locator('main canvas').first().click()
   const css = page.getByRole('region', { name: 'Its CSS' })
-  await expect(css.getByRole('group')).toHaveCount(2)
+  await expect(css.locator('.rule')).toHaveCount(2)
   return css
 }
 
@@ -71,7 +71,7 @@ test('a line is turned off, rewritten, taken out and added', async ({ page, open
   await field.press('Enter')
   await shelf.getByRole('button', { name: 'Add a line to .shelf' }).click()
   await shelf.getByLabel('New line').fill('order: 2')
-  await page.getByRole('heading', { name: 'In every pane' }).click() // Leaving it keeps it.
+  await page.getByRole('heading', { name: 'div.shelf' }).click() // Leaving it keeps it.
   await expect.poll(edits).toEqual([
     [1, '.shelf {', { line: 0, text: 'color: red', off: true }],
     [1, '.shelf {', { line: 0, text: 'color: blue', off: false }],
@@ -118,6 +118,7 @@ test('what was changed is listed, undone, and said by the tool', async ({ page, 
 test('a rule of one\'s own is written for a width', async ({ page, open }) => {
   const backend = await open({ ...answers, 'panes.AddRule': null })
   await pick(page)
+  await page.getByRole('region', { name: 'A rule of your own' }).locator('summary').click()
   const form = page.getByRole('form', { name: 'A rule of your own' })
   await expect(form.getByLabel('Selector')).toHaveValue('div.shelf')
   await form.getByLabel('Selector').fill('.shelf')

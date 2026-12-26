@@ -132,12 +132,14 @@
   }
 
   .rule button {
+    min-width: 0;
     min-height: 24px;
     padding: 0 4px;
     border-color: transparent;
     background: none;
     font: inherit;
     text-align: start;
+    white-space: normal;
   }
 
   .rule button:hover:not(:disabled) {
@@ -182,6 +184,10 @@
     height: 10px;
     margin-inline-end: 6px;
     border: var(--stroke) solid var(--edge);
+  }
+
+  input[type='checkbox'] {
+    flex: none;
   }
 
   input[type='text'] {

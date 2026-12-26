@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Service as Panes } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import Fold from './Fold.svelte'
 
   interface Props {
     /** A pane that is on the site it is for. */
@@ -7,11 +8,13 @@
     /** What is picked, if anything is. */
     name: string
     added: () => void
+    /** How many there are. */
+    count: number
     /** Does something, and says so if it fails. */
     attempt: (work: Promise<unknown>) => void
   }
 
-  const { pane, name, added, attempt }: Props = $props()
+  const { pane, name, added, count, attempt }: Props = $props()
 
   // What is picked is the likeliest, until something else is typed.
   let typed = $state<string>()
@@ -28,29 +31,28 @@
   }
 </script>
 
-<form
-  aria-label="A rule of your own"
-  onsubmit={(event) => {
-    event.preventDefault()
-    attempt(add())
-  }}
->
-  <h3>A rule of your own</h3>
-  <label>Selector<input type="text" placeholder=".shelf" bind:value={() => selector, (text) => (typed = text)} autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
-  <div>
-    <label>From<input type="number" min="0" placeholder="any width" bind:value={from} /></label>
-    <label>To<input type="number" min="0" placeholder="any width" bind:value={to} /></label>
-  </div>
-  <label>Lines<input type="text" placeholder="color: red; gap: 8px" bind:value={lines} autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
-  <button disabled={!selector.trim() || !lines.trim()}>Add the rule</button>
-</form>
+<Fold name="A rule of your own" says={count ? `${count} in Changes` : ''}>
+  <form
+    aria-label="A rule of your own"
+    onsubmit={(event) => {
+      event.preventDefault()
+      attempt(add())
+    }}
+  >
+    <label>Selector<input type="text" placeholder=".shelf" bind:value={() => selector, (text) => (typed = text)} autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+    <div>
+      <label>From<input type="number" min="0" placeholder="any width" bind:value={from} /></label>
+      <label>To<input type="number" min="0" placeholder="any width" bind:value={to} /></label>
+    </div>
+    <label>Lines<input type="text" placeholder="color: red; gap: 8px" bind:value={lines} autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+    <button disabled={!selector.trim() || !lines.trim()}>Add the rule</button>
+  </form>
+</Fold>
 
 <style>
   form {
     display: grid;
     gap: 8px;
-    padding: 12px 16px;
-    border-block-end: 1px solid var(--line);
   }
 
   div {

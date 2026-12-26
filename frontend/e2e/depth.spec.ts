@@ -60,6 +60,8 @@ test('the inspector says what lies over an element, and why nothing gets it out'
   await page.getByRole('button', { name: 'Build', exact: true }).click()
   await page.locator('main canvas').first().click()
   const over = page.getByRole('region', { name: 'What lies over it' })
+  await expect(over.locator('summary')).toContainText('2 things')
+  await over.locator('summary').click()
   await expect(over).toContainText('It is a sheet of its own, with z-index 9999.')
   await expect(over).toContainText('Nothing gets it off the sheet it is on: div.card, by its opacity.')
   await expect(over.getByRole('listitem')).toHaveText(['nav 20% of it, fixed or sticky, z-index 5', "div.veil All of it, z-index 3. It can't be seen, but takes the presses"])
