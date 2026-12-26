@@ -156,7 +156,7 @@
     try {
       panes = (await Panes.Panes()) ?? []
       void Panes.Unpick()
-      void Panes.See(sight)
+      void Panes.See(browserSees(sight))
       void Panes.Mark(drawn)
       void recall()
       await Promise.all([choices(), Panes.Sets().then((all) => (sets = all ?? []), () => undefined)]) // Whoever saves or uses a set is told why not.
@@ -605,11 +605,17 @@
 
   // How the pages are seen, which stays when the bench is closed.
   let sight = $state('')
+  // Those that are drawn over the panes can be weaker or stronger, each on its own.
+  let strengths = $state<Record<string, number>>({})
+  const strength = $derived(strengths[sight] ?? 50)
+  const STEP = 10
+  const strengthen = (to: number) => (strengths[sight] = Math.min(100, Math.max(STEP, to)))
+  const browserSees = (sight: string) => (SIGHTS[sight].drawn ? '' : sight)
   async function see(wanted: string) {
     const before = sight
     sight = wanted
     try {
-      await Panes.See(wanted)
+      await Panes.See(browserSees(wanted))
       say(wanted ? `The pages are seen ${SIGHTS[wanted].name.toLowerCase()}. ${SIGHTS[wanted].about}.` : 'The pages are seen as they are.')
     } catch (error) {
       sight = before
@@ -896,6 +902,11 @@
       for (const { kind, name, about } of MARKS) all.push({ name: `${drawn.includes(kind) ? 'Stop drawing' : 'Draw'} ${name.toLowerCase()} on the pages`, words: `${about} outline debug layout overlay focus contrast`, go: () => draw(kind) })
       for (const [key, { name, words }] of Object.entries(SIGHTS)) {
         if (key !== sight) all.push({ name: `See the pages ${name.toLowerCase()}`, words: `${words} colour color blind blindness vision sight simulate`, go: () => attempt(see(key)) })
+      }
+      if (SIGHTS[sight].drawn) {
+        const { name } = SIGHTS[sight]
+        if (strength < 100) all.push({ name: `${name}, but stronger`, at: `${strength}%`, words: 'sight vision more worse', go: () => strengthen(strength + 2 * STEP) })
+        if (strength > STEP) all.push({ name: `${name}, but weaker`, at: `${strength}%`, words: 'sight vision less better', go: () => strengthen(strength - 2 * STEP) })
       }
     }
     all.push({ name: `${bench === 'compare' && !earlier ? 'Hide' : 'Show'} what lies over the panes`, words: 'compare design overlay mockup picture pixel perfect difference guides rulers', go: () => (bench === 'compare' && !earlier ? (bench = undefined) : ([bench, earlier] = ['compare', false])) })
@@ -1278,6 +1289,7 @@
                 pointedName={pointed?.pane === pane.id ? pointed.element.name : undefined}
                 shape={picked?.shapes?.find((shape) => shape.pane === pane.id)}
                 marks={marks[pane.id]}
+                sight={SIGHTS[sight].drawn ? { kind: sight, strength: strength / 100 } : undefined}
                 laid={laid[pane.id]}
                 scrolled={scrolled[pane.id]}
                 focus={() => focusOn(pane.id)}
@@ -1315,6 +1327,8 @@
       }}
       {sight}
       see={(wanted) => attempt(see(wanted))}
+      {strength}
+      {strengthen}
       {drawn}
       {draw}
       {say}

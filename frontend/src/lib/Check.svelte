@@ -23,6 +23,9 @@
     /** How the pages are seen. */
     sight: string
     see: (sight: string) => void
+    /** How strong that is, from 10 to 100, if it can be weaker or stronger. */
+    strength: number
+    strengthen: (to: number) => void
     /** What is drawn over the pages. */
     drawn: string[]
     draw: (kind: string) => void
@@ -32,7 +35,7 @@
     close: () => void
   }
 
-  const { panes, pane, at, address, show, sight, see, drawn, draw, say, attempt, close }: Props = $props()
+  const { panes, pane, at, address, show, sight, see, strength, strengthen, drawn, draw, say, attempt, close }: Props = $props()
 
   // A page that never holds still is looked at this often at most.
   const REST = 1500
@@ -147,6 +150,9 @@
         {#each Object.entries(SIGHTS) as [key, { name }] (key)}<option value={key}>{name}</option>{/each}
       </select>
     </label>
+    {#if SIGHTS[sight].drawn}
+      <label>How strong <input type="range" min="10" max="100" step="10" value={strength} aria-valuetext="{strength}%" oninput={({ currentTarget }) => strengthen(currentTarget.valueAsNumber)} /></label>
+    {/if}
     <button disabled={looking || panes.length === 0} onclick={() => look(undefined)}>Look again</button>
   {/snippet}
   {#if !all}
@@ -233,6 +239,11 @@
     gap: 8px;
     align-items: center;
     font-weight: 500;
+  }
+
+  input {
+    width: 100px;
+    accent-color: var(--ink);
   }
 
   .empty {

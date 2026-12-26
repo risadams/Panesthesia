@@ -28,6 +28,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - **Debug** has one console for every pane, what the pages fetch, how fast each one is, and what the site has stored. (#60, #63, #67, #75, #76)
 - **DevTools**, the browser's own, for one pane at a time. Tools open below the panes or beside them. (#64, #82, #100, #101)
 - **Check** lists faint text, small targets, what scrolls sideways, skipped headings, missing names and broken links. It draws them over the page, and shows a page as others see it. (#87, #88, #89, #90, #91, #95, #96, #97)
+- Four more ways to see a page: with cataracts, through a tunnel, without the middle, and on a dim screen, each as strong as you like. (#167)
 - What Check found can be copied as Markdown, one fault or all of them, or saved as a report. (#162)
 - **Compare** lays a design over the panes, see-through or as what differs, with guides and a grid of columns. It also keeps a picture of the page in every pane, and marks what differs from it later. (#178, #179)
 - **Share** shows how a link to the page looks in eight places, with the tags to add, and saves pictures of whole pages. It also reads the page's structured data and its manifest. (#83, #84, #85, #86, #176)
