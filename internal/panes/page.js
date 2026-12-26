@@ -1,6 +1,15 @@
 // Runs in every page a pane opens, and in its frames, in a world of its own: it shares the page's
 // elements and events, and the page can see neither it nor `report`.
 (() => {
+  // While a page is tried without scripts, the browser's timers stand still here too. Its frames don't.
+  let timeless = false
+  function setTimeout(work, after = 0) {
+    if (!timeless) return globalThis.setTimeout(work, after)
+    const from = performance.now()
+    const wait = () => (performance.now() - from < after ? requestAnimationFrame(wait) : work())
+    requestAnimationFrame(wait)
+  }
+
   // What is copied goes to the browser's own clipboard, which nothing else can read. This tells
   // the app what it was. Events the page made up are ignored, so a page can only copy when a
   // browser would let it.
@@ -676,6 +685,52 @@
     addEventListener(kind, (event) => hushed && event.stopImmediatePropagation(), true)
   }
 
+  // A phone's keyboard comes up for a field that takes text, once someone has pressed it.
+  const WORDLESS = /^(checkbox|radio|button|submit|reset|image|hidden|file)$/
+  const PICKED = /^(date|time|datetime-local|month|week|color|range)$/
+  const takesText = (element) =>
+    element.isContentEditable || element.localName === 'textarea' || (element.localName === 'input' && !WORDLESS.test(element.type) && !PICKED.test(element.type))
+  const wantsKeyboard = (element) => element instanceof Element && takesText(element) && !element.readOnly && element.inputMode !== 'none'
+  let typing = false
+  function typed(event) {
+    if (hushed || !event.isTrusted) return
+    const element = event.composedPath()[0]
+    if (event.type === 'focusin' && wantsKeyboard(element) && navigator.userActivation.isActive) {
+      typing = true
+      report(JSON.stringify({ typing }))
+      return
+    }
+    // One field may be left for the next, and the keyboard stays for that.
+    setTimeout(() => {
+      if (!typing || wantsKeyboard(focused().at(-1)?.element)) return
+      typing = false
+      report(JSON.stringify({ typing }))
+    }, 60)
+  }
+  addEventListener('focusin', typed, true)
+  addEventListener('focusout', typed, true)
+
+  /** Says whether the page wants to be made less high for a keyboard, rather than be covered. */
+  function wantsRoom() {
+    return /interactive-widget\s*=\s*resizes-content/.test(document.querySelector('meta[name=viewport]')?.content ?? '')
+  }
+
+  /** Brings the field that is typed in out from under the keyboard, as far as the page scrolls. */
+  function uncover(covered) {
+    const element = focused().at(-1)?.element
+    if (!element) return false
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    const under = element.getBoundingClientRect().bottom + 12 - (innerHeight - covered)
+    if (under > 0) scrollBy({ top: under, behavior: 'instant' })
+    return under > 0
+  }
+
+  function leave() {
+    const element = focused().at(-1)?.element
+    element?.blur()
+    return Boolean(element)
+  }
+
   function close(element) {
     const before = focused()?.at(-1)?.element
     hushed = true
@@ -1017,6 +1072,9 @@
     return { name: naming(element), path: path.slice(0, -1).slice(-4), wanted: describeHit(hit), shape: shown(element) ? sketch(element) : { problem: 'hidden' } }
   }
 
+  /** Where all of the element that is picked is, if it shows. */
+  const framed = () => (picked?.isConnected && shown(picked) ? { box: boxOf(picked) } : {})
+
   function bringIn(element) {
     const box = boxOf(element)
     const away = box.y + box.height <= 0 || box.x + box.width <= 0 || box.y >= sight.height * sight.scale || box.x >= sight.width * sight.scale
@@ -1244,8 +1302,6 @@
   }
 
   // What an agent presses and types in.
-  const PICKED = /^(date|time|datetime-local|month|week|color|range)$/
-  const WORDLESS = /^(checkbox|radio|button|submit|reset|image|hidden|file)$/
 
   /**
    * Finds the first thing that shows and that a selector finds, and gets it ready to be pressed, or typed
@@ -1433,6 +1489,83 @@
     return { problem: '', id, text: node.data.trim(), name: naming(picked), path: location.pathname, wanted: describeHit({ roots: rootsOf(picked), x: box.left + box.width / 2, y: box.top + box.height / 2 }) }
   }
 
+  // What a page is tried with that it wasn't made with: other words, wider spacing, or without its
+  // stylesheets. All of it is gone once the page is loaded again, and the spacing before that.
+  const SPACING = '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important } p { margin-block-end: 2em !important }'
+  const LONGEST = 30
+  let spaced = null
+
+  /** Each word a third longer, by its own last letters. */
+  const longer = (text) => text.replace(/\p{L}{2,}/gu, (word) => word + [...word].slice(-Math.ceil([...word].length / 3)).join(''))
+  /** Words run together, for as long as a long word is. */
+  const joined = (text) => text.replace(/\S+(?:\s+\S+)+/g, (words) => {
+    const made = ['']
+    for (const word of words.split(/\s+/)) {
+      if (made.at(-1) && made.at(-1).length + word.length > LONGEST) made.push('')
+      made[made.length - 1] += word
+    }
+    return made.join(' ')
+  })
+
+  /** Has every text of the page be another, and whatever text comes later. */
+  function stretch(change) {
+    const ours = new WeakMap()
+    // A page that puts its own back each time would go on forever.
+    const tries = new Map()
+    const put = (node) => {
+      const parent = node.parentElement
+      if (ours.get(node) === node.data || !node.data.trim() || (parent && (/^(script|style|textarea|title)$/.test(parent.localName) || parent.isContentEditable))) return
+      if (tries.size === 0) setTimeout(() => tries.clear(), 1000)
+      tries.set(node, (tries.get(node) ?? 0) + 1)
+      if (tries.get(node) > 5) return
+      ours.set(node, change(node.data))
+      node.data = ours.get(node)
+    }
+    const seen = new WeakSet()
+    const reach = (root) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+      for (let node = root; node; node = walker.nextNode()) {
+        if (node.nodeType === Node.TEXT_NODE) put(node)
+        else if (node.shadowRoot) listen(node.shadowRoot)
+      }
+    }
+    const observer = new MutationObserver((all) => {
+      for (const { type, target, addedNodes } of all) type === 'characterData' ? put(target) : addedNodes.forEach(reach)
+    })
+    const listen = (root) => {
+      if (!seen.has(root)) observer.observe(root, { childList: true, characterData: true, subtree: true })
+      seen.add(root)
+      reach(root)
+    }
+    listen(document.documentElement)
+  }
+
+  /** Tries the page with some of these, as Go names them (strain.go). It is called as a page begins, and for the spacing at any time. */
+  function strain(kinds) {
+    const has = (kind) => kinds.includes(kind)
+    if (has('spacing') !== (spaced !== null)) {
+      const others = [...document.adoptedStyleSheets].filter((sheet) => sheet !== spaced)
+      spaced = has('spacing') ? new CSSStyleSheet() : null
+      spaced?.replaceSync(SPACING)
+      document.adoptedStyleSheets = spaced ? [...others, spaced] : others
+    }
+    if (document.readyState !== 'loading') return true
+    timeless = has('scripts')
+    if (has('styles')) {
+      const off = () => {
+        for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) if (sheet !== spaced && !sheets.includes(sheet) && !sheet.disabled) sheet.disabled = true
+      }
+      new MutationObserver(off).observe(document, { childList: true, subtree: true })
+      addEventListener('load', off, true)
+    }
+    if (has('longer') || has('long')) {
+      const change = (text) => (has('long') ? joined(has('longer') ? longer(text) : text) : longer(text))
+      // Many pages compare what they were sent with what their scripts make, and start over if it isn't the same.
+      addEventListener('load', () => stretch(change), { once: true })
+    }
+    return true
+  }
+
   let restyled = 0
 
   /**
@@ -1559,17 +1692,137 @@
     return [from(element.getAttribute('aria-labelledby')), element.getAttribute('aria-label'), labels, own, pressed, element.title, element.placeholder].some((text) => text?.trim())
   }
 
-  function check(touch, each = EACH) {
+  // What ARIA has, by https://www.w3.org/TR/wai-aria-1.2/, with what 1.3 adds and browsers know.
+  const ROLES = new Set(('alert alertdialog application article banner blockquote button caption cell checkbox code columnheader combobox comment complementary contentinfo ' +
+    'definition deletion dialog directory document emphasis feed figure form generic grid gridcell group heading image img insertion link list listbox listitem log main mark marquee math menu menubar ' +
+    'menuitem menuitemcheckbox menuitemradio meter navigation none note option paragraph presentation progressbar radio radiogroup region row rowgroup rowheader scrollbar search searchbox ' +
+    'separator slider spinbutton status strong subscript suggestion superscript switch tab table tablist tabpanel term textbox time timer toolbar tooltip tree treegrid treeitem').split(' '))
+  const EVERYWHERE = new Set(('atomic braillelabel brailleroledescription busy controls current describedby description details disabled dropeffect errormessage flowto grabbed haspopup hidden ' +
+    'invalid keyshortcuts label labelledby live owns relevant roledescription').split(' '))
+  const CELLS = 'cell columnheader gridcell rowheader'
+  const RANGES = 'meter progressbar scrollbar separator slider spinbutton'
+  const LISTED = 'article comment listitem menuitem menuitemcheckbox menuitemradio option radio row tab treeitem'
+  // The roles that each of the rest is for.
+  const FITS = Object.fromEntries(Object.entries({
+    activedescendant: 'application combobox grid group listbox menu menubar radiogroup row searchbox spinbutton tablist textbox toolbar tree treegrid',
+    autocomplete: 'combobox searchbox textbox',
+    checked: 'checkbox menuitemcheckbox menuitemradio option radio switch treeitem',
+    colcount: 'grid table treegrid', rowcount: 'grid table treegrid',
+    colindex: `${CELLS} row`, colindextext: CELLS, colspan: CELLS, rowindex: `${CELLS} row`, rowindextext: `${CELLS} row`, rowspan: CELLS,
+    expanded: 'application button checkbox columnheader combobox gridcell link listbox menuitem menuitemcheckbox menuitemradio row rowheader switch tab treeitem',
+    level: 'comment heading listitem row treeitem',
+    modal: 'alertdialog dialog',
+    multiline: 'searchbox textbox',
+    multiselectable: 'grid listbox tablist tree treegrid',
+    orientation: 'combobox listbox menu menubar radiogroup scrollbar separator slider tablist toolbar tree treegrid',
+    placeholder: 'combobox searchbox textbox',
+    posinset: LISTED, setsize: LISTED,
+    pressed: 'button',
+    readonly: 'checkbox columnheader combobox grid gridcell listbox menuitemcheckbox menuitemradio radiogroup rowheader searchbox slider spinbutton switch textbox treegrid',
+    required: 'checkbox columnheader combobox gridcell listbox radiogroup rowheader searchbox spinbutton switch textbox tree treegrid',
+    selected: 'columnheader gridcell option row rowheader tab treeitem',
+    sort: 'columnheader rowheader',
+    valuemax: RANGES, valuemin: RANGES, valuenow: RANGES, valuetext: RANGES,
+  }).map(([name, roles]) => [name, new Set(roles.split(' '))]))
+  // What a role says nothing without, unless the element has it by itself.
+  const NEEDS = { checkbox: 'checked', menuitemcheckbox: 'checked', menuitemradio: 'checked', radio: 'checked', switch: 'checked', combobox: 'expanded', heading: 'level', meter: 'valuenow', scrollbar: 'valuenow', slider: 'valuenow' }
+  // The roles that elements have by themselves, or may have. Of those that aren't here nothing is said.
+  const OWN = Object.fromEntries(Object.entries({
+    article: 'article', aside: 'complementary', button: 'button', datalist: 'listbox', details: 'group', dialog: 'dialog', div: 'generic', fieldset: 'group', footer: 'contentinfo', form: 'form',
+    h1: 'heading', h2: 'heading', h3: 'heading', h4: 'heading', h5: 'heading', h6: 'heading', header: 'banner', hr: 'separator', i: 'generic', b: 'generic', li: 'listitem', main: 'main', menu: 'list',
+    meter: 'meter', nav: 'navigation', ol: 'list', optgroup: 'group', option: 'option', output: 'status', p: 'paragraph', progress: 'progressbar', section: 'region', select: 'combobox listbox', span: 'generic',
+    summary: 'button', table: 'table', tbody: 'rowgroup', td: 'cell gridcell', textarea: 'textbox', tfoot: 'rowgroup', th: 'cell columnheader gridcell rowheader', thead: 'rowgroup', tr: 'row', ul: 'list',
+  }).map(([name, roles]) => [name, roles.split(' ')]))
+  const TYPES = { button: 'button', checkbox: 'checkbox switch', email: 'textbox combobox', image: 'button', number: 'spinbutton', radio: 'radio', range: 'slider', reset: 'button', search: 'searchbox combobox', submit: 'button', tel: 'textbox combobox', text: 'textbox combobox', url: 'textbox combobox' }
+
+  /** The first role that an element says it has and that exists, or else those it may have by itself. Undefined if that can't be told. */
+  function rolesOf(element) {
+    const said = element.getAttribute('role')?.toLowerCase().split(/\s+/).find(isRole)
+    if (said) return [said]
+    if (element.localName === 'a' || element.localName === 'area') return element.hasAttribute('href') ? ['link'] : ['generic']
+    if (element.localName === 'input') return TYPES[element.type]?.split(' ')
+    return OWN[element.localName]
+  }
+  const isRole = (name) => ROLES.has(name) || /^(doc|graphics)-[a-z]+$/.test(name)
+
+  // What names another element by its id. Some may well name one that is only made once it is wanted.
+  const LEADS = { 'aria-labelledby': true, 'aria-describedby': true, 'aria-details': true, for: true, headers: true, popovertarget: true, 'aria-controls': false, 'aria-owns': false, 'aria-activedescendant': false, 'aria-errormessage': false, 'aria-flowto': false, list: true }
+
+  /** What is wrong with an element's role and its ARIA, one at a time: the kind of fault, what it is about, and whether it is wrong for sure. */
+  function* misused(element) {
+    if (!element.hasAttributes()) return
+    const names = element.getAttributeNames()
+    const role = element.getAttribute('role')?.trim().toLowerCase()
+    if (role && !role.split(/\s+/).some(isRole)) yield ['role', plain(role, 60), true]
+    const roles = rolesOf(element)
+    for (const name of names) {
+      const value = element.getAttribute(name).trim()
+      if (name.startsWith('aria-')) {
+        const short = name.slice(5)
+        if (!EVERYWHERE.has(short) && !FITS[short]) yield ['aria', plain(name, 60), true]
+        else if (FITS[short] && value && roles && !roles.some((one) => FITS[short].has(one))) yield ['unfit', `${name} ${roles[0]}`, true]
+        // Nothing without a role can be named, and most screen readers then say nothing of it.
+        else if (/^(label|labelledby)$/.test(short) && value && roles?.[0] === 'generic' && !element.hasAttribute('contenteditable')) yield ['unfit', `${name} generic`, false]
+      }
+      if (LEADS[name] === undefined || !value || (name === 'for' && !/^(label|output)$/.test(element.localName)) || (name === 'headers' && !/^t[dh]$/.test(element.localName)) || (name === 'list' && element.localName !== 'input')) continue
+      // What is closed is often only made once it opens.
+      if (!LEADS[name] && (element.getAttribute('aria-expanded') === 'false' || element.getAttribute('aria-selected') === 'false')) continue
+      const lost = value.split(/\s+/).find((id) => !element.getRootNode().getElementById?.(id))
+      if (lost !== undefined) yield ['lost', `${name} ${plain(lost, 60)}`, LEADS[name]]
+    }
+    const needs = NEEDS[role?.split(/\s+/).find(isRole)]
+    const has = needs && (element.hasAttribute(`aria-${needs}`) || /^(input|select|h[1-6]|meter|progress)$/.test(element.localName))
+    if (needs && !has) yield ['needs', `aria-${needs} ${role.split(/\s+/).find(isRole)}`, true]
+  }
+
+  /** Between how light a colour looks and what the screen is told, both ways (https://bottosson.github.io/posts/oklab/). */
+  const straight = (part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4)
+  const bent = (part) => (part <= 0.0031308 ? part * 12.92 : 1.055 * part ** (1 / 2.4) - 0.055)
+  function lab([r, g, b]) {
+    const [red, green, blue] = [r, g, b].map((part) => straight(part / 255))
+    const [l, m, s] = [0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue, 0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue, 0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue].map(Math.cbrt)
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]
+  }
+  function unlab([light, a, b]) {
+    const [l, m, s] = [light + 0.3963377774 * a + 0.2158037573 * b, light - 0.1055613458 * a - 0.0638541728 * b, light - 0.0894841775 * a - 1.291485548 * b].map((part) => part ** 3)
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s]
+      .map((part) => Math.round(255 * Math.min(1, Math.max(0, bent(Math.max(0, part))))))
+  }
+
+  const nearest = new Map()
+  /** The colour most like one that stands out enough from what is behind it, or '' if none does. */
+  function passing(words, ground, needs) {
+    const key = `${words} ${ground} ${needs}`
+    if (nearest.has(key)) return nearest.get(key)
+    const behind = light(ground)
+    const [from, a, b] = lab(words)
+    let found = ''
+    for (let step = 0.001; step <= 1 && !found; step += 0.001) {
+      for (const to of [from - step, from + step]) {
+        if (to < 0 || to > 1) continue
+        const colour = unlab([to, a, b])
+        const own = light(colour)
+        if ((Math.max(own, behind) + 0.05) / (Math.min(own, behind) + 0.05) < needs) continue
+        found = `#${colour.map((part) => part.toString(16).padStart(2, '0')).join('')}`
+        break
+      }
+    }
+    if (nearest.size > 500) nearest.clear()
+    nearest.set(key, found)
+    return found
+  }
+
+  function check(touch, strict, each = EACH) {
     const findings = []
     const headings = []
     const counts = {}
     let [seen, left, unsure, apart] = [0, 0, 0, 0]
-    const find = (kind, element, a = 0, b = 0, bad = true) => {
+    const find = (kind, element, a = 0, b = 0, bad = true, what = '') => {
       counts[kind] = (counts[kind] ?? 0) + 1
       if (counts[kind] > each) return void left++
       // What is typed in a field isn't told, and the text of a large part says nothing.
       const text = /^(input|textarea|select)$/.test(element.localName) || element.querySelector('script, style') ? '' : wordsOf(element, 80)
-      findings.push({ kind, layer: numberOf(element), name: naming(element), text, a, b, bad })
+      findings.push({ kind, layer: numberOf(element), name: naming(element), text, a, b, bad, what })
     }
 
     const looks = new Map()
@@ -1610,6 +1863,7 @@
     }
     const room = sideways()
     let before = 0
+    const mains = []
 
     const outside = (box) => room.wide > 0 && box.width > 0 && box.right + scrollX > room.room + 1
     const walk = (element, held, top) => {
@@ -1637,6 +1891,11 @@
         } else if (style.overflowX === 'visible' && words?.some(outside)) find('wide', element, Math.round(Math.max(...words.map(({ width }) => width))), room.room)
       }
       if (!root && style.overflowX !== 'visible') around = true
+
+      if (!element.closest('[aria-hidden="true" i]')) {
+        for (const [kind, what, bad] of misused(element)) find(kind, element, 0, 0, bad, what)
+        if (seenHere && top && (element.role ? element.role === 'main' : element.localName === 'main')) mains.push(element)
+      }
 
       if (seenHere) {
         if (!root && (picture || ground[3] > 0 || /^(img|video|canvas|iframe|object|embed)$/.test(element.localName))) paint(element, looksOf(element))
@@ -1673,6 +1932,7 @@
     walk(document.documentElement, false, true)
 
     if (!document.documentElement.lang.trim()) find('lang', document.documentElement)
+    if (mains.length !== 1) find('main', mains[1] ?? document.documentElement, mains.length, 0, mains.length > 1)
 
     const canvas = blank()
     for (const { element, at, style } of texts) {
@@ -1686,6 +1946,7 @@
       let ground = [0, 0, 0, 0]
       let whole = null // The first around it with nothing to be seen through it.
       let sure = true
+      let clear = words[3] === 1 // Whether its colour is all there is to it.
       let loose = '' // How what is placed is let out of the boxes around it, until the one it is placed in.
       for (let one = element; one && sure; one = above(one)) {
         const here = looksOf(one)
@@ -1707,6 +1968,7 @@
           words = over(words, here.ground)
           if (ground[3] > 0.999) whole = one
         }
+        if (here.opacity < 1) clear = false
         if (here.opacity < 1) [words, ground] = [words, ground].map((colour) => colour.map((part) => part * here.opacity))
       }
       // Something that isn't around it may lie behind it all the same.
@@ -1719,8 +1981,9 @@
       const [one, other] = [light(over(words, canvas)), light(over(ground, canvas))].sort((a, b) => b - a)
       const ratio = Math.floor(((one + 0.05) / (other + 0.05)) * 10 + 1e-6) / 10
       const size = parseFloat(style.fontSize)
-      const needs = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5
-      if ((one + 0.05) / (other + 0.05) < needs - 0.005) find('faint', element, ratio, needs)
+      const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700)
+      const needs = strict ? (large ? 4.5 : 7) : large ? 3 : 4.5
+      if ((one + 0.05) / (other + 0.05) < needs - 0.005) find('faint', element, ratio, needs, true, clear ? passing(over(words, canvas), over(ground, canvas), needs) : '')
     }
 
     // Says so once it is another page.
@@ -1728,22 +1991,192 @@
     return { findings, headings, unsure, apart, left: left + Math.max(0, seen - CHECKED) }
   }
 
+  // What lies over what. An element is drawn with the nearest thing around it that is placed or is a sheet
+  // of its own (CSS calls that a stacking context). Sheets are drawn by their z-index, and then in the
+  // order of the page, and nothing gets out of the one that it is in.
+  const PARTED = Object.entries({ opacity: '1', 'mix-blend-mode': 'normal', filter: 'none', 'backdrop-filter': 'none', 'clip-path': 'none', 'mask-image': 'none', isolation: 'auto', 'view-transition-name': 'none' })
+  const MOVED = Object.entries({ transform: 'none', translate: 'none', rotate: 'none', scale: 'none', perspective: 'none', 'offset-path': 'none', 'transform-style': 'flat' })
+  const PICTURES = /^(img|video|canvas|iframe|object|embed|svg)$/
+
+  /** Whether a z-index does anything for an element. */
+  function heeds(element, style) {
+    if (style.position !== 'static') return true
+    let around = above(element)
+    while (around && getComputedStyle(around).display === 'contents') around = above(around)
+    return around !== null && around.ownerDocument === element.ownerDocument && /flex|grid/.test(getComputedStyle(around).display)
+  }
+
+  /** Why an element is a sheet of its own: the CSS that makes it one, "page" or "top". Empty if it isn't. */
+  function sheeted(element, style) {
+    if (element === element.ownerDocument.documentElement) return 'page'
+    if (element.matches(':modal, :popover-open, :fullscreen')) return 'top'
+    if (/fixed|sticky/.test(style.position)) return 'position'
+    if (style.zIndex !== 'auto' && heeds(element, style)) return 'z-index'
+    const inLine = style.display === 'inline' && !PICTURES.test(element.localName)
+    const those = inLine ? PARTED : [...PARTED, ...MOVED]
+    const found = those.find(([name, usual]) => (style.getPropertyValue(name) || usual) !== usual)
+    if (found) return found[0]
+    const soon = style.willChange.split(/,\s*/)
+    if (soon.some((one) => one === 'position' || one === 'z-index' || those.some(([name]) => name === one))) return 'will-change'
+    return !inLine && (/layout|paint|strict|content/.test(style.contain) || /auto|hidden/.test(style.contentVisibility)) ? 'contain' : ''
+  }
+
+  const meet = (one, other) => {
+    if (!one || !other) return one ?? other
+    const [x, y] = [Math.max(one.x, other.x), Math.max(one.y, other.y)]
+    return { x, y, width: Math.max(0, Math.min(one.x + one.width, other.x + other.width) - x), height: Math.max(0, Math.min(one.y + one.height, other.y + other.height) - y) }
+  }
+
+  /** The element that a part of the pane is about: the smallest there that holds most of it. */
+  function holding(part) {
+    const [x, y] = [part.x + part.width / 2, part.y + part.height / 2]
+    const all = document.elementsFromPoint(x / sight.scale + sight.offsetLeft, y / sight.scale + sight.offsetTop)
+    const share = (element) => {
+      const both = meet(boxOf(element), part)
+      return (both.width * both.height) / (part.width * part.height)
+    }
+    const element = all.find((one) => share(one) > 0.8) ?? all.at(-1)
+    return element ? { layer: numberOf(element), name: naming(element), text: wordsOf(element, 60) } : {}
+  }
+
+  /** Every element with what decides which lies over which. */
+  function painting() {
+    const all = new Map()
+    // What is placed is let out of the boxes around it, until the one that it is placed in.
+    const walk = (element, cut, cutPlaced, floats) => {
+      if (all.size >= CHECKED) return
+      const style = getComputedStyle(element)
+      if (style.display === 'none') return
+      const why = sheeted(element, style)
+      const placed = style.position !== 'static'
+      const own = style.position === 'fixed' || why === 'top' ? null : style.position === 'absolute' ? cutPlaced : cut
+      const seen = meet(boxOf(element), own)
+      const z = why === 'top' ? Infinity : why && heeds(element, style) ? Number(style.zIndex) || 0 : 0
+      const lifted = why !== '' || placed
+      floats = !lifted && (floats || style.float !== 'none')
+      all.set(element, { at: all.size, why, z, lifted, floats, seen, style })
+      const root = element === element.ownerDocument.documentElement || element === element.ownerDocument.body
+      const within = /^i?frame$/.test(element.localName) || (!root && style.overflowX !== 'visible') ? seen : own
+      for (const kid of kidsOf(element)) walk(kid, within, placed || why === 'transform' ? within : cutPlaced, floats)
+    }
+    walk(document.documentElement, null, null, false)
+
+    /** The sheet that one is on. */
+    const sheetAround = (element) => {
+      if (all.get(element)?.why === 'top') return document.documentElement
+      let at = above(element)
+      while (at && !all.get(at)?.why) at = above(at)
+      return at
+    }
+    const chains = new Map()
+    const chainOf = (element) => {
+      let at = element
+      while (!all.get(at).lifted) at = above(at)
+      if (!chains.has(at)) {
+        const chain = []
+        for (let one = at; one; one = sheetAround(one)) chain.unshift(one)
+        chains.set(at, chain)
+      }
+      return chains.get(at)
+    }
+    /** Whether one is drawn after another, and what it is drawn with that the other isn't. */
+    const over = (one, other) => {
+      const [a, b] = [chainOf(one), chainOf(other)]
+      let i = 0
+      while (a[i] && a[i] === b[i]) i++
+      const [p, q] = [all.get(a[i]), all.get(b[i])]
+      const shared = a[i - 1]
+      const later = (x, y) => (x.z === y.z ? x.at > y.at : x.z > y.z)
+      if (p && q) return later(p, q) && a[i]
+      if (p) return (other === shared || p.z >= 0) && a[i]
+      if (q) return one !== shared && q.z < 0 && one
+      if (one === shared || other === shared) return other === shared && one
+      const [x, y] = [all.get(one), all.get(other)]
+      return (x.floats === y.floats ? x.at > y.at : x.floats) && one
+    }
+    return { all, sheetAround, over }
+  }
+
+  /** Whether there is anything of its own to be seen of an element. */
+  function draws(element, style) {
+    if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false
+    if (PICTURES.test(element.localName) || /^(input|textarea|select|progress|meter)$/.test(element.localName)) return true
+    if (ink(style.backgroundColor)[3] > 0 || style.backgroundImage !== 'none' || style.boxShadow !== 'none') return true
+    if (SIDES.some((side) => parseFloat(style.getPropertyValue(`border-${side}-width`)) > 0 && ink(style.getPropertyValue(`border-${side}-color`))[3] > 0)) return true
+    return [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim())
+  }
+
+  const plateOf = (element, { why, seen, style }) => ({ layer: numberOf(element), name: naming(element), text: wordsOf(element, 60), why, z: style.zIndex === 'auto' ? '' : style.zIndex, box: seen })
+  const large = (box) => box !== null && box.width > 1 && box.height > 1
+
+  /** The page's sheets that are in sight, the lowest first, each with the parts of it that something is drawn in. */
+  function stack(most) {
+    const PARTS = 60
+    const { all, sheetAround, over } = painting()
+    const pane = { x: 0, y: 0, width: sight.width * sight.scale, height: sight.height * sight.scale }
+    const plates = new Map()
+    for (const [element, one] of all) {
+      const seen = one.why === 'page' && element.ownerDocument === document ? pane : meet(one.seen, pane)
+      if (!large(seen)) continue
+      if (one.why && shown(element)) plates.set(element, { ...plateOf(element, one), box: seen, parts: one.why === 'page' ? [seen] : [], clear: false })
+      const plate = plates.get(one.why ? element : sheetAround(element))
+      if (!plate || plate.parts.length >= PARTS || !draws(element, one.style)) continue
+      const held = plate.parts.some((part) => seen.x >= part.x && seen.y >= part.y && seen.x + seen.width <= part.x + part.width && seen.y + seen.height <= part.y + part.height)
+      if (!held) plate.parts.push(seen)
+    }
+    const order = [...plates.keys()].sort((one, other) => (over(one, other) ? 1 : -1))
+    watch()(document)
+    return { plates: order.slice(-most).map((element) => ({ ...plates.get(element), within: numberOf(sheetAround(element) ?? element) })), left: Math.max(0, order.length - most) }
+  }
+
+  /** Which sheet the picked element is on, and what lies over it. */
+  function overPicked() {
+    const MOST = 20
+    if (!picked?.isConnected) return { problem: 'missing' }
+    if (!shown(picked)) return { problem: 'hidden' }
+    const { all, sheetAround, over } = painting()
+    const own = all.get(picked)
+    if (!own) return { problem: 'busy' }
+    const sheets = []
+    for (let at = own.why ? picked : sheetAround(picked); at; at = sheetAround(at)) sheets.unshift({ ...plateOf(at, all.get(at)), share: 0, clear: false })
+    const inIt = (element) => {
+      for (let at = element; at; at = above(at)) if (at === picked) return true
+      return false
+    }
+    const heads = new Map()
+    for (const [element, one] of all) {
+      const both = large(one.seen) && large(own.seen) ? meet(one.seen, own.seen) : null
+      if (!large(both) || inIt(element) || !shown(element)) continue
+      const head = over(element, picked)
+      if (!head) continue
+      // The boxes of words in a line reach over others that aren't behind them.
+      if (head === element && !one.lifted && /^inline/.test(one.style.display)) continue
+      const [drawn, taken] = [draws(element, one.style), one.style.pointerEvents !== 'none']
+      if (!drawn && !taken) continue
+      const share = (both.width * both.height) / (own.seen.width * own.seen.height)
+      const before = heads.get(head)
+      heads.set(head, { share: Math.max(share, before?.share ?? 0), clear: !drawn && (before?.clear ?? true) })
+    }
+    const order = [...heads.keys()].sort((one, other) => (over(one, other) ? -1 : 1))
+    return { sheets, own: own.why !== '', over: order.slice(0, MOST).map((element) => ({ ...plateOf(element, all.get(element)), ...heads.get(element) })), left: Math.max(0, order.length - MOST) }
+  }
+
   // What is marked on the page, for the window to draw over it. Finding it takes a while, and where it
   // is doesn't, so that is asked for again whenever the page moves.
   let marked = null
 
-  function gather(kinds, touch) {
+  function gather(kinds, touch, strict) {
     const all = []
     const walked = []
     if (['faint', 'small', 'headings'].some((kind) => kinds.includes(kind))) {
-      const { findings, headings } = check(touch, 1000)
+      const { findings, headings } = check(touch, strict, 1000)
       const at = (layer) => numbered.get(layer)?.deref()
       for (const { kind, layer, a, b, bad } of findings) {
         if (kinds.includes(kind) && (kind === 'faint' || kind === 'small')) all.push({ kind, element: at(layer), label: kind === 'faint' ? `${a}:1` : `${a} × ${b}`, bad })
       }
       if (kinds.includes('headings')) for (const { layer, level, skips } of headings) all.push({ kind: 'headings', element: at(layer), label: `h${level}`, bad: skips })
     } else watch()(document)
-    if (kinds.includes('boxes') || kinds.includes('order')) {
+    if (['boxes', 'order', 'stacked'].some((kind) => kinds.includes(kind))) {
       const walk = (element) => {
         if (walked.length >= CHECKED) return
         walked.push(element)
@@ -1756,13 +2189,23 @@
       const first = stops.filter(({ tabIndex }) => tabIndex > 0).sort((one, other) => one.tabIndex - other.tabIndex)
       for (const [i, element] of [...first, ...stops.filter(({ tabIndex }) => tabIndex === 0)].entries()) all.push({ kind: 'order', element, label: String(i + 1), bad: element.tabIndex > 0 })
     }
-    return { kinds: String(kinds), touch, all: all.filter(({ element }) => element), boxes: kinds.includes('boxes') ? walked : [] }
+    if (kinds.includes('stacked')) {
+      for (const element of walked) {
+        const style = getComputedStyle(element)
+        const why = sheeted(element, style)
+        const z = style.zIndex === 'auto' ? '' : style.zIndex
+        if ((!z && !why) || why === 'page') continue
+        const idle = z !== '' && !heeds(element, style)
+        all.push({ kind: 'stacked', element, label: idle ? `${z} does nothing` : z || (why === 'position' ? style.position : why), bad: idle })
+      }
+    }
+    return { kinds: String(kinds), touch, strict, all: all.filter(({ element }) => element), boxes: kinds.includes('boxes') ? walked : [] }
   }
 
   /** Everything marked that is in sight. */
-  function marks(kinds, touch, anew) {
+  function marks(kinds, touch, strict, anew) {
     const MOST = 2000
-    if (anew || marked?.kinds !== String(kinds) || marked.touch !== touch) marked = kinds.length > 0 ? gather(kinds, touch) : null
+    if (anew || marked?.kinds !== String(kinds) || marked.touch !== touch || marked.strict !== strict) marked = kinds.length > 0 ? gather(kinds, touch, strict) : null
     const inSight = (element) => {
       if (!element.isConnected) return null
       const box = boxOf(element)
@@ -1778,6 +2221,12 @@
       if (box) found.marks.push({ kind, label, bad, box })
     }
     return found
+  }
+
+  /** Where the pane has come to, what the server answered, and whether it is a page at all. */
+  function arrived() {
+    const [way] = performance.getEntriesByType('navigation')
+    return { address: location.href, status: way?.responseStatus ?? 0, page: /html/.test(document.contentType) }
   }
 
   /** Where the page's links go, each place once, and those that lead to no part of this page. */
@@ -1823,6 +2272,50 @@
     return { links: [...all.values()], left }
   }
 
+  /** What a microdata element says, as HTML has it. */
+  function saidBy(element) {
+    if (element.matches('[itemscope]')) return itemOf(element)
+    const [attribute, whole] = { META: ['content'], TIME: ['datetime'], DATA: ['value'], METER: ['value'], A: ['href', true], AREA: ['href', true], LINK: ['href', true], OBJECT: ['data', true], IMG: ['src', true], AUDIO: ['src', true], VIDEO: ['src', true], SOURCE: ['src', true], EMBED: ['src', true], IFRAME: ['src', true], TRACK: ['src', true] }[element.tagName] ?? []
+    const value = attribute && element.getAttribute(attribute)
+    if (value == null) return element.textContent.trim().slice(0, 500)
+    return whole && URL.canParse(value, document.baseURI) ? new URL(value, document.baseURI).href : value
+  }
+
+  /** An item of microdata, written as JSON-LD would have it. One that holds itself ends there. */
+  function itemOf(item, holders = []) {
+    const made = { '@type': (item.getAttribute('itemtype') ?? '').trim().split(/\s+/).map((type) => type.split(/[/#]/).at(-1)).join(' ') }
+    if (holders.includes(item) || holders.length > 8) return made
+    const walk = (element) => {
+      for (const name of (element.getAttribute('itemprop') ?? '').split(/\s+/).filter(Boolean)) {
+        const value = element.matches('[itemscope]') ? itemOf(element, [...holders, item]) : saidBy(element)
+        made[name] = name in made ? [made[name], value].flat() : value
+      }
+      if (!element.matches('[itemscope]')) for (const kid of element.children) walk(kid)
+    }
+    for (const kid of item.children) walk(kid)
+    for (const id of (item.getAttribute('itemref') ?? '').split(/\s+/).filter(Boolean)) {
+      const other = document.getElementById(id)
+      if (other) walk(other)
+    }
+    return made
+  }
+
+  /** The structured data on the page, as it is written. */
+  function structured() {
+    const [MOST, LONGEST] = [50, 200_000]
+    const scripts = [...document.scripts].filter(({ type }) => type.trim().toLowerCase().split(';')[0] === 'application/ld+json')
+    const items = [...document.querySelectorAll('[itemscope]:not([itemprop])')]
+    const all = [...scripts.map((script) => ({ from: 'JSON-LD', text: script.text })), ...items.slice(0, MOST).map((item) => ({ from: 'Microdata', text: JSON.stringify(itemOf(item)) }))]
+    return all.slice(0, MOST).map(({ from, text }) => ({ from, text: text.slice(0, LONGEST), cut: text.length > LONGEST }))
+  }
+
+  /** The icon that the page has for a phone from Apple: the largest, or the last of those that don't say. */
+  function touchIcon() {
+    const side = (link) => parseInt(link.sizes.value, 10) || 0
+    const [icon] = [...document.querySelectorAll('link[rel~="apple-touch-icon" i], link[rel~="apple-touch-icon-precomposed" i]')].reverse().sort((a, b) => side(b) - side(a))
+    return { address: icon?.href.slice(0, 2000) ?? '', sizes: icon?.sizes.value ?? '' }
+  }
+
   /** What the page says about itself to whoever shows a link to it. */
   function head() {
     const LONGEST = 2000
@@ -1846,6 +2339,7 @@
       canonical: document.querySelector('link[rel~="canonical" i]')?.getAttribute('href')?.trim().slice(0, LONGEST) ?? '',
       metas: [...metas].map(([name, content]) => ({ name, content })),
       picture,
+      rest: hash(JSON.stringify([structured(), document.querySelector('link[rel~="manifest" i]')?.href, touchIcon()])),
     }
   }
 
@@ -2115,6 +2609,10 @@
     tryRule,
     wordsOfPicked: afresh(wordsOfPicked),
     turn,
+    strain,
+    wantsRoom,
+    uncover,
+    leave,
     sideways,
     speed,
     markup,
@@ -2123,10 +2621,17 @@
     store,
     unstore,
     head,
+    structured,
+    touchIcon,
+    framed,
     pose,
     restyle,
     check: afresh(check),
     links,
+    arrived,
+    stack: afresh(stack),
+    overPicked: afresh(overPicked),
+    holding: afresh(holding),
     marks: afresh(marks),
     pointAt: afresh(pointAt),
     pointLayer: afresh(pointLayer),

@@ -94,6 +94,8 @@ func (s *Service) Resume(ctx context.Context) (string, error) {
 		var full string
 		full, err = s.Open(ctx, address)
 		address = cmp.Or(full, address)
+	} else if s.Options().Start != "panes" {
+		err = s.openOwn(ctx)
 	}
 	gone := <-watched
 	if missing != "" {

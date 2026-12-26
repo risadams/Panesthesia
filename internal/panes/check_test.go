@@ -15,7 +15,7 @@ func TestWhatAPageGetsWrong(t *testing.T) {
 	const start = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Shop</title><style>body { margin: 0; font: 16px sans-serif } p, div { margin: 0 }</style>`
 	pages := map[string]string{
 		// None of these is wrong, or can be told to be.
-		"/fine": start + `<h1>Bread</h1><h2>Rye</h2><h2 role="presentation"></h2>
+		"/fine": start + `<main><h1>Bread</h1><h2>Rye</h2><h2 role="presentation"></h2>
 			<p style="color: #767676">Just enough</p><p style="color: #949494; font-size: 24px">Large</p>
 			<div style="background: #000"><p style="color: #fff">Light on dark</p><p style="color: oklch(0.9 0.05 200)">Another way to say a colour</p></div>
 			<p style="color: #eee; opacity: 0">Can't be seen</p><p style="color: #eee; position: absolute; clip-path: inset(50%)">Only heard</p>
@@ -35,12 +35,12 @@ func TestWhatAPageGetsWrong(t *testing.T) {
 		"/frame": start + `<p id="inner" style="color: #ccc">Inner</p>`,
 		"/wide":  start + `<h1>Wide</h1><main><div id="shelf" style="width: 700px"><p>In it</p></div><p id="word">` + strings.Repeat("Long", 60) + `</p><div style="overflow: hidden"><p style="width: 3000px">Cut</p></div></main>`,
 		// What is behind these can't be told, and faint letters are over something dark.
-		"/unsure": start + `<h1>Unsure</h1><div style="background: linear-gradient(#000, #fff)"><p style="color: #888">On a picture</p></div>
+		"/unsure": start + `<main><h1>Unsure</h1><div style="background: linear-gradient(#000, #fff)"><p style="color: #888">On a picture</p></div>
 			<div style="position: relative; height: 60px"><img src="/x" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%"><p style="position: relative; color: #eee">Over one beside it</p></div>
 			<p style="color: #888; filter: invert(1)">Changed after</p>`,
 		// What is scrolled out of sight is on its box all the same, and not on what lies beside that.
-		"/table": start + `<h1>Wind<br>and <b>k</b>ites</h1><table style="width: 3000px"><tr><th>Wind</th><th>What you see</th></tr><tr><td>5 mph</td><td>Leaves</td></tr></table>`,
-		"/scrolled": start + `<style>.box { overflow: auto; width: 200px; height: 40px; white-space: nowrap } .box i { display: inline-block; width: 500px } .row { display: flex; width: 900px }</style><h1>Scrolled</h1>
+		"/table": start + `<main><h1>Wind<br>and <b>k</b>ites</h1><table style="width: 3000px"><tr><th>Wind</th><th>What you see</th></tr><tr><td>5 mph</td><td>Leaves</td></tr></table>`,
+		"/scrolled": start + `<style>.box { overflow: auto; width: 200px; height: 40px; white-space: nowrap } .box i { display: inline-block; width: 500px } .row { display: flex; width: 900px }</style><main><h1>Scrolled</h1>
 			<div class="box" style="background: #000; color: #fff"><i></i><span>Light on dark</span></div>
 			<div class="box" style="background: #000; color: #fff"><div style="height: 300px"></div><p>Further down</p></div>
 			<p style="background: #000; color: #fff; overflow: hidden; width: 100px; white-space: nowrap; text-overflow: ellipsis">` + strings.Repeat("Cut short ", 9) + `</p>
@@ -94,7 +94,7 @@ func TestWhatAPageGetsWrong(t *testing.T) {
 	want := []string{
 		"empty h5#none 5 0 true", "faint p#grey 2.8 4.5 true", "faint p#inner 1.6 4.5 true", "faint p#large 2.3 3 true", "faint p#layers 2.6 4.5 true",
 		"faint p#pale 2.8 4.5 true", "faint p#shade 1.9 4.5 true", "field input#bare 0 0 true", "heading h2#late 2 0 false", "heading h4#deep 4 2 true",
-		"lang html 0 0 true", "nameless button#icon 0 0 true", "order a#first 3 0 true", "picture img#mute 0 0 true",
+		"lang html 0 0 true", "main html 0 0 false", "nameless button#icon 0 0 true", "order a#first 3 0 true", "picture img#mute 0 0 true",
 	}
 	if got := lines(wrong[4]); !slices.Equal(got, want) { // Without touch.
 		t.Errorf("got\n%s", strings.Join(got, "\n"))
@@ -153,7 +153,7 @@ func TestCheckingALargePage(t *testing.T) {
 	s.tell.Grown = func(pane int) { grown <- pane }
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
-		_, _ = w.Write([]byte(`<!doctype html><html lang="en"><h1>Many</h1>` + strings.Repeat(`<div style="background: #fff"><section><p style="color: #999">Grey <b>and bold</b></p></section></div>`, 3000)))
+		_, _ = w.Write([]byte(`<!doctype html><html lang="en"><main><h1>Many</h1>` + strings.Repeat(`<div style="background: #fff"><section><p style="color: #999">Grey <b>and bold</b></p></section></div>`, 3000)))
 	}))
 	defer server.Close()
 	if _, err := s.Open(ctx, server.URL); err != nil {

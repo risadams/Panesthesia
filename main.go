@@ -42,6 +42,8 @@ func init() {
 	application.RegisterEvent[panes.Question]("questioned")
 	application.RegisterEvent[panes.Place]("went")
 	application.RegisterEvent[panes.Fits]("fitted")
+	application.RegisterEvent[panes.Scrolled]("scrolled")
+	application.RegisterEvent[panes.Keyboard]("raised")
 	application.RegisterEvent[panes.Errors]("logged")
 	application.RegisterEvent[panes.Shape]("shaped")
 	application.RegisterEvent[panes.Watched]("watched")
@@ -49,8 +51,10 @@ func init() {
 	application.RegisterEvent[panes.Marks]("marked")
 	application.RegisterEvent[int]("changed")
 	application.RegisterEvent[int]("grown")
+	application.RegisterEvent[panes.Walked]("walked")
 	application.RegisterEvent[int]("fetched")
 	application.RegisterEvent[bool]("stopped")
+	application.RegisterEvent[bool]("ended")
 	application.RegisterEvent[bool]("untooled")
 	application.RegisterEvent[agent.State]("agent")
 }
@@ -69,13 +73,17 @@ func main() {
 		Questioned:   func(question panes.Question) { app.Event.Emit("questioned", question) },
 		ChooseFolder: func() (string, error) { return chooseFolder(app, window) },
 		Went:         func(place panes.Place) { app.Event.Emit("went", place) },
+		Ended:        func() { app.Event.Emit("ended", true) },
 		Stopped:      func() { app.Event.Emit("stopped", true) },
 		Tipped:       func(tip panes.Tip) { app.Event.Emit("tipped", tip) },
+		Scrolled:     func(now panes.Scrolled) { app.Event.Emit("scrolled", now) },
 		Fitted:       func(fits panes.Fits) { app.Event.Emit("fitted", fits) },
+		Raised:       func(keyboard panes.Keyboard) { app.Event.Emit("raised", keyboard) },
 		Marked:       func(marks panes.Marks) { app.Event.Emit("marked", marks) },
 		Arranged:     func(all []panes.Pane) { app.Event.Emit("arranged", all) },
 		Watched:      func(watched panes.Watched) { app.Event.Emit("watched", watched) },
 		Shaped:       func(shape panes.Shape) { app.Event.Emit("shaped", shape) },
+		Walked:       func(one panes.Walked) { app.Event.Emit("walked", one) },
 		Fetched:      func(wrong int) { app.Event.Emit("fetched", wrong) },
 		Grown:        func(pane int) { app.Event.Emit("grown", pane) },
 		Changed:      func(rules int) { app.Event.Emit("changed", rules) },
@@ -202,7 +210,9 @@ func chooseWhere(app *application.App, window *application.WebviewWindow, name s
 		}
 		return dialog.PromptForSingleSelection()
 	}
-	dialog := app.Dialog.SaveFile().SetFilename(name).AddFilter("PNG picture", "*.png")
+	kind := filepath.Ext(name)
+	dialog := app.Dialog.SaveFile().SetFilename(name)
+	dialog.AddFilter(map[string]string{".png": "PNG picture", ".mp4": "MP4 film", ".webm": "WebM film", ".md": "Markdown"}[kind], "*"+kind)
 	if window != nil {
 		dialog.AttachToWindow(window)
 	}
