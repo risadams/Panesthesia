@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -28,7 +29,7 @@ type Place struct {
 // whereabouts keeps track of one pane's Place.
 type whereabouts struct {
 	loading, crashed atomic.Bool
-	turned           atomic.Bool // Whether what comes next is the page of another tab.
+	turning          turning
 
 	mu    sync.Mutex
 	last  Place
@@ -116,18 +117,26 @@ func (s *Service) Places() []Place {
 
 // watch follows where a pane goes, whoever takes it there.
 func (s *Service) watch(ctx context.Context, p *page) error {
-	ofPage := func(params json.RawMessage) bool {
+	// ofPage says whether something is about the page itself, and what its load is called.
+	ofPage := func(params json.RawMessage) (string, bool) {
 		var event struct {
 			ID    string `json:"frameId"`
 			Frame struct {
-				ID string `json:"id"`
+				ID   string `json:"id"`
+				Load string `json:"loaderId"`
 			} `json:"frame"`
 		}
-		return json.Unmarshal(params, &event) == nil && (event.ID == p.Frame() || event.Frame.ID == p.Frame())
+		is := json.Unmarshal(params, &event) == nil && (event.ID == p.Frame() || event.Frame.ID == p.Frame())
+		return event.Frame.Load, is
 	}
-	for event, change := range map[string]func(){
-		"Page.frameStartedLoading": func() { p.where.loading.Store(true) },
-		"Page.frameStoppedLoading": func() {
+	arrived := func(load string) {
+		if p.where.turning.arrived(load) {
+			s.forgetWay(p)
+		}
+	}
+	for event, change := range map[string]func(load string){
+		"Page.frameStartedLoading": func(string) { p.where.loading.Store(true) },
+		"Page.frameStoppedLoading": func(string) {
 			p.where.loading.Store(false)
 			// One that is out of sight never comes to rest, because nothing is drawn of it.
 			time.AfterFunc(calm, func() {
@@ -136,18 +145,18 @@ func (s *Service) watch(ctx context.Context, p *page) error {
 				s.measured(ctx, p)
 			})
 		},
-		"Page.frameNavigated": func() {
+		"Page.frameNavigated": func(load string) {
 			p.where.crashed.Store(false)
 			p.interrupted()
 			s.withdraw(p, "files", "certificate") // It was the page before that wanted them.
 			s.certificates.undoubted(p)
-			s.forgetWay(p)
+			arrived(load)
 		},
-		"Page.navigatedWithinDocument": func() { s.forgetWay(p) },
+		"Page.navigatedWithinDocument": func(string) { arrived("") },
 	} {
 		p.On(event, func(params json.RawMessage) {
-			if ofPage(params) {
-				change()
+			if load, is := ofPage(params); is {
+				change(load)
 				s.locate(p)
 			}
 		})
@@ -273,19 +282,58 @@ func (s *Service) Turn(ctx context.Context, to string) (string, error) {
 	s.mu.Lock()
 	for _, pane := range s.panes {
 		if page := s.pages[pane.ID]; page != nil && (pane.Own == "" || !pane.Stays) { // One that stays isn't taken along.
-			page.where.turned.Store(true)
+			page.where.turning.begin()
 		}
 	}
 	s.mu.Unlock()
 	return s.Open(ctx, to)
 }
 
-// forgetWay drops where a pane has been, if the page that has just come is that of another tab. Before it
-// has come, the browser would keep the page that is still there. It returns at once.
-func (s *Service) forgetWay(p *page) {
-	if !p.where.turned.Swap(false) {
-		return
+// turning is a pane on its way to the page of another tab. The browser names each load when it is asked for
+// it and again when its page has come, and these may be heard in either order. One within the page that is
+// there has no name.
+type turning struct {
+	mu     sync.Mutex
+	on     bool
+	wanted *string  // What it was asked for. Nil until the browser has said.
+	came   []string // What has come since.
+}
+
+func (t *turning) begin() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.on, t.wanted, t.came = true, nil, nil
+}
+
+// asked notes what a load is called. It says whether its page has come already, and then that is the end.
+func (t *turning) asked(load string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.wanted = &load
+	return t.there()
+}
+
+// arrived notes that the page of a load has come, and says whether it is the one that was asked for.
+func (t *turning) arrived(load string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.on {
+		t.came = append(t.came, load)
 	}
+	return t.there()
+}
+
+func (t *turning) there() bool {
+	if !t.on || t.wanted == nil || !slices.Contains(t.came, *t.wanted) {
+		return false
+	}
+	t.on, t.came = false, nil
+	return true
+}
+
+// forgetWay drops where a pane has been, once the page of another tab has come. Before it has, the browser
+// would keep the page that is still there. It returns at once.
+func (s *Service) forgetWay(p *page) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), describing)
 		defer cancel()
