@@ -20,6 +20,7 @@
   import { mine } from './lib/mine.svelte'
   import Icon from './lib/Icon.svelte'
   import { newestOnly } from './lib/input'
+  import { POSES } from './lib/inspect'
   import Inspector from './lib/Inspector.svelte'
   import Network from './lib/Network.svelte'
   import Sets from './lib/Sets.svelte'
@@ -480,11 +481,25 @@
     }),
   )
 
+  // What is picked can be held as if it were hovered or focused. It is let go of when that changes.
+  let posed = $state.raw<string[]>([])
+  async function pose(as: string) {
+    const before = posed
+    posed = posed.includes(as) ? posed.filter((one) => one !== as) : [...posed, as]
+    try {
+      await Panes.HoldAs(posed)
+    } catch (error) {
+      posed = before
+      throw error
+    }
+  }
+
   function inspect(on: boolean) {
     inspects = on
     if (on) return aim(!picked)
     aim(false)
     picked = undefined
+    posed = []
     void Panes.Unpick()
   }
   function aim(on: boolean) {
@@ -554,6 +569,7 @@
     if (at.pick) {
       if (at.layer && !element.name) return // It has just gone, and the tree is told so.
       picked = element
+      posed = []
       picks++
       if (!element.name) aim(true) // There is nothing to be had of it, so another can be tried.
     } else if ((aiming || at.layer) && latest === at) pointed = { pane: at.pane, element }
@@ -578,6 +594,7 @@
     return () => {
       if (untrack(() => inspects)) return
       picked = undefined
+      posed = []
       void Panes.Unpick()
     }
   })
@@ -784,6 +801,7 @@
     all.push(atRight() ? { name: 'Pin the tray to the bottom', words: 'dock devtools console tools side panel layout', go: () => pin('bottom') } : { name: 'Pin the tray to the right', words: 'dock devtools console tools side panel layout', go: () => pin('right') })
     all.push({ name: lists ? 'Hide the list of panes' : 'List the panes', words: 'show side', go: () => (lists = !lists) })
     if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect(true)) })
+    if (inspects && picked?.name) for (const [as, name] of Object.entries(POSES)) all.push({ name: `${posed.includes(as) ? 'Stop holding' : 'Hold'} it as ${name.toLowerCase()}`, at: picked.name, words: 'hover focus active visited state pseudo force element', go: () => attempt(pose(as)) })
     if (place?.address && usual) {
       const { id } = usual
       for (const [kind, { name, words }] of Object.entries(FILLS)) all.push({ name, words, go: () => attempt(fill(id, kind)) })
@@ -1167,7 +1185,7 @@
       </main>
     </div>
     {#if inspects}
-      <Inspector panes={shown} {used} element={picked} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {pick} close={() => inspect(false)} />
+      <Inspector panes={shown} {used} element={picked} held={posed} hold={(as) => attempt(pose(as))} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {pick} close={() => inspect(false)} />
     {/if}
   </div>
 

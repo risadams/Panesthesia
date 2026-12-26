@@ -284,6 +284,7 @@ func (s *Service) wake(ctx context.Context, p *page) error {
 		}
 	}
 	s.reedit(ctx, p)
+	s.repose(ctx, p)
 	return nil
 }
 

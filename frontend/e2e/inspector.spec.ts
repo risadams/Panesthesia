@@ -111,3 +111,23 @@ test('what can not be picked is said, and another can be tried', async ({ page, 
   await expect(inspector(page).getByText("In a frame from another site, so it can't be picked.")).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pick an element' })).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('what is picked is held as hovered until something else is', async ({ page, open }) => {
+  const backend = await open(answers)
+  const held = () => backend.calls.filter(([name]) => name === 'panes.HoldAs').map(([, states]) => states)
+  await page.getByRole('button', { name: 'Build' }).click()
+  await page.locator('main canvas').first().click()
+  const states = inspector(page).getByRole('group', { name: 'Hold it as' })
+  await states.getByRole('button', { name: 'Hovered' }).click()
+  await states.getByRole('button', { name: 'Pressed' }).click()
+  await expect(states.getByRole('button', { name: 'Pressed' })).toHaveAttribute('aria-pressed', 'true')
+  await states.getByRole('button', { name: 'Hovered' }).click()
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('hold it as visited')
+  await page.keyboard.press('Enter')
+  await expect.poll(held).toEqual([['hover'], ['hover', 'active'], ['active'], ['active', 'visited']])
+  // Go lets go of it by itself, and the window says so.
+  await page.getByRole('button', { name: 'Pick an element' }).click()
+  await page.locator('main canvas').first().click()
+  await expect(states.getByRole('button', { name: 'Pressed' })).toHaveAttribute('aria-pressed', 'false')
+})

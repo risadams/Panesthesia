@@ -73,6 +73,7 @@ type Service struct {
 	console      console
 	network      network
 	picked       picked
+	poses        poses
 	edits        edits
 	tools        tools
 	card         card
@@ -113,6 +114,7 @@ type page struct {
 	pointing sync.Mutex
 	fitting  fitting
 	shaping  shaping
+	posed    posed
 	marking  marking
 	reading  sync.Mutex // Held while its stylesheets are read.
 	sheetsMu sync.Mutex

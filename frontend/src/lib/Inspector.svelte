@@ -3,7 +3,7 @@
   import { Service as Panes, type Changed, type Element, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import { nameOf } from './devices'
   import Icon from './Icon.svelte'
-  import { cssOf, differences, telling } from './inspect'
+  import { cssOf, differences, POSES, telling } from './inspect'
   import Rules from './Rules.svelte'
 
   interface Props {
@@ -13,6 +13,9 @@
     used?: number
     /** What is picked, if anything is. */
     element?: Element
+    /** What it is held as, such as hovered, whatever the pointer does. */
+    held: string[]
+    hold: (as: string) => void
     /** The rules that were changed. */
     changes: Changed[]
     /** How often a file of the site was saved. */
@@ -29,7 +32,7 @@
     close: () => void
   }
 
-  const { panes, used, element, changes, saves, attempt, layered, layer, aiming, aim, pick, close }: Props = $props()
+  const { panes, used, element, held, hold, changes, saves, attempt, layered, layer, aiming, aim, pick, close }: Props = $props()
 
   const PROBLEMS: Record<string, string> = {
     missing: 'Not in this pane',
@@ -104,6 +107,10 @@
     <section>
       <h3 class="name">{element.name}</h3>
       <p class="path">{element.path?.join(' › ')}</p>
+      <div class="poses" role="group" aria-label="Hold it as">
+        <span>Hold it as</span>
+        {#each Object.entries(POSES) as [as, name] (as)}<button aria-pressed={held.includes(as)} onclick={() => hold(as)}>{name}</button>{/each}
+      </div>
     </section>
 
     {#if shape}
@@ -128,7 +135,7 @@
     {#if shape}
       <section aria-label="Its CSS">
         <h3>Its CSS <span class="number">{paneOf(shape.pane)?.width}</span></h3>
-        <Rules pane={shape.pane} stamp="{stamp} {undone} {saves}" {attempt} />
+        <Rules pane={shape.pane} stamp="{stamp} {held.join()} {undone} {saves}" {attempt} />
       </section>
     {/if}
 
@@ -261,6 +268,25 @@
   .path {
     color: var(--quiet);
     font: 400 12px/20px var(--code);
+  }
+
+  .poses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    margin-block-start: 8px;
+    font-size: 14px;
+  }
+
+  .poses button {
+    min-height: 26px;
+    padding: 0 8px;
+  }
+
+  .poses [aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--paper);
   }
 
   .wrong {
