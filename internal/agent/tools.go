@@ -241,6 +241,10 @@ func called(pane panes.Pane) string {
 			parts = append(parts, wish.name)
 		}
 	}
+	if pane.Installed {
+		parts = append(parts, "shown as an installed app")
+		pane.Bars = 0
+	}
 	if pane.Session != "" {
 		parts = append(parts, "a sign-in of its own")
 	}

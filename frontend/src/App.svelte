@@ -898,7 +898,7 @@
       all.push({ name: `${has ? 'Hide' : 'Show'} a grid of columns over the panes`, words: 'compare design overlay layout twelve gutter', go: grid })
     }
     all.push({ name: `${bench === 'share' ? 'Hide' : 'Show'} how a link looks`, words: 'share social preview card og open graph twitter title description tags seo robots', go: () => flip('share') })
-    all.push({ name: 'Show structured data and the manifest', words: 'share json-ld microdata schema.org rich results search google install pwa icons webmanifest', go: () => ((bench = 'share'), (sharing = 'data')) })
+    all.push({ name: 'Show structured data and the manifest', words: 'share json-ld microdata schema.org rich results search google install pwa icons webmanifest home screen splash installed app', go: () => ((bench = 'share'), (sharing = 'data')) })
     if (place?.address && usual) {
       const { id } = usual
       if (films) all.push({ name: 'Stop recording', words: 'film video screencast capture end', go: () => attempt(endRecording()) })
@@ -1309,7 +1309,7 @@
   {:else if bench === 'compare'}
     <Compare panes={shown} pane={usual} {pick} {earlier} turn={(to) => (earlier = to)} {laid} {lay} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'share'}
-    <Share pane={usual} part={sharing} turn={(part) => (sharing = part)} element={pickedIn(usual?.id)} copy={(element) => usual && attempt(copyShot(usual.id, element))} mark={(element) => usual && attempt(markShot(usual.id, element))} recording={recording !== undefined} record={(id) => attempt(record(id))} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} {attempt} close={() => (bench = undefined)} />
+    <Share pane={usual} part={sharing} turn={(part) => (sharing = part)} element={pickedIn(usual?.id)} copy={(element) => usual && attempt(copyShot(usual.id, element))} mark={(element) => usual && attempt(markShot(usual.id, element))} recording={recording !== undefined} record={(id) => attempt(record(id))} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} visit={(where) => void arrive(() => Panes.Open(where), false)} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'devtools' && browser === 'ready'}
     <Tools
       panes={shown}

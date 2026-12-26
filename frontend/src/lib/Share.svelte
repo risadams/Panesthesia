@@ -39,11 +39,13 @@
     picturing: boolean
     /** Saves a picture of a pane's whole page, or of every pane's. */
     picture: (id?: number) => void
+    /** Opens an address in every pane. */
+    visit: (address: string) => void
     attempt: (work: Promise<unknown>) => void
     close: () => void
   }
 
-  const { pane, part, turn, element, copy: copyShot, mark, recording, record, at, loading, picturing, picture, attempt, close }: Props = $props()
+  const { pane, part, turn, element, copy: copyShot, mark, recording, record, at, loading, picturing, picture, visit, attempt, close }: Props = $props()
 
   const id = $derived(pane?.id)
   let head = $state.raw<Head>()
@@ -126,7 +128,7 @@
   {#if !head}
     <p class="empty">{loading ? 'The page is loading.' : 'No page is open in this pane.'}</p>
   {:else if part === 'data'}
-    <Described {described} />
+    <Described {described} title={head.title} {visit} />
   {:else if part === 'pictures' && pane}
     <Pictures {pane} {element} {picturing} {picture} copy={copyShot} {mark} {recording} {record} />
   {:else}

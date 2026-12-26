@@ -122,6 +122,7 @@
       <strong title={name}>{name}</strong>
       {#if !name.startsWith(String(pane.width))}<span class="number">{pane.width}</span>{/if}
       {#if pane.own}<span class="own" title={pane.stays ? `It stays at ${pane.own}` : `The same page at ${siteOf(pane.own)}`}>{siteOf(pane.own)}</span>{/if}
+      {#if pane.installed}<span class="own" title="Shown as an installed app">Installed</span>{/if}
       {#if pane.session}<span class="own" title="It has a sign-in of its own, called {pane.session}">{pane.session}</span>{/if}
       <span class="tools">
         {#if pixels.width / density >= 240}

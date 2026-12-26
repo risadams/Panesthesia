@@ -171,3 +171,13 @@ test('a device is found by name, and a foldable opens', async ({ page, open }) =
   await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Change').at(-1)?.[1]).toMatchObject({ id: 3, width: 984, height: 1092, density: 2 })
   await expect(page.getByRole('figure').last().getByText('Galaxy Z Fold 7, open')).toBeVisible()
 })
+
+test('a pane can be an installed app, but not with a sign-in of its own', async ({ page, open }) => {
+  const backend = await open(answers)
+  await page.getByLabel('Settings of the 390 by 300 pane').click()
+  await first(page).getByRole('checkbox', { name: 'As an installed app' }).check()
+  await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Change').at(-1)?.[1]).toMatchObject({ installed: true })
+  await expect(first(page).getByLabel('Sign-in')).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(first(page).getByTitle('Shown as an installed app')).toBeVisible()
+})

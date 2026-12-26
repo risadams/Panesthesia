@@ -52,6 +52,9 @@ type Pane struct {
 	Strip int  `json:"strip,omitempty"` // At the bottom, for swiping.
 	Bars  int  `json:"bars,omitempty"`  // By how much the browser's bars make the page less high while they are out.
 	Keys  bool `json:"keys,omitempty"`  // Whether a keyboard comes up for a field.
+	// Whether the page is shown as an app that was installed: without the browser's bars, and with a display mode
+	// of standalone.
+	Installed bool `json:"installed,omitempty"`
 	// What it runs on. The panes share this computer, so it is no more than like it.
 	Network string `json:"network,omitempty"` // "fair", "slow", "slower" or "none". Empty is this computer's own.
 	Slowed  int    `json:"slowed,omitempty"`  // How many times slower its processor is, up to 20. Zero is as it is.
@@ -165,7 +168,7 @@ type page struct {
 
 	dressing sync.Mutex // Held while it is given CSS that is being tried.
 
-	opening string // The browser's name for what begin gave it. Only for whoever holds mu, once it is open.
+	opening []string // The browser's names for what begin gave it. Only for whoever holds mu, once it is open.
 
 	worldMu sync.Mutex
 	world   string // The browser's name for where page.js runs in the page that is open.
@@ -335,7 +338,12 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	if err != nil {
 		return nil, err
 	}
-	opened, err := browser.NewPageIn(ctx, session)
+	var opened *chromium.Page
+	if pane.Installed {
+		opened, err = browser.NewInstalledPage(ctx)
+	} else {
+		opened, err = browser.NewPageIn(ctx, session)
+	}
 	if err != nil {
 		return nil, err
 	}

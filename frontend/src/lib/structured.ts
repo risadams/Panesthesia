@@ -150,3 +150,61 @@ export function iconNote({ problem, status, width, height, sizes }: Icon): { not
   const right = sizes.toLowerCase().split(/\s+/).some((size) => size === 'any' || size === `${width}x${height}`)
   return right ? { note: real, wrong: false } : { note: sizes ? `It's ${real}, not ${sizes}` : `${real}. The manifest doesn't say so`, wrong: true }
 }
+
+export interface Cut {
+  system: string
+  icon?: Icon
+  shape: 'rounded' | 'circle' | 'plain'
+  /** Whether it is put whole on white, and not cut. */
+  inset?: boolean
+  about: string
+}
+
+/** Which icon each system takes, and what it does to it. */
+export function cuts({ icons: named, touch }: Manifest): Cut[] {
+  const works = (named ?? []).filter(({ problem, drawn }) => !problem && drawn)
+  const largest = (icons: Icon[]) => icons.toSorted((a, b) => (b.width || 9999) - (a.width || 9999)).at(0)
+  const meant = (purpose: string) => largest(works.filter((icon) => (icon.purpose || 'any').toLowerCase().split(/\s+/).includes(purpose)))
+  const [any, maskable] = [meant('any'), meant('maskable')]
+  const own = touch?.address && !touch.problem && touch.drawn ? touch : undefined
+  const none = 'There is none, so it gets a letter'
+  return [
+    { system: 'iPhone', icon: own ?? any, shape: 'rounded', about: own ? 'The apple-touch-icon, with its corners cut off' : any ? "The page has no apple-touch-icon, so it's one from the manifest. What is seen through is black" : none },
+    maskable
+      ? { system: 'Android', icon: maskable, shape: 'circle', about: 'The maskable icon, cut to a circle or another shape' }
+      : { system: 'Android', icon: any, shape: 'circle', inset: true, about: any ? 'No icon is maskable, so it gets a white edge' : none },
+    { system: 'Desktop', icon: any, shape: 'plain', about: any ? 'As it is' : none },
+  ]
+}
+
+const KEPT: Record<string, string> = {
+  'not-from-secure-origin': "It isn't served over HTTPS",
+  'no-manifest': 'The page names no manifest',
+  'manifest-empty': "The manifest can't be fetched, or is empty",
+  'start-url-not-valid': 'The start address is missing or of another site',
+  'manifest-missing-name-or-short-name': 'It has no name',
+  'manifest-display-not-supported': 'Its display is not standalone, fullscreen or minimal-ui',
+  'manifest-display-override-not-supported': 'Its display_override is not standalone, fullscreen or minimal-ui',
+  'manifest-missing-suitable-icon': 'No icon is a PNG, SVG or WebP of at least %s pixels',
+  'no-acceptable-icon': 'No icon is a square of at least %s pixels',
+  'cannot-download-icon': "The icon can't be fetched",
+  'no-icon-available': "The icon can't be read",
+  'prefer-related-applications': 'The manifest prefers another app, with prefer_related_applications',
+}
+
+/** What the browser says keeps the page from being installed, in words. */
+export const keptBy = (kept: string[] | null | undefined) =>
+  (kept ?? []).map((said) => {
+    const [name, size] = said.split(':')
+    return KEPT[name]?.replace('%s', size ?? 'enough') ?? `The browser says ${name}`
+  })
+
+/** Where the app starts, if that is an address of the same site as its manifest. */
+export function startOf({ address, start }: Manifest): string | undefined {
+  try {
+    const at = new URL(start, address)
+    return start && at.origin === new URL(address).origin ? at.href : undefined
+  } catch {
+    return undefined
+  }
+}

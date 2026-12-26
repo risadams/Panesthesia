@@ -22,7 +22,7 @@ func TestWhatAPageSaysOfItself(t *testing.T) {
 		switch r.URL.Path {
 		case "/":
 			w.Header().Set("Content-Type", "text/html")
-			_, _ = fmt.Fprint(w, `<!doctype html><link rel="manifest" href="/app/site.webmanifest">
+			_, _ = fmt.Fprint(w, `<!doctype html><link rel="manifest" href="/app/site.webmanifest"><link rel="apple-touch-icon" sizes="120x120" href="/less.png"><link rel="apple-touch-icon" sizes="180x180" href="/app/small.png">
 				<script type="application/ld+json">{"@type": "Bakery", "name": "Corner"}</script>
 				<script type="application/ld+json">{"@type": "Bakery",}</script>
 				<div itemscope itemtype="https://schema.org/Product" itemref="more"><b itemprop="name">Rye</b>
@@ -40,7 +40,8 @@ func TestWhatAPageSaysOfItself(t *testing.T) {
 		case "/app/small.png":
 			_, _ = w.Write(icon.Bytes())
 		case "/app/any.svg":
-			_, _ = fmt.Fprint(w, "<svg xmlns='http://www.w3.org/2000/svg'/>")
+			w.Header().Set("Content-Type", "image/svg+xml") // The browser wouldn't install it without.
+			_, _ = fmt.Fprint(w, "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'><rect width='9' height='9'/></svg>")
 		default:
 			http.NotFound(w, r)
 		}
@@ -83,6 +84,19 @@ func TestWhatAPageSaysOfItself(t *testing.T) {
 		{Address: "/gone.png", Sizes: "512x512", Purpose: "maskable", Status: 404, Problem: "status"},
 		{Address: "any.svg", Sizes: "any", Status: 200},
 	}
+	for i := range app.Icons {
+		// Each that is there was drawn, and none that isn't.
+		if drawn, err := png.DecodeConfig(bytes.NewReader(app.Icons[i].Drawn)); (err == nil) != (icons[i].Problem == "") || err == nil && drawn.Width != 192 {
+			t.Errorf("icon %d is drawn as %+v (%v)", i, drawn, err)
+		}
+		app.Icons[i].Drawn = nil
+	}
+	if app.Touch.Address != server.URL+"/app/small.png" || app.Touch.Sizes != "180x180" || app.Touch.Width != 192 || len(app.Touch.Drawn) == 0 {
+		t.Errorf("the icon for Apple is %+v", app.Touch)
+	}
+	if !reflect.DeepEqual(app.Kept, []string{}) {
+		t.Errorf("the browser wouldn't install it: %q", app.Kept)
+	}
 	if !reflect.DeepEqual(app.Icons, icons) {
 		t.Errorf("the icons are %+v", app.Icons)
 	}
@@ -93,7 +107,7 @@ func TestWhatAPageSaysOfItself(t *testing.T) {
 	if broken := open("/broken"); broken.Manifest.Problem != "unreadable" {
 		t.Errorf("a manifest of words is %+v", broken.Manifest)
 	}
-	if lost := open("/lost"); lost.Manifest.Problem != "status" {
+	if lost := open("/lost"); lost.Manifest.Problem != "status" || len(lost.Manifest.Kept) == 0 {
 		t.Errorf("a manifest that isn't there is %+v", lost.Manifest)
 	}
 }

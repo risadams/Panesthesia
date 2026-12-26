@@ -66,9 +66,9 @@ func (s *Service) endUnused(ctx context.Context) {
 	}
 }
 
-// changeSession has a pane be in another session, and be whatever else it is to be now. It gets another page for
-// that, because none can go from one session to another. s.arranging is held.
-func (s *Service) changeSession(ctx context.Context, browser *chromium.Browser, old *page, pane, shown Pane) error {
+// exchange has a pane be in another session, or be an installed app or no longer be one, and be whatever else it is
+// to be now. It gets another page for that, because none can go from one to the other. s.arranging is held.
+func (s *Service) exchange(ctx context.Context, browser *chromium.Browser, old *page, pane, shown Pane) error {
 	made, err := s.open(ctx, browser, shown)
 	if err != nil {
 		return fmt.Errorf("opening a pane: %w", err)

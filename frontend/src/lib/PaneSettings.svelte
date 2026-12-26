@@ -129,7 +129,7 @@
       </label>
       <label>
         Sign-in
-        <input list="sessions-{pane.id}" placeholder="Shared" maxlength="60" spellcheck="false" autocomplete="off" title="Any name, such as Anna or Signed out" value={pane.session ?? ''} onkeydown={enter} onchange={(event) => set(event, 'session')} />
+        <input list="sessions-{pane.id}" disabled={pane.installed} placeholder="Shared" maxlength="60" spellcheck="false" autocomplete="off" title="Any name, such as Anna or Signed out" value={pane.session ?? ''} onkeydown={enter} onchange={(event) => set(event, 'session')} />
       </label>
       <p>Panes with the same name here share cookies and storage, and no others do. All of it is gone when the app closes, or when no pane has that name.</p>
     </section>
@@ -144,6 +144,10 @@
       <label class="check">
         <input type="checkbox" checked={pane.keys ?? false} onchange={(event) => set(event, 'keys')} />
         A keyboard for its fields
+      </label>
+      <label class="check" title={pane.session ? 'A pane with a sign-in of its own has no apps' : "Without the browser's bars, and with a display mode of standalone"}>
+        <input type="checkbox" disabled={!!pane.session} checked={pane.installed ?? false} onchange={(event) => set(event, 'installed')} />
+        As an installed app
       </label>
     </section>
     <section>

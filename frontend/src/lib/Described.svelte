@@ -1,9 +1,17 @@
 <!-- What a page says about itself to search engines, and to a system that installs it. -->
 <script lang="ts">
   import type { Described } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
-  import { iconNote, manifestRows, pieces } from './structured'
+  import AsApp from './AsApp.svelte'
+  import { iconNote, keptBy, manifestRows, pieces, startOf } from './structured'
 
-  const { described }: { described?: Described } = $props()
+  interface Props {
+    described?: Described
+    /** The page's own title. */
+    title: string
+    visit: (address: string) => void
+  }
+
+  const { described, title, visit }: Props = $props()
 
   const things = $derived(pieces(described?.blocks ?? []))
   const manifest = $derived(described?.manifest)
@@ -47,6 +55,7 @@
       <p>Looking.</p>
     {:else if !manifest.address}
       <p>The page names no manifest, so it can't be installed as an app of its own.</p>
+      {#if manifest.touch.address}<AsApp {manifest} {title} />{/if}
     {:else}
       <p class="at">{manifest.address}</p>
       {#if manifest.problem}
@@ -54,6 +63,16 @@
       {/if}
       {#each manifest.faults as fault, i (i)}<p class="wrong">{fault}</p>{/each}
       {#if !manifest.problem}
+        {@const kept = keptBy(manifest.kept)}
+        {@const start = startOf(manifest)}
+        {#if kept.length}
+          <p>What keeps this browser from installing it:</p>
+          <ul class="kept">{#each kept as by (by)}<li class="wrong">{by}</li>{/each}</ul>
+        {:else}
+          <p>This browser would offer to install it.</p>
+        {/if}
+        <AsApp {manifest} {title} />
+        {#if start}<button onclick={() => visit(start)}>Open where it starts</button>{/if}
         <table>
           <tbody>
             {#each manifestRows(manifest) as { tag, value, note, wrong } (tag)}
@@ -120,6 +139,15 @@
   li {
     padding-block: 8px;
     border-block-end: 1px solid var(--line);
+  }
+
+  .kept {
+    margin-block-end: 8px;
+  }
+
+  .kept li {
+    padding-block: 2px;
+    border: 0;
   }
 
   .name {

@@ -77,6 +77,9 @@ test('a pane with no page has no link', async ({ page, open }) => {
   await expect(page.getByRole('region', { name: 'Share' })).toContainText('No page is open in this pane.')
 })
 
+// One green pixel.
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg=='
+
 const described = {
   blocks: [
     { from: 'JSON-LD', text: '{"@type": "Product", "name": "Rye <b>loaf</b>"}', cut: false },
@@ -84,13 +87,14 @@ const described = {
   ],
   manifest: {
     address: 'https://bakery.example/site.webmanifest', problem: '', faults: ['The start address is of another site'], name: 'Bakery', short: '', start: '/', display: 'browser', theme: '', back: '',
-    icons: [{ address: '/a.png', sizes: '512x512', purpose: 'maskable', problem: '', status: 200, width: 192, height: 192 }],
+    icons: [{ address: '/a.png', sizes: '512x512', purpose: 'maskable', problem: '', status: 200, width: 192, height: 192, drawn: PNG }],
+    kept: ['no-acceptable-icon:144'], touch: { address: '', sizes: '', purpose: '', problem: '', status: 0, width: 0, height: 0, drawn: null },
   },
 }
 
 test('structured data and the manifest say what they lack', async ({ page, open, stopped }) => {
   let rest = 'a'
-  const backend = await open({ ...answers, 'panes.Head': () => ({ ...head, rest }), 'panes.Described': described })
+  const backend = await open({ ...answers, 'panes.Head': () => ({ ...head, rest }), 'panes.Described': described, 'panes.Open': (address: string) => address })
   await page.keyboard.press('Control+k')
   await page.keyboard.type('json-ld')
   await page.keyboard.press('Enter')
@@ -101,7 +105,14 @@ test('structured data and the manifest say what they lack', async ({ page, open,
   const manifest = page.getByRole('region', { name: 'Manifest' })
   await expect(manifest).toContainText('The start address is of another site')
   await expect(manifest.getByRole('row').filter({ hasText: '/a.png' })).toContainText("It's 192 × 192, not 512x512, maskable")
+  await expect(manifest).toContainText('No icon is a square of at least 144 pixels')
+  const icons = manifest.getByRole('list', { name: 'The icon on each system' })
+  await expect(icons.getByRole('listitem')).toHaveCount(4)
+  await expect(icons.getByRole('listitem').nth(1)).toContainText('The maskable icon')
+  await expect.poll(() => icons.locator('canvas').first().evaluate((canvas: HTMLCanvasElement) => canvas.getContext('2d')!.getImageData(90, 90, 1, 1).data[3])).toBe(255)
   expect(stopped).toEqual([])
+  await manifest.getByRole('button', { name: 'Open where it starts' }).click()
+  await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Open').at(-1)?.[1]).toBe('https://bakery.example/')
 
   // It's read again only once the page says something else.
   const read = () => backend.calls.filter(([name]) => name === 'panes.Described').length

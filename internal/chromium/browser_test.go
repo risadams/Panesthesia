@@ -145,7 +145,7 @@ func TestTheBrowserOpensNothingOfItsOwn(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, target := range open.Targets {
-		if target.Kind != "browser_ui" && target.URL != "about:blank" {
+		if target.Kind != "browser_ui" && target.URL != "about:blank" && target.URL != seed {
 			t.Errorf("it opened a %s at %s", target.Kind, target.URL)
 		}
 	}
@@ -436,12 +436,13 @@ func TestEveryDownloadIsRefused(t *testing.T) {
 		if err != nil {
 			continue
 		}
-		t.Run(name, func(t *testing.T) { refusesDownloads(t, found, false) })
-		t.Run(name+" in a session of its own", func(t *testing.T) { refusesDownloads(t, found, true) })
+		t.Run(name, func(t *testing.T) { refusesDownloads(t, found, "") })
+		t.Run(name+" in a session of its own", func(t *testing.T) { refusesDownloads(t, found, "session") })
+		t.Run(name+" as an installed app", func(t *testing.T) { refusesDownloads(t, found, "installed") })
 	}
 }
 
-func refusesDownloads(t *testing.T, found Installed, apart bool) {
+func refusesDownloads(t *testing.T, found Installed, in string) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/attached":
@@ -465,13 +466,18 @@ func refusesDownloads(t *testing.T, found Installed, apart bool) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	session := ""
-	if apart {
-		if session, err = b.NewSession(soon(t)); err != nil {
-			t.Fatal(err)
+	var page *Page
+	switch in {
+	case "session":
+		var session string
+		if session, err = b.NewSession(soon(t)); err == nil {
+			page, err = b.NewPageIn(soon(t), session)
 		}
+	case "installed":
+		page, err = b.NewInstalledPage(soon(t))
+	default:
+		page, err = b.NewPage(soon(t))
 	}
-	page, err := b.NewPageIn(soon(t), session)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -533,5 +539,61 @@ func refusesDownloads(t *testing.T, found Installed, apart bool) {
 	b.Close()
 	if _, err := os.Stat(refused(folder)); err == nil {
 		t.Error("the folder stays")
+	}
+}
+
+func TestAPageIsShownAsAnInstalledApp(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<!doctype html><style>b { top: 1px } @media (display-mode: standalone) { b { top: 2px } }</style><b>x</b>"))
+	}))
+	defer server.Close()
+	installed(t)
+	for _, name := range []string{"Chrome", "Edge"} {
+		var those []Installed
+		for _, one := range candidates() {
+			if one.Name == name {
+				those = append(those, one)
+			}
+		}
+		found, err := firstOf(those)
+		if err != nil {
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			b, err := Start(soon(t), found, profileFolder(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer b.Close()
+			if err := b.KeepWindowsShut(soon(t)); err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range []string{"2px,1,true", "1px,1,true", "2px,1,true"} {
+				open := b.NewInstalledPage
+				if want[0] == '1' {
+					open = b.NewPage
+				}
+				page, err := open(soon(t))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := page.Call(soon(t), "Page.navigate", map[string]any{"url": server.URL}, nil); err != nil {
+					t.Fatal(err)
+				}
+				var got struct {
+					Result struct {
+						Value string `json:"value"`
+					} `json:"result"`
+				}
+				for got.Result.Value == "" {
+					// A page has nothing before it, and nothing that opened it.
+					_ = page.Call(soon(t), "Runtime.evaluate", map[string]any{"expression": "document.readyState == 'complete' && document.querySelector('b') ? [getComputedStyle(document.querySelector('b')).top, history.length > 2 ? history.length : 1, opener === null].join() : ''"}, &got)
+				}
+				if got.Result.Value != want {
+					t.Errorf("got %s, want %s", got.Result.Value, want)
+				}
+			}
+		})
 	}
 }
