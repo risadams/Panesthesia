@@ -77,6 +77,8 @@ func (s *Service) pace(p *page) time.Duration {
 	switch {
 	case p.tool != nil:
 		return 0
+	case p.watcher.Load() != nil: // What flashes is only seen in enough pictures.
+		return paceUsed
 	case p.recorded.Load() != nil && p.id != used:
 		return paceFollowed
 	case s.behind.Load() && p.recorded.Load() == nil:

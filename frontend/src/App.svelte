@@ -16,6 +16,7 @@
   import Compare from './lib/Compare.svelte'
   import Console from './lib/Console.svelte'
   import Depth from './lib/Depth.svelte'
+  import Flashing from './lib/Flashing.svelte'
   import { DEVICES, nameOf, NETWORKS, ownSize, type Wanted } from './lib/devices'
   import type { Tool } from './lib/find'
   import FindTool from './lib/FindTool.svelte'
@@ -590,7 +591,7 @@
   }
 
   // What a check shows is outlined for as long as the bench is open, or the inspector is.
-  const CHECKS = ['check', 'Depth'] as const
+  const CHECKS = ['check', 'Depth', 'Flashing'] as const
   const checks = $derived(CHECKS.some((name) => name === bench))
   const checkTabs: Tabs = {
     label: 'Check shows',
@@ -934,6 +935,7 @@
     for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
     all.push({ name: `${bench === 'check' ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => flip('check') })
     if (browser === 'ready') all.push({ name: bench === 'Depth' ? 'Put the page together again' : 'Pull the page apart', words: 'depth layers 3d stacking context z-index over behind exploded', go: () => flip('Depth') })
+    if (browser === 'ready') all.push({ name: `${bench === 'Flashing' ? 'Hide' : 'Show'} what flashes`, words: 'flashing blink strobe seizure epilepsy photosensitive wcag 2.3.1 animation video', go: () => flip('Flashing') })
     if (place?.address) {
       all.push({ name: 'Copy what needs a look', at: 'as Markdown', words: 'check findings faults issue export clipboard', go: () => attempt(withCheck('copyAll')) })
       all.push({ name: 'Save a report of what needs a look', at: 'as Markdown', words: 'check findings faults export file audit', go: () => attempt(withCheck('save')) })
@@ -1382,6 +1384,8 @@
     />
   {:else if bench === 'Depth'}
     <Depth pane={usual} at={usual ? `${places[usual.id]?.address} ${places[usual.id]?.loading}` : ''} tabs={checkTabs} show={showIn} close={() => (bench = undefined)} />
+  {:else if bench === 'Flashing'}
+    <Flashing pane={usual} at={usual ? (places[usual.id]?.address ?? '') : ''} tabs={checkTabs} show={showIn} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'compare'}
     <Compare panes={shown} pane={usual} {pick} {earlier} turn={(to) => (earlier = to)} {laid} {lay} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'share'}
