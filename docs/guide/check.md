@@ -43,6 +43,18 @@ Drag it to turn it, or use the arrow keys. The list has the sheets from the high
 
 When you pick an element, [the inspector](inspector.md) says which sheet it's on and what lies over it.
 
+## Look at a whole site
+
+Press **Many pages** at the top of the tray to have every page of a site looked at, one after the other, at every width. Say which:
+
+- **Follow links** begins at the page that's open and goes where it leads, on the same site.
+- **Its sitemap** takes the pages that the site lists for search engines.
+- **A list** is yours, an address on each line. Something like `/about` is enough for a page of the same site.
+
+It stops at the number of pages you set, 200 at most, or when you press **Stop**. Then the panes go back to where they were. You get one list for the site, where a fault that's on every page is said once, with the pages and widths it's on. Press a page to open it. **Copy all** and **Save a report** give you the list as Markdown.
+
+Pages are opened one at a time, with a second's rest between them, or longer if the site's `robots.txt` asks for that. It leaves the pages alone that `robots.txt` says no robot should visit, unless they're on your list. It never sends a form, and passes by links that look like they'd sign you out, delete something or put something in a basket. The panes are signed in as they always are, so the site can count it as a visit of yours.
+
 ## See what flashes
 
 What flashes more than three times in a second can cause a seizure. Bring what moves into sight, press **Flashing** at the top of the tray, then **Watch for 5 seconds**.

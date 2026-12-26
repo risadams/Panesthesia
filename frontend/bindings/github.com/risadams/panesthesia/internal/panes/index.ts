@@ -63,6 +63,8 @@ export type {
     Tip,
     Turn,
     Usage,
+    Walk,
+    Walked,
     Wants,
     Watched,
     Where

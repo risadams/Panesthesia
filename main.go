@@ -49,6 +49,7 @@ func init() {
 	application.RegisterEvent[panes.Marks]("marked")
 	application.RegisterEvent[int]("changed")
 	application.RegisterEvent[int]("grown")
+	application.RegisterEvent[panes.Walked]("walked")
 	application.RegisterEvent[int]("fetched")
 	application.RegisterEvent[bool]("stopped")
 	application.RegisterEvent[bool]("untooled")
@@ -76,6 +77,7 @@ func main() {
 		Arranged:     func(all []panes.Pane) { app.Event.Emit("arranged", all) },
 		Watched:      func(watched panes.Watched) { app.Event.Emit("watched", watched) },
 		Shaped:       func(shape panes.Shape) { app.Event.Emit("shaped", shape) },
+		Walked:       func(one panes.Walked) { app.Event.Emit("walked", one) },
 		Fetched:      func(wrong int) { app.Event.Emit("fetched", wrong) },
 		Grown:        func(pane int) { app.Event.Emit("grown", pane) },
 		Changed:      func(rules int) { app.Event.Emit("changed", rules) },

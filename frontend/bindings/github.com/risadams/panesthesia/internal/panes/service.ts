@@ -431,6 +431,13 @@ export function Stack(id: number): $CancellablePromise<$models.Stacked> {
 }
 
 /**
+ * StopWalk ends the walk through a site. The panes go back to where it began.
+ */
+export function StopWalk(): $CancellablePromise<void> {
+    return $Call.ByID(1542781162);
+}
+
+/**
  * Stored returns what the site has stored that is open in a pane.
  */
 export function Stored(id: number): $CancellablePromise<$models.Stored> {
@@ -516,6 +523,14 @@ export function UseSet(name: string): $CancellablePromise<$models.Pane[] | null>
  */
 export function UseTools(events: $models.Event[] | null): $CancellablePromise<void> {
     return $Call.ByID(1255486353, events);
+}
+
+/**
+ * WalkSite opens one page of a site after the other in every pane that is awake, and looks at each.
+ * Tell.Walked is told of each and of the end. It only goes to addresses, so it never sends a form.
+ */
+export function WalkSite(walk: $models.Walk): $CancellablePromise<void> {
+    return $Call.ByID(1616901873, walk);
 }
 
 /**
