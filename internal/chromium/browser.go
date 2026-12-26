@@ -242,7 +242,10 @@ func (b *Browser) Close() {
 			<-b.exited
 		}
 		_ = b.conn.out.Close()
-		_ = os.RemoveAll(b.refused)
+		// On Windows the browser's helpers may still have it open for a moment after the browser has gone.
+		for until := time.Now().Add(3 * time.Second); os.RemoveAll(b.refused) != nil && time.Now().Before(until); {
+			time.Sleep(50 * time.Millisecond)
+		}
 	})
 	<-b.exited
 }
