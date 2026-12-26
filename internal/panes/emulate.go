@@ -148,6 +148,7 @@ var networks = map[string]struct {
 var (
 	aLanguage = regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$`)
 	aZone     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}$`)
+	aSpot     = regexp.MustCompile(`^\d{1,5},\d{1,5}$`)
 )
 
 // coordinates reads a place, as a map or a person writes it.
@@ -190,6 +191,10 @@ func (p Pane) check() error {
 			return err
 		}
 	}
+	if p.Spot != "" && !aSpot.MatchString(p.Spot) {
+		return fmt.Errorf("a pane can't be put at %q", p.Spot)
+	}
+
 	if _, known := networks[p.Network]; !known {
 		return fmt.Errorf("there is no network called %q", p.Network)
 	}
@@ -518,6 +523,7 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 	}
 	page.mu.Lock()
 	before := page.pane
+	before.Spot = shown.Spot // Only the canvas has to do with it.
 	if pane.Session != before.Session || pane.Installed != before.Installed {
 		page.mu.Unlock()
 		return s.exchange(ctx, browser, page, pane, shown)

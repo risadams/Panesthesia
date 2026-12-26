@@ -2,7 +2,7 @@
   import { devicePixelRatio } from 'svelte/reactivity/window'
   import { Service as Panes, type Ask, type Keyboard, type Pane, type Marks as MarksOf, type Note, type Scrolled, type Shape, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import type { Picture } from './frames'
-  import { across, ROOMY } from './layout'
+  import { across, EDGE, ROOMY, type Spot } from './layout'
   import { nameOf } from './devices'
   import Glass from './Glass.svelte'
   import Icon from './Icon.svelte'
@@ -18,6 +18,10 @@
 
   interface Props {
     pane: Pane
+    /** Where it lies in the canvas, if it can be put anywhere. */
+    at?: Spot
+    /** Moves it that far from where it was taken hold of. */
+    put: (by: Spot, how: 'drag' | 'drop' | 'key') => void
     /** How large the pane is drawn: 1 is a CSS pixel of the page for each one of the window. */
     zoom: number
     /** How wide the canvas takes the pane to be, which stays as it was while its ruler is dragged. */
@@ -87,7 +91,7 @@
     remove: () => void
   }
 
-  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, sessions, synced = $bindable(), note, elsewhere, crashed, errors, hear, wide, keyboard, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, sight, laid, scrolled, alone, focus, remove }: Props = $props()
+  let { pane, at, put, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, sessions, synced = $bindable(), note, elsewhere, crashed, errors, hear, wide, keyboard, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, sight, laid, scrolled, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -120,11 +124,36 @@
   const drawn = $derived({ width: pixels.width, height: Math.round(above * zoom * density) })
   const room = $derived(Math.max(across({ ...pane, width: lies }, zoom), Math.round(lies * zoom * density) / density))
 
+  // Its caption is what it is dragged by, but for what can be pressed in there.
+  let from: Spot | undefined
+  function take(event: PointerEvent & { currentTarget: HTMLElement }) {
+    if (!at || event.button !== 0 || (event.target instanceof Element && event.target.closest('.tools, button'))) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    from = { x: event.clientX, y: event.clientY }
+    use()
+  }
+  function drag(event: PointerEvent) {
+    if (from) put({ x: event.clientX - from.x, y: event.clientY - from.y }, 'drag')
+  }
+  function drop(event: PointerEvent) {
+    if (from) put(event.type === 'pointerup' ? { x: event.clientX - from.x, y: event.clientY - from.y } : { x: 0, y: 0 }, 'drop')
+    from = undefined
+  }
+  const STEPS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+  function nudge(event: KeyboardEvent) {
+    const step = STEPS[event.key]
+    if (!step || event.altKey || event.ctrlKey || event.metaKey) return
+    event.preventDefault()
+    use()
+    const far = event.shiftKey ? 100 : 20
+    put({ x: step[0] * far, y: step[1] * far }, 'key')
+  }
 </script>
 
-<figure id="pane-{pane.id}" class:alone class:picked class:crashed class:wide={wide > 0} class:held={lies !== pane.width} class:tight={room < ROOMY} style:width={alone ? undefined : `${room}px`}>
+<figure id="pane-{pane.id}" class:alone class:picked class:crashed class:wide={wide > 0} class:held={lies !== pane.width} class:free={at} class:tight={room < ROOMY + (at ? 24 : 0)} style:left={at && `${EDGE + at.x}px`} style:top={at && `${EDGE + at.y}px`} style:width={alone ? undefined : `${room}px`}>
   {#if !alone}
-    <figcaption>
+    <figcaption onpointerdown={take} onpointermove={drag} onpointerup={drop} onpointercancel={drop}>
       {#if errors > 0}
         <button class="errors" aria-label="{errors === 1 ? '1 error' : `${errors} errors`} in the {pane.width} by {pane.height} pane" title="Show them in the console" onclick={hear}>{errors > 99 ? '99+' : errors}</button>
       {/if}
@@ -134,6 +163,7 @@
       {#if pane.installed}<span class="own" title="Shown as an installed app">Installed</span>{/if}
       {#if pane.session}<span class="own" title="It has a sign-in of its own, called {pane.session}">{pane.session}</span>{/if}
       <span class="tools">
+        {#if at}<button class="icon small" aria-label="Move the {pane.width} by {pane.height} pane with the arrow keys" title="Move with the arrow keys, or drag its name" onkeydown={nudge}><Icon name="move" size={14} /></button>{/if}
         {#if pixels.width / density >= 240}
           <button
             class="icon small"
@@ -206,6 +236,20 @@
     isolation: isolate;
     flex: none;
     margin: 0;
+  }
+
+  .free {
+    position: absolute;
+  }
+
+  .free.picked {
+    z-index: 1;
+  }
+
+  .free figcaption {
+    cursor: move;
+    touch-action: none;
+    user-select: none;
   }
 
   /* Its settings lie over the panes after it. So does the pane itself, while it is made wider. */

@@ -11,8 +11,8 @@
     changed: (sets: Saved[]) => void
     /** The one that was used or saved last, which its name is offered for. */
     last: string
-    /** Whether the panes are in one row. */
-    row: boolean
+    /** How the panes lie: "row", "free", or nothing if they are wrapped. */
+    layout: string
     /** Where the page that is open is, if one is. */
     at: string
     /** How many panes there are. */
@@ -26,7 +26,7 @@
     close: () => void
   }
 
-  const { sets, changed, last, row, at, count, use, pass, bring, saved, close }: Props = $props()
+  const { sets, changed, last, layout, at, count, use, pass, bring, saved, close }: Props = $props()
 
   let menu: HTMLElement
   let name = $state(untrack(() => last))
@@ -58,7 +58,7 @@
 
   async function save(event: SubmitEvent) {
     event.preventDefault()
-    if (await change(Panes.SaveSet(name, row, page && at !== ''))) saved(name)
+    if (await change(Panes.SaveSet(name, layout, page && at !== ''))) saved(name)
   }
 
   async function rename(event: SubmitEvent) {

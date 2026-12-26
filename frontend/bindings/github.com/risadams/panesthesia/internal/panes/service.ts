@@ -530,10 +530,11 @@ export function SaveReport(address: string, text: string): $CancellablePromise<b
 
 /**
  * SaveSet gives the panes a name, as they are now, and returns every set. One that has the name
- * already is replaced. The address of the page that is open is only saved with them if that is wanted.
+ * already is replaced. The layout is "row" or "free", or empty if they are wrapped. The address of the page
+ * that is open is only saved with them if that is wanted.
  */
-export function SaveSet(name: string, row: boolean, page: boolean): $CancellablePromise<$models.Set[] | null> {
-    return $Call.ByID(1746262066, name, row, page);
+export function SaveSet(name: string, layout: string, page: boolean): $CancellablePromise<$models.Set[] | null> {
+    return $Call.ByID(1746262066, name, layout, page);
 }
 
 /**

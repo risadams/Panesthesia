@@ -24,7 +24,7 @@ test('a set is saved with its page, and one that is there is replaced', async ({
   await expect(menu.getByRole('checkbox', { name: 'Open localhost:5173 with them' })).toBeChecked()
   await page.keyboard.press('Enter')
   await expect(menu).toHaveCount(0)
-  expect(calls()).toEqual([['Bakery', false, true]])
+  expect(calls()).toEqual([['Bakery', '', true]])
 
   // Saved again, it keeps its name and what it is saved with.
   await opener.click()
@@ -32,7 +32,7 @@ test('a set is saved with its page, and one that is there is replaced', async ({
   await expect(name).toHaveValue('Bakery')
   await menu.getByRole('checkbox').uncheck()
   await menu.getByRole('button', { name: 'Replace' }).click()
-  await expect.poll(calls).toEqual([['Bakery', false, true], ['Bakery', false, false]])
+  await expect.poll(calls).toEqual([['Bakery', '', true], ['Bakery', '', false]])
 })
 
 test('using a set has its panes be there, in its layout', async ({ page, open }) => {

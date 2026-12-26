@@ -44,9 +44,12 @@ type Pane struct {
 	Zone     string `json:"zone,omitempty"`     // The time zone, such as "Africa/Cairo".
 	Place    string `json:"place,omitempty"`    // Latitude and longitude, such as "30.04, 31.24".
 	RTL      bool   `json:"rtl,omitempty"`      // Whether the page is laid out from right to left, whatever it says.
-	Session  string `json:"session,omitempty"`  // Whose sign-ins it has. Panes with the same name share them. Empty is the profile, as most have.
-	Own      string `json:"own,omitempty"`      // The site that it keeps to while the others go elsewhere, as it was typed.
-	Stays    bool   `json:"stays,omitempty"`    // Whether it stays at that address, and doesn't go to the same page there.
+	// Where it was put on a canvas that is laid out freely, such as "120,40", in the page's pixels. Empty
+	// is nowhere yet. The page never learns of it.
+	Spot    string `json:"spot,omitempty"`
+	Session string `json:"session,omitempty"` // Whose sign-ins it has. Panes with the same name share them. Empty is the profile, as most have.
+	Own     string `json:"own,omitempty"`     // The site that it keeps to while the others go elsewhere, as it was typed.
+	Stays   bool   `json:"stays,omitempty"`   // Whether it stays at that address, and doesn't go to the same page there.
 	// What a phone takes of the page, in the page's pixels.
 	Notch int  `json:"notch,omitempty"` // At the top, or at both sides when it is wider than it is high.
 	Strip int  `json:"strip,omitempty"` // At the bottom, for swiping.

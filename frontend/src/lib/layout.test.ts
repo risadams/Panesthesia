@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BELOW, CAPTION, EDGE, fit, focused, GAP, LEAST, NARROWEST, pack, step } from './layout'
+import { BELOW, CAPTION, drawn, EDGE, fit, fitting, focused, GAP, LEAST, lie, NARROWEST, pack, reach, spotOf, spread, step, written } from './layout'
 
 const phone = { width: 400, height: 800 }
 const wide = { width: 1600, height: 1000 }
@@ -44,5 +44,29 @@ describe('the canvas', () => {
     expect(focused(phone, room, false)).toEqual({ width: 800, height: 600, zoom: 1 })
     expect(focused(phone, room, true)).toEqual({ width: 400, height: 600, zoom: 1 })
     expect(focused(wide, room, true)).toEqual({ width: 1600, height: 1200, zoom: 0.5 })
+  })
+})
+
+describe('a canvas that is laid out freely', () => {
+  it('knows where a pane was put, and nothing else', () => {
+    expect(['120,40', '0,0', undefined, '', '1', '-1,2', '1.5,2'].map((spot) => spotOf({ spot }))).toEqual([{ x: 120, y: 40 }, { x: 0, y: 0 }, ...Array(5).fill(undefined)])
+    expect([written({ x: 1.4, y: -3 }), written({ x: 1e9, y: 12.6 })]).toEqual(['1,0', '20000,13'])
+  })
+
+  it('puts one that is nowhere to the right of the rest', () => {
+    expect(spread([phone, { ...wide, spot: '100,300' }, phone])).toEqual([{ x: 1748, y: 0 }, { x: 100, y: 300 }, { x: 2196, y: 0 }])
+    expect(spread([])).toEqual([])
+  })
+
+  it('begins as the panes lay, and shows all of them as before', () => {
+    const room = { width: 1200, height: 700 }
+    const panes = [phone, wide, phone]
+    const zoom = fit(panes, room, false)
+    const { spots, ...all } = lie(panes, zoom, room.width, false)
+    const put = panes.map((pane, i) => ({ ...pane, spot: written({ x: Math.ceil(spots[i].x / zoom), y: Math.ceil(spots[i].y / zoom) }) }))
+    expect(spread(put).map((spot) => drawn(spot, zoom))).toEqual(spots.map(({ x, y }) => ({ x: Math.floor(x / 4) * 4, y: Math.floor(y / 4) * 4 })))
+    const size = reach(panes, spread(put), zoom)
+    expect(size.width <= all.width && size.height <= all.height).toBe(true)
+    expect(fitting(room, (at) => reach(panes, spread(put), at))).toBeGreaterThanOrEqual(zoom)
   })
 })

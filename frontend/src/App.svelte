@@ -41,7 +41,7 @@
   import Tools from './lib/Tools.svelte'
   import Tree from './lib/Tree.svelte'
   import { atRight, pin, tray, type Tabs } from './lib/Bench.svelte'
-  import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
+  import { drawn as drawnAt, EDGE, FARTHEST, fit, fitting, focused, LEAST, lie, MOST, pack, reach, spread, step, written, type Spot } from './lib/layout'
   import { isNothing, nothing, usualGrid, type Laid } from './lib/overlay'
   import Recent from './lib/Recent.svelte'
   import { answers, matching, recall as recallRecent, type Offer, remember as rememberRecent, withNewest } from './lib/recent'
@@ -133,10 +133,10 @@
     const set = options?.start === 'set' ? sets.find(({ name }) => name === options?.set) : undefined
     const left = recallLeft(set ? 0 : panes.length)
     if (set) {
-      Object.assign(left, { row: set.row, zoom: undefined })
+      Object.assign(left, { row: set.row, free: set.free === true, zoom: undefined })
       lastSet = set.name
     }
-    row = left.row
+    layout = left.free ? 'free' : left.row ? 'row' : ''
     chosen = left.zoom
     focus = used = left.focus === undefined ? undefined : panes[left.focus].id
     for (const at of left.alone) alone.add(panes[at].id)
@@ -150,7 +150,7 @@
   $effect(() => {
     if (!resumed || browser !== 'ready') return
     const at = (id: number) => panes.findIndex((pane) => pane.id === id)
-    remember({ row, zoom: chosen, focus: focus && at(focus), alone: [...alone].map(at), together, lists, bench })
+    remember({ row, free, zoom: chosen, focus: focus && at(focus), alone: [...alone].map(at), together, lists, bench })
   })
 
   /** Starts the browser, and goes where the panes were if it had stopped. */
@@ -239,7 +239,8 @@
   async function add(wanted: Wanted) {
     problem = ''
     try {
-      const pane = await Panes.Add({ id: 0, ...wanted })
+      const spot = free ? { spot: written(spread([...panes, wanted])[panes.length]) } : {}
+      const pane = await Panes.Add({ id: 0, ...wanted, ...spot })
       if (!panes.some(({ id }) => id === pane.id)) panes.push(pane)
       used = pane.id
       if (focus) focus = pane.id
@@ -380,7 +381,9 @@
   }
 
   // How the panes lie on the canvas. Unless a zoom is chosen, it is the largest that shows them all.
-  let row = $state(false)
+  let layout = $state<'' | 'row' | 'free'>('')
+  const row = $derived(layout === 'row')
+  const free = $derived(layout === 'free')
   let chosen = $state<number>()
   let inside = $state(0) // The width that a scroll bar leaves.
   // While a ruler's end is dragged, everything lies as it did when that began. Otherwise the end
@@ -388,9 +391,69 @@
   let held = $state.raw<Pane>()
   const lying = $derived(panes.map((pane) => (pane.id === held?.id ? held : pane)))
   const room = $derived({ width: canvas.width - 2 * EDGE, height: canvas.height - 2 * EDGE })
-  const zoom = $derived(alight?.zoom ?? chosen ?? fit(lying, room, row))
-  const packed = $derived(pack(lying, zoom, Math.min(inside, canvas.width) - 2 * EDGE, row))
-  const margin = $derived(Math.max(0, Math.floor((inside - 2 * EDGE - packed.width) / 8) * 4))
+  // While a pane is moved the zoom stays, though it may go farther than all of them reached.
+  let moving = $state.raw<{ id: number; spot: Spot; zoom: number }>()
+  const spots = $derived.by(() => {
+    const all = spread(lying)
+    const at = panes.findIndex(({ id }) => id === moving?.id)
+    if (moving && at >= 0) all[at] = moving.spot
+    return all
+  })
+  const zoom = $derived(alight?.zoom ?? chosen ?? moving?.zoom ?? (free ? fitting(room, (at) => reach(lying, spots, at)) : fit(lying, room, row)))
+  const packed = $derived(free ? reach(lying, spots, zoom) : pack(lying, zoom, Math.min(inside, canvas.width) - 2 * EDGE, row))
+  const margin = $derived(free ? 0 : Math.max(0, Math.floor((inside - 2 * EDGE - packed.width) / 8) * 4))
+
+  /** Lets every pane be put anywhere. The first time, they begin where they are. */
+  function loosen() {
+    if (panes.every(({ spot }) => !spot)) tidy()
+    layout = 'free'
+  }
+  /** Puts them where they would be if they were wrapped, or in a row if they are in one. */
+  function tidy() {
+    const at = chosen ?? fit(panes, room, row)
+    const { spots } = lie(panes, at, room.width, row)
+    panes.forEach(({ id }, i) => void change(id, { spot: written({ x: Math.ceil(spots[i].x / at), y: Math.ceil(spots[i].y / at) }) }))
+  }
+  // One that has come since is put where it is shown, so that it stays there when another moves.
+  $effect(() => {
+    if (!free || browser !== 'ready') return
+    const all = spread(panes)
+    panes.forEach(({ id, spot }, i) => {
+      if (!spot) untrack(() => void change(id, { spot: written(all[i]) }))
+    })
+  })
+
+  const putting = newestOnly(async (to: { id: number; spot: Spot; zoom: number }) => {
+    await change(to.id, { spot: written(to.spot) })
+    if (moving === to) moving = undefined
+  })
+  let taken: { id: number; spot: Spot } | undefined
+  /** Moves a pane that far from where it was taken hold of, and leaves it there once it is let go. */
+  function put(id: number, by: Spot, how: 'drag' | 'drop' | 'key') {
+    const at = panes.findIndex((pane) => pane.id === id)
+    if (at < 0) return
+    if (taken?.id !== id) taken = { id, spot: spots[at] }
+    const within = (to: number) => Math.min(FARTHEST, Math.max(0, Math.round(to)))
+    const to = { id, spot: { x: within(taken.spot.x + by.x / zoom), y: within(taken.spot.y + by.y / zoom) }, zoom }
+    moving = to
+    if (how === 'drag') return
+    taken = undefined
+    putting(to)
+    say(`${nameOf(panes[at])} is at ${to.spot.x}, ${to.spot.y}.`)
+    if (how === 'key') void tick().then(() => document.getElementById(`pane-${id}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
+  }
+
+  /** Has the canvas follow the pointer that took hold of it where no pane is. */
+  let panning = $state.raw<{ x: number; y: number }>()
+  function pan(event: PointerEvent & { currentTarget: HTMLElement }) {
+    const { currentTarget: main, target, button, clientX, clientY, offsetX, offsetY } = event
+    const bare = target instanceof Element && (target === main ? offsetX < main.clientWidth && offsetY < main.clientHeight : target.classList.contains('panes'))
+    if (!free || focus || button > 1 || !bare) return
+    event.preventDefault()
+    main.focus({ preventScroll: true })
+    main.setPointerCapture(event.pointerId)
+    panning = { x: main.scrollLeft + clientX, y: main.scrollTop + clientY }
+  }
 
   // Panes that were saved under a name.
   let sets = $state.raw<Saved[]>([])
@@ -403,7 +466,7 @@
     focus = undefined
     try {
       panes = (await Panes.UseSet(name)) ?? []
-      if (set) row = set.row
+      if (set) layout = set.free ? 'free' : set.row ? 'row' : ''
       chosen = undefined
       lastSet = name
       say(`The panes are those of ${name}.`)
@@ -1001,7 +1064,9 @@
         wish('print', 'Lay the page out for print', 'Lay the page out for a screen', 'paper media printer pdf')
       }
       if (!focus) {
-        all.push(row ? { name: 'Wrap the panes', words: 'layout', go: () => (row = false) } : { name: 'Panes in a row', words: 'layout', go: () => (row = true) })
+        if (layout) all.push({ name: 'Wrap the panes', words: 'layout', go: () => (layout = '') })
+        if (!row) all.push({ name: 'Panes in a row', words: 'layout', go: () => (layout = 'row') })
+        all.push(free ? { name: 'Tidy the panes up', words: 'layout arrange reset align', go: tidy } : { name: 'Put the panes anywhere', words: 'layout free canvas move drag arrange', go: loosen })
         if (chosen) all.push({ name: 'Fit every pane in sight', words: 'zoom', go: () => (chosen = undefined) })
         all.push({ name: 'Zoom to full size', at: '100%', go: () => (chosen = 1) })
       }
@@ -1387,9 +1452,11 @@
               adding = false
             }}>Sets</button>
           <div class="group" role="group" aria-label="Layout">
-            <button aria-pressed={!row} onclick={() => (row = false)}>Wrap</button>
-            <button aria-pressed={row} onclick={() => (row = true)}>Row</button>
+            <button aria-pressed={!layout} onclick={() => (layout = '')}>Wrap</button>
+            <button aria-pressed={row} onclick={() => (layout = 'row')}>Row</button>
+            <button aria-pressed={free} title="Each pane is wherever you put it" onclick={loosen}>Free</button>
           </div>
+          {#if free}<button title="Puts them beside and under each other again" onclick={tidy}>Tidy up</button>{/if}
           <div class="group zoom" role="group" aria-label="Zoom">
             <button aria-label="Smaller" title="Smaller" disabled={zoom <= LEAST} onclick={() => (chosen = step(zoom, false))}><Icon name="minus" size={14} /></button>
             <output class="number">{Math.round(zoom * 100)}%</output>
@@ -1418,7 +1485,7 @@
             void choices() // One of them may be what the app starts with.
           }}
           last={lastSet}
-          {row}
+          {layout}
           at={place?.address ?? ''}
           count={panes.length}
           use={(name) => void useSet(name)}
@@ -1432,7 +1499,20 @@
           close={() => (choosing = false)}
         />
       {/if}
-      <main class:focused={focus} bind:offsetWidth={() => canvas.width, (width) => (canvas.width = width)} bind:offsetHeight={() => canvas.height, (height) => (canvas.height = height)} bind:clientWidth={inside}>
+      <!-- What scrolls has to be within reach of the keys. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <main
+        class:focused={focus}
+        class:free={free && !focus}
+        class:panning
+        data-stop={free && !focus ? '' : undefined}
+        tabindex={free && !focus ? 0 : undefined}
+        aria-label={free && !focus ? 'Canvas' : undefined}
+        onpointerdown={pan}
+        onpointermove={({ currentTarget, clientX, clientY }) => panning && currentTarget.scrollTo(panning.x - clientX, panning.y - clientY)}
+        onpointerup={() => (panning = undefined)}
+        onlostpointercapture={() => (panning = undefined)}
+        bind:offsetWidth={() => canvas.width, (width) => (canvas.width = width)} bind:offsetHeight={() => canvas.height, (height) => (canvas.height = height)} bind:clientWidth={inside}>
         {#if browser === 'starting'}
           <p class="none">Starting the browser…</p>
         {:else if browser !== 'ready'}
@@ -1449,12 +1529,16 @@
           <div
             class="panes"
             class:row
+            class:free={free && !focus}
             style:width={focus ? undefined : `${packed.width + 1}px`}
+            style:height={free && !focus ? `${packed.height}px` : undefined}
             style:margin-inline-start={focus ? `${Math.max(0, Math.floor((canvas.width - (alight?.width ?? 0) * zoom) / 8) * 4)}px` : `${margin}px`}
             {@attach follow}
           >
-            {#each shown as pane (pane.id)}
+            {#each shown as pane, i (pane.id)}
               <PaneView
+                at={free && !focus ? drawnAt(spots[i], zoom) : undefined}
+                put={(by, how) => put(pane.id, by, how)}
                 pane={alight ? { ...pane, width: alight.width, height: alight.height } : pane}
                 {zoom}
                 lies={held?.id === pane.id ? held.width : pane.width}
@@ -1883,6 +1967,20 @@
     flex-wrap: wrap;
     gap: 20px 24px;
     align-items: start;
+  }
+
+  main.free {
+    cursor: grab;
+    outline-offset: -2px;
+  }
+
+  main.panning {
+    cursor: grabbing;
+  }
+
+  .panes.free {
+    display: block;
+    position: relative;
   }
 
   .panes.row {

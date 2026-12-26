@@ -1189,6 +1189,12 @@ export interface Pane {
     "rtl"?: boolean;
 
     /**
+     * Where it was put on a canvas that is laid out freely, such as "120,40", in the page's pixels. Empty
+     * is nowhere yet. The page never learns of it.
+     */
+    "spot"?: string;
+
+    /**
      * Whose sign-ins it has. Panes with the same name share them. Empty is the profile, as most have.
      */
     "session"?: string;
@@ -1533,6 +1539,11 @@ export interface Set {
      * Whether they are in one row.
      */
     "row": boolean;
+
+    /**
+     * Whether each is where it was put, which its Spot says.
+     */
+    "free"?: boolean;
 
     /**
      * What was open in them, if that was to be saved as well.
