@@ -43,6 +43,20 @@ Drag it to turn it, or use the arrow keys. The list has the sheets from the high
 
 When you pick an element, [the inspector](inspector.md) says which sheet it's on and what lies over it.
 
+## Strain the layout
+
+A layout that holds with the words it was made with may break with others. These buttons try every page at once, and what they add up to is one page under all of them:
+
+| Press | The pages get |
+|---|---|
+| **Longer words** | Text a third longer, as a translation is |
+| **Words run together** | Up to 30 letters without a space |
+| **Wider spacing** | The lines, letters and words as far apart as WCAG 1.4.12 says a page has to bear |
+| **Larger letters** | Letters twice as large, as someone can set in their browser. If nothing grows, the page sets its letters in pixels, and that setting does nothing for anyone who needs it |
+| **No scripts**, **No styles**, **No pictures** | What's left when those don't come. Styles written right on an element, or inside a component, stay |
+
+The list says what breaks, as it always does. **Put it all back** ends it, here or in the strip at the bottom. The pages are loaded again where that's needed, and keep nothing of it.
+
 ## See it as others do
 
 **See the pages** shows them without red, green, blue or any colour, blurred, or as in bright sun. Four more are drawn over the panes: with cataracts, through a tunnel, without the middle, and on a dim screen.

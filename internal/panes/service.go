@@ -82,8 +82,9 @@ type Service struct {
 	samples      samples
 	served       served
 	certificates certificates
-	sight        atomic.Pointer[setting] // How the pages are seen, if that isn't as they are.
-	strict       atomic.Bool             // Whether text needs the stricter contrast.
+	sight        atomic.Pointer[setting]  // How the pages are seen, if that isn't as they are.
+	strained     atomic.Pointer[[]string] // What the pages are tried with, if anything.
+	strict       atomic.Bool              // Whether text needs the stricter contrast.
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
 	sayMu sync.Mutex
@@ -143,6 +144,9 @@ type page struct {
 	signing signing
 
 	dressing sync.Mutex // Held while it is given CSS that is being tried.
+
+	straining string   // The browser's name for the script that strain gave it.
+	strained  []string // What its pages are tried with. Only for whoever holds Service.arranging, once it is open.
 
 	opening string // The browser's name for what begin gave it. Only for whoever holds mu, once it is open.
 
@@ -305,6 +309,7 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	if err := opened.Call(ctx, "Page.enable", nil, nil); err != nil {
 		return nil, err
 	}
+	passing(opened)
 	s.hear(made, opened)
 	s.overhear(made, opened)
 	if err := made.tellFrames(ctx, func(frame *chromium.Page) {
@@ -336,6 +341,9 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 		return nil, err
 	}
 	if err := s.watch(ctx, made); err != nil {
+		return nil, err
+	}
+	if _, err := made.strain(ctx, s.Strained()); err != nil {
 		return nil, err
 	}
 	return made, nil

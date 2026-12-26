@@ -25,6 +25,17 @@ export const MARKS: { kind: string; name: string; about: string }[] = [
   { kind: 'stacked', name: 'Stacking', about: 'What has a z-index or makes a stacking context' },
 ]
 
+/** What the pages can be tried with, by Go's names for it (internal/panes/strain.go). */
+export const STRAINS: { kind: string; name: string; about: string; words: string }[] = [
+  { kind: 'longer', name: 'Longer words', about: 'A third longer, as a translation is', words: 'translate pseudo localisation i18n text expansion' },
+  { kind: 'long', name: 'Words run together', about: 'Up to 30 letters without a space', words: 'long word unbroken overflow wrap german' },
+  { kind: 'spacing', name: 'Wider spacing', about: 'What a page has to bear, by WCAG 1.4.12', words: 'text spacing line height letter accessibility' },
+  { kind: 'letters', name: 'Larger letters', about: 'Twice as large, as set in the browser. A page that sets them in pixels stays as it is', words: 'font size text zoom rem accessibility' },
+  { kind: 'scripts', name: 'No scripts', about: 'As when they fail to load', words: 'disable javascript js noscript off' },
+  { kind: 'styles', name: 'No styles', about: 'Without its stylesheets', words: 'disable css naked off' },
+  { kind: 'pictures', name: 'No pictures', about: 'What is left is what their alt says', words: 'disable images alt off' },
+]
+
 /** One thing that is wrong, and everywhere it is. */
 export interface Fault {
   key: string

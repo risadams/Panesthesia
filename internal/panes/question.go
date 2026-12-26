@@ -374,6 +374,7 @@ type signing struct {
 	// Empty, "asking" while the browser is to ask for a name, and "settled" once a page came of
 	// that, whichever it was.
 	state string
+	blind bool // Whether the page is tried without its pictures.
 }
 
 // signIn has the browser ask for the name and the password that a page wants. It asks for them only
@@ -386,9 +387,6 @@ func (s *Service) signIn(p *page) {
 		return
 	}
 	p.signing.state = "asking"
-	p.On("Fetch.requestPaused", func(params json.RawMessage) {
-		_ = p.Send("Fetch.continueRequest", map[string]any{"requestId": request(params)})
-	})
 	p.On("Fetch.authRequired", func(params json.RawMessage) {
 		var wanted struct {
 			By struct {
@@ -406,7 +404,7 @@ func (s *Service) signIn(p *page) {
 			_ = p.Send("Fetch.continueWithAuth", map[string]any{"requestId": id, "authChallengeResponse": response})
 		})
 	})
-	_ = p.Send("Fetch.enable", map[string]any{"handleAuthRequests": true, "patterns": []map[string]any{{"urlPattern": "*", "resourceType": "Document"}}})
+	p.hold()
 	_ = p.Send("Page.reload", nil)
 }
 
@@ -417,7 +415,7 @@ func (p *page) arrived() {
 	defer p.signing.mu.Unlock()
 	if p.signing.state == "asking" {
 		p.signing.state = "settled"
-		_ = p.Send("Fetch.disable", nil)
+		p.hold()
 	} else {
 		p.signing.state = ""
 	}
