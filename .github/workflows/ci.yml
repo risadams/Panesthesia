@@ -123,7 +123,7 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -157,7 +157,8 @@ jobs:
       # and unreliable (#36). The app is still built there.
       - name: go test ./internal/... before anything is built
         if: runner.os != 'macOS'
-        run: go test ./internal/...
+        # On Windows the panes' tests alone take almost the ten minutes that Go gives a package by itself.
+        run: go test -timeout 20m ./internal/...
       # main.go embeds frontend/dist, so the frontend is built before any Go tool sees it.
       - name: Build frontend
         working-directory: frontend
@@ -170,7 +171,7 @@ jobs:
         # The race detector needs cgo: macOS and Linux runners have a compiler, Windows
         # runners have no gcc.
         run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then go test ./...; else go test -race ./...; fi
+          if [ "$RUNNER_OS" = "Windows" ]; then go test -timeout 20m ./...; else go test -timeout 20m -race ./...; fi
       # The runner has Chrome, or Edge, for the panes and to show the page in.
       - name: The complete app
         if: runner.os != 'macOS'
