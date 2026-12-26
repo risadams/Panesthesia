@@ -4,9 +4,11 @@
   import { untrack } from 'svelte'
   import Colours from './Colours.svelte'
   import { nameOf } from './devices'
+  import Heard from './Heard.svelte'
   import Icon from './Icon.svelte'
   import OwnRule from './OwnRule.svelte'
   import { countOf, cssOf, differences, POSES, telling } from './inspect'
+  import Over from './Over.svelte'
   import Rules from './Rules.svelte'
 
   interface Props {
@@ -37,10 +39,14 @@
     taking: number | undefined
     take: (which: number | undefined) => void
     pick: (id: number) => void
+    /** Picks an element of a pane by its number. */
+    show: (id: number, layer: number) => void
+    /** Shows the pane's page pulled apart. */
+    apart: () => void
     close: () => void
   }
 
-  const { panes, used, element, picks, held, hold, changes, saves, attempt, layered, layer, aiming, aim, taking, take, pick, close }: Props = $props()
+  const { panes, used, element, picks, held, hold, changes, saves, attempt, layered, layer, aiming, aim, taking, take, pick, show, apart, close }: Props = $props()
 
   const PROBLEMS: Record<string, string> = {
     missing: 'Not in this pane',
@@ -178,6 +184,12 @@
           </div>
         </div>
       </section>
+    {/if}
+
+    {#if shape}
+      {@const { pane, box } = shape}
+      <Over {pane} stamp="{stamp} {box.x} {box.y} {box.width} {box.height}" show={(layer) => show(pane, layer)} {apart} />
+      <Heard {pane} stamp="{stamp} {undone} {saves}" />
     {/if}
 
     {#if shape}

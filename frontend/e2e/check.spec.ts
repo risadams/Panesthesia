@@ -54,6 +54,21 @@ test('what needs a look is listed once, and shown where it is', async ({ page, o
   await expect.poll(unpicked).toBe(before + 1)
 })
 
+test('text can need the stricter contrast, and a colour that would do is shown', async ({ page, open }) => {
+  const backend = await open({ ...answers, 'panes.Check': [checked(1, { findings: [finding('faint', 11, { what: '#595959' }), finding('lost', 14, { name: 'label', what: 'for town' })] }), checked(2)] })
+  const asked = () => backend.calls.filter(([name]) => name === 'panes.Strictly').map(([, on]) => on)
+  await flip(page)
+  const items = page.getByRole('region', { name: 'What needs a look' }).getByRole('listitem')
+  await expect(items.first()).toContainText('The nearest colour that passes is #595959.')
+  await expect(items.first().locator('i')).toHaveCSS('background-color', 'rgb(89, 89, 89)')
+  await expect(items.last()).toContainText('Its for leads to town, and nothing has that id.')
+  await page.getByRole('checkbox', { name: 'Text needs 7:1' }).check()
+  await expect.poll(asked).toEqual([false, true])
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('strict'))).toBe('on')
+  await page.reload()
+  await expect.poll(asked).toEqual([false, true, true])
+})
+
 test('the outline is of the pane that is picked', async ({ page, open }) => {
   await open(answers)
   await flip(page)
@@ -90,6 +105,48 @@ test('the pages can be seen as others do, and the window says so until they no l
   await expect(page.getByRole('button', { name: /^Seen/ })).toHaveCount(0)
 })
 
+test('a sight that the browser has not got is drawn over the panes, as strong as is wanted', async ({ page, open }) => {
+  const backend = await open(answers)
+  /** How light a point of the first pane is, from 0 to 255. Its page is white. */
+  const light = async (x: number, y: number) => {
+    const box = (await page.locator('#pane-1 canvas').boundingBox())!
+    const picture = await page.screenshot({ clip: { x: Math.round(box.x + box.width * x), y: Math.round(box.y + box.height * y), width: 1, height: 1 } })
+    return page.evaluate(async (bytes) => {
+      const canvas = document.createElement('canvas').getContext('2d')!
+      canvas.drawImage(await createImageBitmap(new Blob([new Uint8Array(bytes)])), 0, 0)
+      return canvas.getImageData(0, 0, 1, 1).data[1]
+    }, [...picture])
+  }
+  const sights = page.getByRole('combobox', { name: 'See the pages' })
+  const strong = page.getByRole('slider', { name: 'How strong' })
+  await flip(page)
+  await expect(strong).toHaveCount(0)
+  await sights.selectOption({ label: 'On a dim screen' })
+  await expect(page.getByRole('status').last()).toContainText('The pages are seen on a dim screen.')
+  await expect.poll(() => light(0.5, 0.5)).toBeLessThan(130)
+  const half = await light(0.5, 0.5)
+  await strong.press('End')
+  await expect.poll(() => light(0.5, 0.5)).toBeLessThan(half - 40)
+
+  // Each keeps its own strength, and in these two the pointer is where they look, in every pane.
+  await sights.selectOption({ label: 'Through a tunnel' })
+  await expect(strong).toHaveValue('50')
+  const other = (await page.locator('#pane-2 canvas').boundingBox())!
+  await page.mouse.move(other.x + other.width * 0.2, other.y + other.height * 0.2)
+  await expect.poll(() => light(0.2, 0.2)).toBe(255)
+  expect(await light(0.9, 0.9)).toBeLessThan(30)
+  await sights.selectOption({ label: 'Without the middle' })
+  await expect.poll(() => light(0.2, 0.2)).toBeLessThan(150)
+  expect(await light(0.9, 0.9)).toBe(255)
+  await sights.selectOption({ label: 'With cataracts' })
+  await expect.poll(() => light(0.5, 0.5)).toBeLessThan(250)
+
+  // The browser is asked for nothing, and the way back is where it always is.
+  expect(backend.calls.filter(([name]) => name === 'panes.See').every(([, sight]) => sight === '')).toBe(true)
+  await page.getByRole('button', { name: 'Seen with cataracts. Go back' }).click()
+  await expect.poll(() => light(0.5, 0.5)).toBe(255)
+})
+
 test('links are followed when that is asked for, and the broken ones are listed', async ({ page, open }) => {
   const link = (address: string, layers: number[], problem = '') => ({ address, problem, layers, name: 'a', text: 'Go' })
   const site = 'https://bakery.example'
@@ -115,6 +172,35 @@ test('links are followed when that is asked for, and the broken ones are listed'
   await expect(page.getByText('1 of 3 work.')).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'bakery.example/closed' })).toContainText('403')
   expect(followed()).toBe(3)
+})
+
+test('what was found is copied or saved, without what follows a ? in the address', async ({ page, open }) => {
+  const copied: string[] = []
+  const backend = await open({ ...answers, 'panes.Places': [1, 2].map((pane) => ({ pane, turn: 1, address: 'https://bakery.example/menu?token=secret', loading: false, back: false, forward: false, crashed: false })), 'panes.SaveReport': true })
+  await page.route('**/wails/runtime', async (route) => {
+    const { object, args } = route.request().postDataJSON() as { object: number; args?: { text?: string } }
+    if (object !== 1) return route.fallback()
+    copied.push(args?.text ?? '')
+    await route.fulfill({ status: 200, body: '' })
+  })
+  // From Find a tool it opens by itself.
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('save a report')
+  await page.keyboard.press('Enter')
+  const saved = () => backend.calls.filter(([name]) => name === 'panes.SaveReport')
+  await expect.poll(() => saved().length).toBe(1)
+  await expect(page.getByText('Saved the report.')).toBeVisible()
+  expect(saved()[0][2]).toContain('## The page scrolls sideways. This is 700 wide, and there is room for 390.')
+  expect(saved()[0][2]).toContain('- Page: <https://bakery.example/menu>')
+  expect(saved()[0][2]).not.toContain('secret')
+
+  const list = page.getByRole('region', { name: 'What needs a look' })
+  await list.getByRole('button', { name: 'Copy all' }).click()
+  await expect(list.getByRole('button', { name: 'Copied' })).toBeVisible()
+  await list.getByRole('listitem').last().getByRole('button', { name: /^Copy/ }).click()
+  await expect(list.getByRole('listitem').last()).toContainText('Copied')
+  expect(copied[0]).toBe(saved()[0][2])
+  expect(copied[1]).toContain('- Element: `p.faint`, 2 times\n- Its words: `<b>Rye</b>`\n- Widths: 390, 1280\n')
 })
 
 test('what matters is drawn over the pages, and the page itself is let be', async ({ page, open }) => {
@@ -143,6 +229,35 @@ test('what matters is drawn over the pages, and the page itself is let be', asyn
   await expect.poll(asked).toEqual([[], ['headings'], ['headings', 'boxes'], []])
   await say(page, 'marked', { pane: 1, boxes: [], marks: [{ kind: 'headings', label: 'h3', bad: true, box }] }) // One that was on its way.
   await expect(page.locator('main .mark')).toHaveCount(0)
+})
+
+test('the layout is strained, and one press puts it all back', async ({ page, open }) => {
+  let refuse = false
+  const backend = await open({
+    ...answers,
+    'panes.Strain': () => {
+      if (refuse) throw new Error('the page is too busy')
+      return null
+    },
+  })
+  const asked = () => backend.calls.filter(([name]) => name === 'panes.Strain').map(([, kinds]) => kinds)
+  await expect.poll(asked).toEqual([[]]) // The window may be a new one.
+  await flip(page)
+  const group = page.getByRole('group', { name: 'Strain the layout' })
+  await group.getByRole('button', { name: 'Longer words' }).click()
+  await expect(page.getByText('Longer words. A third longer, as a translation is.')).toBeVisible()
+  await group.getByRole('button', { name: 'No scripts' }).click()
+  await expect.poll(asked).toEqual([[], ['longer'], ['longer', 'scripts']])
+
+  refuse = true
+  await group.getByRole('button', { name: 'No styles' }).click()
+  await expect(page.getByRole('alert')).toContainText('too busy')
+  await expect(group.getByRole('button', { name: 'No styles' })).toHaveAttribute('aria-pressed', 'false')
+  refuse = false
+  await flip(page)
+  await page.getByRole('button', { name: 'Strained. Put it all back' }).click()
+  await expect.poll(() => asked().at(-1)).toEqual([])
+  await expect(page.getByRole('button', { name: /^Strained/ })).toHaveCount(0)
 })
 
 test('a pane without a page has nothing to look at', async ({ page, open }) => {

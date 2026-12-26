@@ -2,7 +2,7 @@
   import { Events } from '@wailsio/runtime'
   import { Service as Panes, type Pane, type Part, type Request, type Speed } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import Bench, { type Tabs } from './Bench.svelte'
-  import { nameOf } from './devices'
+  import { nameOf, slowedBy } from './devices'
   import { newestOnly } from './input'
   import { bytes, sumOf, time } from './network'
 
@@ -36,7 +36,9 @@
   const shown = $derived(panes.flatMap((pane) => speeds.filter((speed) => speed.pane === pane.id).map((speed) => ({ pane, speed, sum: sumOf(requests, pane.id) }))))
   type One = (typeof shown)[number]
   const at = (ms: number) => (ms > 0 ? time(ms) : '')
-  const ROWS: { name: string; about: string; of: (one: One) => string; parts?: (one: One) => Part[]; poor?: (one: One) => boolean }[] = [
+  const slowed = $derived(shown.some(({ pane }) => slowedBy(pane)))
+  const ROWS: { name: string; about: string; of: (one: One) => string; parts?: (one: One) => Part[]; poor?: (one: One) => boolean }[] = $derived([
+    ...(slowed ? [{ name: 'Slowed to', about: 'What the pane is set to run on. It counts from the next load', of: ({ pane }: One) => slowedBy(pane) }] : []),
     { name: 'First byte', about: 'The answer to the page itself began', of: ({ speed }) => at(speed.answer) },
     { name: 'First text', about: 'The first text or picture showed (FCP)', of: ({ speed }) => at(speed.first) },
     { name: 'Largest item', about: 'The largest text or picture showed (LCP), unless the page was pressed before', of: ({ speed }) => at(speed.largest), parts: ({ speed }) => [speed.big] },
@@ -45,7 +47,7 @@
     { name: 'Answer to a press', about: 'The longest wait until a press or a key showed (INP). 200 ms or less is good', of: ({ speed }) => at(speed.press) || 'Press something', poor: ({ speed }) => speed.press > 200 },
     { name: 'Requests', about: 'What the page and its scripts asked for', of: ({ sum }) => String(sum.requests) },
     { name: 'Size', about: 'What came over the network for it', of: ({ sum }) => (sum.size > 0 ? bytes(sum.size) : '') },
-  ]
+  ])
 </script>
 
 <Bench title="Speed" about="The panes load at the same time, so compare them and don't quote them" {tabs} {close}>

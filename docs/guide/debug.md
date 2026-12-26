@@ -38,7 +38,7 @@ The panes load at the same moment and share your processor, so compare them with
 
 ## Stored
 
-Cookies, local storage and session storage in one list, with the size of any databases and caches. Remove one thing with its cross, or everything with **Remove all**. That signs you out of the site, so it asks first.
+Cookies, local storage and session storage in one list, for the pane you used last. If that pane has [a sign-in of its own](devices.md#a-sign-in-of-its-own), the heading says which one the list is of. It comes with the size of any databases and caches. Remove one thing with its cross, or everything with **Remove all**. That signs you out of the site, so it asks first.
 
 Cookies are covered, and so is anything named like a key or a token, until you press **Show**. No [agent](agent.md) gets any of it. Press the hammer beside a thing to change its value, or **Add** to store something new. A cookie keeps its path, its flags and how long it lasts.
 

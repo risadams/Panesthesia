@@ -248,7 +248,7 @@ func (s *Service) hear(p *page, of *chromium.Page) {
 				Trace *stack `json:"stackTrace"`
 			} `json:"entry"`
 		}
-		if json.Unmarshal(params, &added) != nil || added.Entry.Level == "verbose" {
+		if json.Unmarshal(params, &added) != nil || added.Entry.Level == "verbose" || strings.Contains(added.Entry.Text, "ERR_BLOCKED_BY_CLIENT") { // The client is the app, which was told to (strain.go).
 			return
 		}
 		kind := map[string]string{"error": "error", "warning": "warning"}[added.Entry.Level]
