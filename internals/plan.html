@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Panesthesia — Plan | Panesthesia</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://risadams.github.io/Panesthesia/img/social-card.png"><meta data-rh="true" name="twitter:image" content="https://risadams.github.io/Panesthesia/img/social-card.png"><meta data-rh="true" property="og:url" content="https://risadams.github.io/Panesthesia/internals/plan"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-internals-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-internals-current"><meta data-rh="true" property="og:title" content="Panesthesia — Plan | Panesthesia"><meta data-rh="true" name="description" content="Panesthesia is a desktop browser for the people who design and build websites. It shows a site at every size at once. It has a Go backend and a Svelte frontend in a Wails shell, and it drives a separate Chromium for the pages themselves."><meta data-rh="true" property="og:description" content="Panesthesia is a desktop browser for the people who design and build websites. It shows a site at every size at once. It has a Go backend and a Svelte frontend in a Wails shell, and it drives a separate Chromium for the pages themselves."><link data-rh="true" rel="icon" href="/Panesthesia/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://risadams.github.io/Panesthesia/internals/plan"><link data-rh="true" rel="alternate" href="https://risadams.github.io/Panesthesia/internals/plan" hreflang="en"><link data-rh="true" rel="alternate" href="https://risadams.github.io/Panesthesia/internals/plan" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"The plan","item":"https://risadams.github.io/Panesthesia/internals/plan"}]}</script><link rel="apple-touch-icon" href="/Panesthesia/img/apple-touch-icon.png"><link rel="stylesheet" href="/Panesthesia/assets/css/styles.28ed669f.css">
-<script src="/Panesthesia/assets/js/runtime~main.933da367.js" defer="defer"></script>
+<script src="/Panesthesia/assets/js/runtime~main.9c84c8dc.js" defer="defer"></script>
 <script src="/Panesthesia/assets/js/main.16f29713.js" defer="defer"></script>
 </head>
 <body>
@@ -119,7 +119,7 @@
 
 <table><thead><tr><th>Measure</th><th>Target</th></tr></thead><tbody><tr><td>A press shows in every pane</td><td>Under 100 ms on screen, for 95 of 100 presses</td></tr><tr><td>Scrolling six panes together</td><td>30 frames a second or more in each</td></tr><tr><td>Text once the page settles</td><td>As sharp as the same page in Chrome, at the display&#x27;s own density</td></tr><tr><td>Launch to a usable window</td><td>Under 2 seconds</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="steps">Steps<a href="#steps" class="hash-link" aria-label="Direct link to Steps" title="Direct link to Steps" translate="no">​</a></h2>
-<p>The first six steps are all part of 0.1.0. None of them is a release of its own. Each ends in something that runs, and each is a milestone. All six are done, and what is left is to use it on real sites and mend what that finds.</p>
+<p>All of these steps are part of 0.1.0. None of them is a release of its own. Each ends in something that runs. The first six are done, and <a href="https://github.com/risadams/Panesthesia/issues/188" target="_blank" rel="noopener noreferrer" class="">the seventh</a> is under way.</p>
 <ol>
 <li class=""><strong>First cut.</strong> The <a href="#the-four-proofs" class="">four proofs</a>, joined up: open an address in several panes, move them together, change what each one emulates, and let an agent look and try CSS.</li>
 <li class=""><strong>The shell.</strong> Any number of panes, from none to as many as the work needs. Focus on one, and it fills the canvas while the others sleep. Device sizes, the site&#x27;s own breakpoints, ways to lay panes out, and one place to find every tool.</li>
@@ -127,7 +127,7 @@
 <li class=""><strong>Share.</strong> Social previews that change as the title and description do, checks on a page&#x27;s tags, and full-page pictures.</li>
 <li class=""><strong>Check.</strong> Contrast, tap sizes, focus order, headings, colour blindness and other sight, sideways scrolling, and broken links.</li>
 <li class=""><strong>Workspaces.</strong> Saved sets of panes, reloading when files change, and the rest of the agent&#x27;s tools, with permissions for each site.</li>
-<li class=""><strong>Later,</strong> after 0.1.0. Separate sessions for each pane, network throttling, design overlays, recording, installers and signing.</li>
+<li class=""><strong>The rest.</strong> Separate sessions for each pane, slow networks, design overlays, recording and installers, and what using it on real sites found to be missing.</li>
 </ol>
 <p>How the steps run:</p>
 <ul>
@@ -185,7 +185,7 @@
 <li class=""><strong>Tracking.</strong> Each proof and each later step has an epic, and its tasks are sub-issues sized for one PR.</li>
 <li class=""><strong>Issues to PRs.</strong> Each issue gets its own branch, named <code>&lt;issue#&gt;-short-slug</code>, and one PR that says <code>Closes #N</code> and is squash-merged into <code>main</code>.</li>
 <li class=""><strong>Commits</strong> follow <a href="https://www.conventionalcommits.org/" target="_blank" rel="noopener noreferrer" class="">Conventional Commits</a>.</li>
-<li class=""><strong>Versioning.</strong> Semver, from <code>0.1.0</code>, which is released once every step but the last is done. <a class="" href="/Panesthesia/internals/releasing">Releasing</a> says how versions and the changelog work.</li>
+<li class=""><strong>Versioning.</strong> Semver, from <code>0.1.0</code>, which is released once every step is done. <a class="" href="/Panesthesia/internals/releasing">Releasing</a> says how versions and the changelog work.</li>
 <li class=""><strong>Testing.</strong> Go tests run against generated fixture pages served on this machine, never a live site. risadams.com and gitrevenge.com are checked by hand. CI runs on Windows, macOS and Linux. The tests are off on macOS for now, where the app is only built (#36).</li>
 <li class=""><strong>Linting.</strong> <code>golangci-lint</code>, <code>svelte-check</code> and <code>eslint</code>.</li>
 <li class=""><strong>Licence.</strong> Apache-2.0.</li>
