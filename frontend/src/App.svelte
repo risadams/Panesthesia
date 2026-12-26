@@ -5,6 +5,7 @@
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
   import { Service as Panes, type Ask, type Changed, type Element, type Errors, type Keyboard, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Scrolled, type Set as Saved, type Shot, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
+  import { colours } from './lib/Colours.svelte'
   import { followPictures, type Picture } from './lib/frames'
   import { NAMED } from './lib/named'
   import { strayed } from './lib/own'
@@ -528,6 +529,7 @@
   function aim(on: boolean) {
     aiming = on
     dropping = false
+    taking = undefined
     pointed = undefined
   }
 
@@ -536,6 +538,14 @@
   function drop() {
     aim(true)
     dropping = true
+  }
+
+  // Which of the two colours the next press in a pane takes, if it takes one.
+  let taking = $state<number>()
+  function take(which: number | undefined) {
+    inspects = true
+    aim(which !== undefined)
+    taking = which
   }
 
   // What a form can be filled in with, to try it.
@@ -604,6 +614,12 @@
     } else if ((aiming || at.layer) && latest === at) pointed = { pane: at.pane, element }
   })
   function point(pane: number, at: { x: number; y: number; pick: boolean } | { layer: number; pick: boolean } | undefined) {
+    if (taking !== undefined) {
+      if (!at?.pick || !('x' in at)) return // Nothing is outlined, because it would be in the way.
+      const which = taking
+      aim(false)
+      return attempt(Panes.ColourAt(pane, at.x, at.y).then((colour) => void (colours.texts[which] = colour)))
+    }
     if (latest?.pick && !at?.pick && !aiming && !(at && 'layer' in at)) return // The press was the last of it.
     latest = at && { pane, ...at }
     if (!at) pointed = undefined
@@ -960,6 +976,7 @@
     all.push(atRight() ? { name: 'Pin the tray to the bottom', words: 'dock devtools console tools side panel layout', go: () => pin('bottom') } : { name: 'Pin the tray to the right', words: 'dock devtools console tools side panel layout', go: () => pin('right') })
     all.push({ name: lists ? 'Hide the list of panes' : 'List the panes', words: 'show side', go: () => (lists = !lists) })
     if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect(true)) })
+    if (browser === 'ready') all.push({ name: 'Pick a colour', words: 'color eyedropper hex rgb hsl oklch contrast build', go: () => take(0) })
     if (inspects && picked?.name) for (const [as, name] of Object.entries(POSES)) all.push({ name: `${posed.includes(as) ? 'Stop holding' : 'Hold'} it as ${name.toLowerCase()}`, at: picked.name, words: 'hover focus active visited state pseudo force element', go: () => attempt(pose(as)) })
     if (place?.address && usual) {
       const { id } = usual
@@ -1390,7 +1407,7 @@
       </main>
     </div>
     {#if inspects}
-      <Inspector panes={shown} {used} element={picked} {picks} held={posed} hold={(as) => attempt(pose(as))} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {pick} show={(id, layer) => point(id, { layer, pick: true })} apart={() => (bench = 'Depth')} close={() => inspect(false)} />
+      <Inspector panes={shown} {used} element={picked} {picks} held={posed} hold={(as) => attempt(pose(as))} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {taking} {take} {pick} show={(id, layer) => point(id, { layer, pick: true })} apart={() => (bench = 'Depth')} close={() => inspect(false)} />
     {/if}
   </div>
 

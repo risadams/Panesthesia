@@ -2,6 +2,7 @@
   import { Clipboard } from '@wailsio/runtime'
   import { Service as Panes, type Changed, type Element, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import { untrack } from 'svelte'
+  import Colours from './Colours.svelte'
   import { nameOf } from './devices'
   import Heard from './Heard.svelte'
   import Icon from './Icon.svelte'
@@ -34,6 +35,9 @@
     /** Whether the next press in a pane picks. */
     aiming: boolean
     aim: (on: boolean) => void
+    /** Which colour the next press takes, if it takes one. */
+    taking: number | undefined
+    take: (which: number | undefined) => void
     pick: (id: number) => void
     /** Picks an element of a pane by its number. */
     show: (id: number, layer: number) => void
@@ -42,7 +46,7 @@
     close: () => void
   }
 
-  const { panes, used, element, picks, held, hold, changes, saves, attempt, layered, layer, aiming, aim, pick, show, apart, close }: Props = $props()
+  const { panes, used, element, picks, held, hold, changes, saves, attempt, layered, layer, aiming, aim, taking, take, pick, show, apart, close }: Props = $props()
 
   const PROBLEMS: Record<string, string> = {
     missing: 'Not in this pane',
@@ -113,7 +117,7 @@
 <aside aria-label="Inspector">
   <header>
     <h2>Inspector</h2>
-    <button aria-pressed={aiming} onclick={() => aim(!aiming)}><Icon name="pick" size={16} />Pick an element</button>
+    <button aria-pressed={aiming && taking === undefined} onclick={() => aim(!aiming || taking !== undefined)}><Icon name="pick" size={16} />Pick an element</button>
     {#if !layered}<button onclick={() => layer(true)}>Layers</button>{/if}
     <button class="icon" aria-label="Close the inspector" title="Close" onclick={close}><Icon name="close" /></button>
   </header>
@@ -135,7 +139,7 @@
     </section>
   {/if}
   {#if !element?.name}
-    <p>{aiming ? 'Press anything in a pane, and it is found in the others too.' : 'Nothing is picked.'}</p>
+    <p>{aiming && taking === undefined ? 'Press anything in a pane, and it is found in the others too.' : 'Nothing is picked.'}</p>
     {#if element && shapes[0]?.problem}<p class="wrong">{PROBLEMS[shapes[0].problem]}, so it can't be picked.</p>{/if}
   {:else}
     <section>
@@ -238,6 +242,7 @@
     {/if}
   {/if}
   {#if panes.length > 0}<OwnRule pane={shape?.pane ?? (panes.find(({ id }) => id === used) ?? panes[0]).id} name={element?.name ?? ''} {attempt} added={() => ruled++} />{/if}
+  <Colours {taking} {take} {attempt} />
 </aside>
 
 <style>

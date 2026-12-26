@@ -107,6 +107,14 @@ export function CloseTools(): $CancellablePromise<void> {
 }
 
 /**
+ * ColourAt returns the colour that a pane shows at a point, in the pane's pixels, as #rrggbb. It is
+ * read from the page as it is drawn at its own size, and not from the window's smaller picture of it.
+ */
+export function ColourAt(id: number, x: number, y: number): $CancellablePromise<string> {
+    return $Call.ByID(720371842, id, x, y);
+}
+
+/**
  * Compare takes a picture of the whole page in a pane, and says what differs from one that is kept.
  */
 export function Compare(id: string, pane: number): $CancellablePromise<$models.Compared> {

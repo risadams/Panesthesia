@@ -39,6 +39,14 @@ Two more things to try:
 
 A line that's struck out is overruled by another. One marked as wrong is something the browser doesn't understand.
 
+## Pick a colour
+
+Under **Colours**, press **Pick** and then anywhere in a pane, or type a colour that CSS knows. Press any of the four ways to write it, hex, rgb, hsl or oklch, to copy that.
+
+Pick a second colour, and you see the contrast of the two and what it's enough for: any text, large text and icons only, or neither.
+
+The colour is what the pane shows at that spot. The edges of letters are softened, so pick text in the thick of a stroke. If you see the pages as someone else does, you get the colour as they see it.
+
 ## Keep it
 
 No file is changed. **Copy the CSS** gives you all your changes, each with its media query, to paste into your source. Changed words are in it as a comment, since they belong in the page. **Undo** takes one back.
