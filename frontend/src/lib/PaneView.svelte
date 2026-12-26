@@ -127,7 +127,7 @@
   // Its caption is what it is dragged by, but for what can be pressed in there.
   let from: Spot | undefined
   function take(event: PointerEvent & { currentTarget: HTMLElement }) {
-    if (!at || event.button !== 0 || (event.target instanceof Element && event.target.closest('.tools'))) return
+    if (!at || event.button !== 0 || (event.target instanceof Element && event.target.closest('.tools, button'))) return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
     from = { x: event.clientX, y: event.clientY }

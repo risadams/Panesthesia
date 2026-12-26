@@ -100,3 +100,11 @@ test('a set is saved with where its panes are', async ({ page, open }) => {
   await page.getByRole('button', { name: 'Replace' }).click()
   await expect.poll(() => backend.calls.find(([name]) => name === 'panes.SaveSet')).toEqual(['panes.SaveSet', 'Beside', 'free', false])
 })
+
+test('what is on a caption can still be pressed where the caption is what moves the pane', async ({ page, open }) => {
+  await open({ ...answers, 'panes.Panes': panes.map((pane) => ({ ...pane, spot: `${pane.id * 900},0` })), 'panes.Console': [{ id: 1, kind: 'error', text: 'It broke', said: [{ pane: 2, times: 1 }], where: '', address: '' }] })
+  await page.getByRole('button', { name: 'Free', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Tidy up' })).toBeVisible()
+  await page.getByRole('button', { name: '1 error in the 600 by 500 pane' }).click()
+  await expect(page.getByText('It broke')).toBeVisible()
+})
