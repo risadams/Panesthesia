@@ -734,6 +734,23 @@
   $effect(() => Events.On('untooled', () => void (bench = bench === 'devtools' ? undefined : bench)))
   let picks = $state(0)
 
+  function took(element: Element) {
+    picked = element
+    posed = []
+    picks++
+    if (!element.name) aim(true) // There is nothing to be had of it, so another can be tried.
+  }
+  /** Picks what a note is about. */
+  async function showNoted(note: number) {
+    if (!usual) return
+    aim(false)
+    took(await Panes.PickNoted(usual.id, note))
+  }
+  function visit(to: string) {
+    address = to
+    void open()
+  }
+
   type Aimed = { pane: number; pick: boolean; layer?: number; x?: number; y?: number } | undefined
   let latest: Aimed
   const pointing = newestOnly(async (at: Aimed) => {
@@ -741,10 +758,7 @@
     const element = at.layer ? await Panes.PointLayer(at.pane, at.layer, at.pick) : await Panes.Point(at.pane, at.x ?? 0, at.y ?? 0, at.pick)
     if (at.pick) {
       if (at.layer && !element.name) return // It has just gone, and the tree is told so.
-      picked = element
-      posed = []
-      picks++
-      if (!element.name) aim(true) // There is nothing to be had of it, so another can be tried.
+      took(element)
     } else if ((aiming || at.layer) && latest === at) pointed = { pane: at.pane, element }
   })
   function point(pane: number, at: { x: number; y: number; pick: boolean } | { layer: number; pick: boolean } | undefined) {
@@ -1655,7 +1669,7 @@
       </main>
     </div>
     {#if inspects}
-      <Inspector panes={shown} {used} element={picked} {picks} held={posed} hold={(as) => attempt(pose(as))} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {taking} {take} {pick} show={(id, layer) => point(id, { layer, pick: true })} apart={() => (bench = 'Depth')} close={() => inspect(false)} />
+      <Inspector panes={shown} {used} element={picked} {picks} held={posed} hold={(as) => attempt(pose(as))} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {taking} {take} {pick} show={(id, layer) => point(id, { layer, pick: true })} apart={() => (bench = 'Depth')} at={place?.address ?? ''} {showNoted} {visit} close={() => inspect(false)} />
     {/if}
   </div>
 

@@ -50,6 +50,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - A picture of what a pane shows, or of one element, goes to the clipboard. Draw arrows, boxes, words and a blur on it first. (#177)
 - One pane or all of them can be recorded as a film. (#180)
 - **Agent** lets a coding agent you already use read the panes, check the page and try CSS while you watch. It's off until you turn it on, and asks before it presses or types on a site. (#17, #45, #94, #105)
+- Leave a note on any element. An agent can read what you picked and your notes, answer them, and say what's done. (#181)
 - Forms filled with test data that is right, long and awkward, or full of mistakes. Pages that ask for a file get a sample, never one of yours, and can't download anything. (#117, #122, #129, #133)
 - A folder opens as a site without a server, and pages load again when its files change. Local sites with a certificate of their own can be trusted. (#93, #104, #118, #119, #123, #124)
 - Saved sets of panes, the last ten addresses, the sites that run on your computer, options, and sizes of your own. The app opens as you left it, and a set can be passed on as a file. (#92, #103, #109, #110, #112, #113, #114, #116, #184, #186)

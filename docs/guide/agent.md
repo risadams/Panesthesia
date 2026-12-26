@@ -21,11 +21,19 @@ The token is new each time you turn this on, so you'll connect again then. If Cl
 | Add panes, and remove those it added | |
 | Read the console, the list of requests and what Check finds | |
 | Try CSS, and undo its own | |
+| See what you've picked, and read and answer your notes | |
 
 It can't change a file from here, choose files for a page, answer a page's questions, or remove a pane of yours. CSS that would load something from elsewhere is refused.
 
 ![The Agent panel, with what Claude Code did and a change it is trying](../img/agent-light.webp#gh-light-mode-only)
 ![The Agent panel, with what Claude Code did and a change it is trying](../img/agent-dark.webp#gh-dark-mode-only)
+
+## Show it what you mean
+
+Describing an element takes a while, and an agent can still guess wrong. So point at it:
+
+- **Pick it** in [the inspector](inspector.md) and say "the one I picked". The agent gets the element, its size in each pane, and your site's CSS rules for it with file and line.
+- **Leave a note** on it, or on several, and ask the agent to go through your notes. Its answers appear under them, and it says which are done.
 
 ## Stay in charge
 

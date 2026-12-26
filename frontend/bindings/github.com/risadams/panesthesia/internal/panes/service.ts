@@ -32,6 +32,13 @@ export function AddRule(id: number, selector: string, $from: number, to: number,
 }
 
 /**
+ * AddToNote adds something of the user's to a note.
+ */
+export function AddToNote(id: number, text: string): $CancellablePromise<void> {
+    return $Call.ByID(3230742311, id, text);
+}
+
+/**
  * Answer answers a question in every pane that asked it. Those that follow and are about to ask it
  * get the same answer.
  */
@@ -307,6 +314,13 @@ export function Layers(id: number, flip: number): $CancellablePromise<$models.La
 }
 
 /**
+ * LeaveNote leaves a note on what is picked in a pane.
+ */
+export function LeaveNote(id: number, text: string): $CancellablePromise<void> {
+    return $Call.ByID(2997549422, id, text);
+}
+
+/**
  * Links returns where the links go, in every pane that is awake. Nothing is fetched for it.
  */
 export function Links(): $CancellablePromise<$models.Leading[] | null> {
@@ -319,6 +333,13 @@ export function Links(): $CancellablePromise<$models.Leading[] | null> {
  */
 export function Mark(kinds: string[] | null): $CancellablePromise<void> {
     return $Call.ByID(1478786978, kinds);
+}
+
+/**
+ * Notes returns every note, oldest first.
+ */
+export function Notes(): $CancellablePromise<$models.LeftNote[] | null> {
+    return $Call.ByID(382161020);
 }
 
 /**
@@ -375,6 +396,14 @@ export function PassSet(name: string): $CancellablePromise<boolean> {
 }
 
 /**
+ * PickNoted picks the element that a note is about, in a pane that has its page open and then in the
+ * others, as Point does.
+ */
+export function PickNoted(id: number, note: number): $CancellablePromise<$models.Element> {
+    return $Call.ByID(2137214486, id, note);
+}
+
+/**
  * Places returns where the panes are, for a window that wasn't there yet when they said so.
  */
 export function Places(): $CancellablePromise<$models.Place[] | null> {
@@ -424,6 +453,13 @@ export function Remove(id: number): $CancellablePromise<void> {
  */
 export function RemoveEarlier(id: string): $CancellablePromise<void> {
     return $Call.ByID(1347498549, id);
+}
+
+/**
+ * RemoveNote removes a note.
+ */
+export function RemoveNote(id: number): $CancellablePromise<void> {
+    return $Call.ByID(794129787, id);
 }
 
 /**

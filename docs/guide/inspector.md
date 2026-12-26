@@ -39,6 +39,14 @@ Two more things to try:
 
 A line that's struck out is overruled by another. One marked as wrong is something the browser doesn't understand.
 
+## Leave a note
+
+Pick something, write under **Notes** and press **Leave the note**. It stays on that element, also after a restart, until you remove it. Nothing is put into the page.
+
+Press the name on a note to pick its element again. Notes on other pages are listed below, and pressing one opens its page.
+
+If you [let an agent connect](agent.md), it can read your notes, answer them, and say when one is done. Add to a note to say that it isn't.
+
 ## Pick a colour
 
 Under **Colours**, press **Pick** and then anywhere in a pane, or type a colour that CSS knows. Press any of the four ways to write it, hex, rgb, hsl or oklch, to copy that.

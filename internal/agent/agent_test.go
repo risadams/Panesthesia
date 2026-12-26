@@ -29,6 +29,13 @@ const site = `<!doctype html><title>Shelf page-000000000000</title>
 <p class="gone" style="display:none">Nobody sees this</p>
 <label>Card <input id="card" type="text"></label><script>card.value = '4111 1111'</script></main>`
 
+// silent is a window that nobody looks at.
+var silent = panes.Tell{
+	Linked: func(string) {}, Untooled: func() {}, Save: func(string) (string, error) { return "", nil }, Copied: func(string) {}, Followed: func(panes.Note) {}, Asked: func(panes.Ask) {}, Tipped: func(panes.Tip) {},
+	Questioned: func(panes.Question) {}, Went: func(panes.Place) {}, Stopped: func() {}, Raised: func(panes.Keyboard) {}, Fitted: func(panes.Fits) {}, Logged: func(panes.Errors) {}, Shaped: func(panes.Shape) {}, Marked: func(panes.Marks) {}, Arranged: func([]panes.Pane) {}, Watched: func(panes.Watched) {}, Walked: func(panes.Walked) {}, Changed: func(int) {}, Grown: func(int) {}, Fetched: func(int) {}, Noted: func([]panes.LeftNote) {},
+	ChooseFolder: func() (string, error) { return "", nil }, ChooseFile: func() (string, error) { return "", nil }, Wished: func() {},
+}
+
 func start(t *testing.T) (context.Context, *Service, string) {
 	t.Helper()
 	if _, err := chromium.Find(); err != nil {
@@ -39,11 +46,7 @@ func start(t *testing.T) (context.Context, *Service, string) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	t.Cleanup(cancel)
-	shown := panes.NewService(chromium.Find, t.TempDir(), panes.Tell{
-		Linked: func(string) {}, Untooled: func() {}, Save: func(string) (string, error) { return "", nil }, Copied: func(string) {}, Followed: func(panes.Note) {}, Asked: func(panes.Ask) {}, Tipped: func(panes.Tip) {},
-		Questioned: func(panes.Question) {}, Went: func(panes.Place) {}, Stopped: func() {}, Raised: func(panes.Keyboard) {}, Fitted: func(panes.Fits) {}, Logged: func(panes.Errors) {}, Shaped: func(panes.Shape) {}, Marked: func(panes.Marks) {}, Arranged: func([]panes.Pane) {}, Watched: func(panes.Watched) {}, Walked: func(panes.Walked) {}, Changed: func(int) {}, Grown: func(int) {}, Fetched: func(int) {},
-		ChooseFolder: func() (string, error) { return "", nil }, ChooseFile: func() (string, error) { return "", nil }, Wished: func() {},
-	})
+	shown := panes.NewService(chromium.Find, t.TempDir(), silent)
 	t.Cleanup(func() { _ = shown.ServiceShutdown() })
 	if _, err := shown.Panes(ctx); err != nil {
 		t.Fatal(err)

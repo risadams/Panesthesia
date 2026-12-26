@@ -92,6 +92,7 @@ type Service struct {
 	picked       picked
 	poses        poses
 	edits        edits
+	leftNotes    leftNotes
 	tools        tools
 	card         card
 	walking      walking
@@ -246,6 +247,8 @@ type Tell struct {
 	Linked func(address string)
 	// Untooled is called when those closed by themselves.
 	Untooled func()
+	// Noted is called with every note when one was left, answered or removed.
+	Noted func([]LeftNote)
 	// Followed is called when what a pane has to say about following another changes.
 	Followed func(Note)
 }
@@ -267,6 +270,8 @@ func NewService(find func() (chromium.Installed, error), folder string, tell Tel
 	s.samples.folder = filepath.Join(folder, "samples")
 	s.edits.path = filepath.Join(folder, "changes.json")
 	s.edits.read()
+	s.leftNotes.path = filepath.Join(folder, "notes.json")
+	s.leftNotes.read()
 	s.options.path = filepath.Join(folder, "options.json")
 	s.headers.path = filepath.Join(folder, "headers.json")
 	s.headers.read()

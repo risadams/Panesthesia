@@ -864,6 +864,46 @@ export interface Leading {
 }
 
 /**
+ * LeftNote is what was written about an element of a page, by the user and by an agent that answered.
+ * Nothing of it is put into the page.
+ */
+export interface LeftNote {
+    "id": number;
+    "site": string;
+
+    /**
+     * Of the page, on its site.
+     */
+    "path": string;
+
+    /**
+     * The element's, as an Element's.
+     */
+    "name": string;
+
+    /**
+     * What it is in, from the outside.
+     */
+    "in": string[] | null;
+
+    /**
+     * The element's own, as they were.
+     */
+    "words": string;
+
+    /**
+     * Oldest first.
+     */
+    "said": Remark[] | null;
+
+    /**
+     * Whether an agent says that it is.
+     */
+    "done": boolean;
+    "at": string;
+}
+
+/**
  * Line is something that the pages said in the console, or that went wrong in them. All of it is
  * the pages' words. It is only kept until they load again, and is never written anywhere.
  */
@@ -1384,6 +1424,17 @@ export interface Question {
      * Those that ask.
      */
     "panes": number[] | null;
+}
+
+/**
+ * Remark is one thing that was said in a note.
+ */
+export interface Remark {
+    /**
+     * What the agent is called. Empty is the user.
+     */
+    "by": string;
+    "text": string;
 }
 
 /**

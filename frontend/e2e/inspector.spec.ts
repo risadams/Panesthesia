@@ -35,6 +35,13 @@ test('what is pressed is picked in every pane, and the page hears nothing of it'
   await page.getByRole('button', { name: 'Build' }).click()
   await expect(page.getByRole('button', { name: 'Pick an element' })).toHaveAttribute('aria-pressed', 'true')
   const canvas = page.locator('main canvas').first()
+  // The inspector takes room, and the panes take a moment to fit in what is left.
+  await expect(inspector(page)).toBeVisible()
+  await expect.poll(async () => {
+    const before = await canvas.boundingBox()
+    await page.waitForTimeout(150)
+    return JSON.stringify(before) === JSON.stringify(await canvas.boundingBox())
+  }).toBe(true)
   const drawn = (await canvas.boundingBox())!
   await page.mouse.move(drawn.x + drawn.width / 2, drawn.y + drawn.height / 2)
   await expect(outlines(page)).toHaveCount(2) // It is hidden in the third.
