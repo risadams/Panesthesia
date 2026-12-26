@@ -23,11 +23,11 @@
   async function set(event: Event, key: Exclude<keyof Pane, 'id'>) {
     const field = event.currentTarget as HTMLInputElement
     if (!field.checkValidity()) return void field.reportValidity()
-    const value = { checkbox: field.checked, number: field.valueAsNumber }[field.type] ?? (key === 'density' ? Number(field.value) : field.value)
+    const value = { checkbox: field.checked, number: field.valueAsNumber }[field.type] ?? (key === 'density' || key === 'slowed' ? Number(field.value) : field.value)
     await change({ [key]: value })
     // If it couldn't be changed, the field says what still is.
     if (field.type === 'checkbox') field.checked = Boolean(pane[key])
-    else field.value = String(key === 'density' ? density : (pane[key] ?? ''))
+    else field.value = String(key === 'density' ? density : key === 'slowed' ? (pane.slowed ?? 0) : (pane[key] ?? ''))
   }
 
   // Zero is what a pane had that was kept from before they had one.
@@ -156,6 +156,25 @@
           <option value="iphone">Safari on an iPhone</option>
           <option value="safari">Safari on an iPad or a Mac</option>
           <option value="android">Chrome on Android</option>
+        </select>
+      </label>
+      <label>
+        Network
+        <select value={pane.network ?? ''} onchange={(event) => set(event, 'network')}>
+          <option value="">This computer's</option>
+          <option value="fair">4G</option>
+          <option value="slow">Poor 4G</option>
+          <option value="slower">3G</option>
+          <option value="none">None</option>
+        </select>
+      </label>
+      <label>
+        Processor
+        <select value={String(pane.slowed ?? 0)} onchange={(event) => set(event, 'slowed')}>
+          <option value="0">This computer's</option>
+          <option value="2">2 times slower</option>
+          <option value="4">4 times slower</option>
+          <option value="6">6 times slower</option>
         </select>
       </label>
       <label class="check">
