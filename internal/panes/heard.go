@@ -70,7 +70,7 @@ func (p *page) heard(ctx context.Context) (Heard, error) {
 	if err != nil {
 		return Heard{}, err
 	}
-	defer p.letGo()
+	defer p.letGo(object)
 	var tree struct {
 		Nodes []struct {
 			Ignored bool `json:"ignored"`
@@ -150,7 +150,8 @@ func stateOf(name, value string) string {
 	return words + " " + value
 }
 
-// holdPicked has the browser keep hold of the element that is picked, and returns its name for it. letGo ends it.
+// holdPicked has the browser keep hold of the element that is picked, and returns its name for it. letGo
+// ends it, for whoever has that name alone: others may be asking about the same element.
 func (p *page) holdPicked(ctx context.Context) (string, error) {
 	p.worldMu.Lock()
 	world := p.world
@@ -164,7 +165,7 @@ func (p *page) holdPicked(ctx context.Context) (string, error) {
 		} `json:"result"`
 	}
 	if err := p.Call(ctx, "Runtime.evaluate", map[string]any{
-		"expression": "panesthesia.thePicked()", "uniqueContextId": world, "objectGroup": "picked",
+		"expression": "panesthesia.thePicked()", "uniqueContextId": world,
 	}, &held); err != nil {
 		return "", err
 	}
@@ -174,6 +175,6 @@ func (p *page) holdPicked(ctx context.Context) (string, error) {
 	return held.Result.Object, nil
 }
 
-func (p *page) letGo() {
-	_ = p.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": "picked"})
+func (p *page) letGo(object string) {
+	_ = p.Send("Runtime.releaseObject", map[string]any{"objectId": object})
 }

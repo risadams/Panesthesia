@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -90,4 +91,21 @@ func TestRolesAndLandmarks(t *testing.T) {
 			t.Errorf("of %s it is told %s", id, got)
 		}
 	}
+
+	// Its rules are asked for at the same time, and neither lets go of what the other holds.
+	hears("say")
+	var each sync.WaitGroup
+	for range 40 {
+		each.Go(func() {
+			if heard, err := s.Heard(ctx, pane); err != nil || heard.Role != "heading" {
+				t.Errorf("with its rules it is told %+v, %v", heard, err)
+			}
+		})
+		each.Go(func() {
+			if rules, err := s.Rules(ctx, pane); err != nil || len(rules) == 0 {
+				t.Errorf("while it is heard its rules are %v, %v", rules, err)
+			}
+		})
+	}
+	each.Wait()
 }
