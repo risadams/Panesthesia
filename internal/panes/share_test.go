@@ -105,6 +105,10 @@ func TestHowALinkLooks(t *testing.T) {
 	if head.Title != "Corner Bakery" || head.Lang != "en" || head.Canonical != "/" || !slices.Equal(head.Metas, []Meta{{"description", "Bread"}, {"og:image", "/card.png"}}) {
 		t.Errorf("the page says %+v", head)
 	}
+	evaluate(ctx, t, s, 1, `document.body.insertAdjacentHTML('beforeend', '<p itemscope>'), 0`, new(int))
+	if changed, err := s.Head(ctx, 1); err != nil || changed.Rest == head.Rest {
+		t.Errorf("structured data came, and the page says %+v (%v)", changed, err)
+	}
 	if got := found.Picture; got.Problem != "" || got.Width != 2400 || got.Height != 1260 || got.Size != file.Len() || got.Status != 200 {
 		t.Errorf("the picture is %+v", got)
 	}

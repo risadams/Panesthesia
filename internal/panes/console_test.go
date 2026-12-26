@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -23,7 +24,7 @@ func shape(lines []Line) []string {
 }
 
 func TestTheSameWordsFromSeveralPanesAreOneLine(t *testing.T) {
-	s := NewService(nil, t.TempDir(), Tell{Logged: func(int) {}})
+	s := NewService(nil, t.TempDir(), Tell{Logged: func(Errors) {}})
 	c := &s.console
 	say := func(pane int, words ...string) {
 		for _, word := range words {
@@ -82,6 +83,13 @@ setTimeout(() => basket.add(1))
 		}
 	}))
 	defer site.Close()
+	var mu sync.Mutex
+	var told Errors
+	s.tell.Logged = func(errors Errors) {
+		mu.Lock()
+		defer mu.Unlock()
+		told = errors
+	}
 	defer func() {
 		if t.Failed() {
 			t.Logf("it has:\n%s", strings.Join(shape(s.Console()), "\n"))
@@ -117,6 +125,22 @@ setTimeout(() => basket.add(1))
 		got := strings.Join(shape(s.Console()), "\n")
 		return strings.Contains(got, "answer: 404"+strings.TrimRight(all, " ")) &&
 			strings.Contains(got, "error: Failed to load resource: the server responded with a status of 404 (Not Found)"+all+"nothing")
+	})
+
+	// How many of them are errors is told of each pane.
+	eventually(ctx, t, "the errors of each pane are counted", func() bool {
+		each, all := map[int]int{}, 0
+		for _, line := range s.Console() {
+			if line.Kind == "error" {
+				all++
+				for _, said := range line.Said {
+					each[said.Pane]++
+				}
+			}
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		return all > 1 && told.Lines == all && reflect.DeepEqual(told.Panes, each)
 	})
 
 	// Loading again starts it again, and so it doesn't say everything twice.

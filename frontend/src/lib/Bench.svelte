@@ -1,6 +1,7 @@
 <script module lang="ts">
   /** Other benches that take the place of this one. */
   export interface Tabs {
+    label: string
     names: string[]
     turn: (to: string) => void
   }
@@ -92,7 +93,7 @@
   <header>
     {#if tabs}
       <h2 class="spoken">{title}</h2>
-      <div class="group" role="group" aria-label="Debug shows">
+      <div class="group" role="group" aria-label={tabs.label}>
         {#each tabs.names as name (name)}<button aria-pressed={name === title} onclick={() => tabs.turn(name)}>{name}</button>{/each}
       </div>
     {:else}
@@ -198,7 +199,11 @@
     rotate: -90deg;
   }
 
-  @container bench (max-width: 760px) {
+  .controls :global(input[type='search']) {
+    width: 160px;
+  }
+
+  @container bench (max-width: 1020px) {
     header {
       flex-wrap: wrap;
       gap: 6px 16px;

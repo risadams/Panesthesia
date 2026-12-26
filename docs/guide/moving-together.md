@@ -25,4 +25,4 @@ A menu that only exists on phones is the usual case. Open it in a phone pane, an
 
 What a press does, it does once in every pane. If you send a form with six panes moving together, the site gets it six times. That's harmless on a site you're building, and less so on a live one. Before you send anything that counts, focus on one pane or turn moving together off.
 
-All panes share one browser profile. If you sign in to a site in one, you're signed in to it in all of them.
+All panes share one browser profile. If you sign in to a site in one, you're signed in to it in all of them. To be signed in as somebody else in one pane, or signed out, give it [a sign-in of its own](devices.md#a-sign-in-of-its-own).
