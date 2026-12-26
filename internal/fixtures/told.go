@@ -24,6 +24,9 @@ const told = () => ({
 	mouse: navigator.maxTouchPoints === 0 && !('ontouchstart' in window) && is('(pointer: fine)') && is('(hover: hover)'),
 	scheme: is('(prefers-color-scheme: dark)') ? 'dark' : 'light',
 	motion: is('(prefers-reduced-motion: reduce)') ? 'reduce' : 'no-preference',
+	contrast: ['more', 'less'].find(much => is('(prefers-contrast: ' + much + ')')) ?? '',
+	forced: is('(forced-colors: active)'), opaque: is('(prefers-reduced-transparency: reduce)'), print: is('print'),
+	saving: navigator.connection?.saveData ?? false,
 	agent: navigator.userAgent, platform: navigator.platform,
 	mobile: navigator.userAgentData?.mobile ?? false, brands: (navigator.userAgentData?.brands ?? []).map(({ brand }) => brand),
 })
@@ -31,7 +34,7 @@ const told = () => ({
 
 func told(r *http.Request) []byte {
 	sent, _ := json.Marshal(map[string]string{
-		"agent": r.UserAgent(), "mobile": r.Header.Get("Sec-CH-UA-Mobile"), "platform": r.Header.Get("Sec-CH-UA-Platform"),
+		"agent": r.UserAgent(), "mobile": r.Header.Get("Sec-CH-UA-Mobile"), "platform": r.Header.Get("Sec-CH-UA-Platform"), "saving": r.Header.Get("Save-Data"),
 	})
 	// json.Marshal escapes what could end the script.
 	script := fmt.Sprintf("const sent = %s\n%s", sent, toldScript)

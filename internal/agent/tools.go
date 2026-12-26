@@ -230,6 +230,17 @@ func called(pane panes.Pane) string {
 	if pane.Motion == "reduce" {
 		parts = append(parts, "reduced motion")
 	}
+	if pane.Contrast != "" {
+		parts = append(parts, pane.Contrast+" contrast")
+	}
+	for _, wish := range []struct {
+		is   bool
+		name string
+	}{{pane.Forced, "forced colours"}, {pane.Opaque, "reduced transparency"}, {pane.Saving, "saves data"}, {pane.Print, "print"}} {
+		if wish.is {
+			parts = append(parts, wish.name)
+		}
+	}
 	if pane.Agent != "" {
 		parts = append(parts, "says it is "+pane.Agent)
 	}

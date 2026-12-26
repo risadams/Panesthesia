@@ -13,6 +13,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - Panes of any size, as many as you need, drawn by the Chrome or Edge you already have, in a profile of its own. Arrange them wrapped or in a row, focus on one, and bring back one you removed. (#6, #19, #49, #54, #128, #131)
 - Scrolling, pressing, pointing and typing in one pane happens in all of them, by what is on the page and not by where it is. Any pane can go on its own. (#12, #13, #34, #35)
 - Each pane is its own device: its size, density, touch screen, colour scheme, motion and browser name. (#14, #38, #149)
+- A pane can ask for more or less contrast, forced colours, less data or nothing seen through, and show the page as it would be printed. (#150)
 - A ruler on each pane that marks where the site's own CSS changes. Press a mark to add a pane there, or drag the end to resize. A pane that scrolls sideways says so. (#50, #55, #57, #58)
 - Drop-downs, date pickers, questions and signing in, with back, forward and reload, and copy and paste with the rest of your system. (#22, #23, #24, #32, #33, #39, #40, #41, #42, #44)
 - **Build** picks the same element in every pane, says what differs, and tries CSS that you copy or undo. The page's elements are a tree beside it. Changes are there again after a restart. (#61, #62, #68, #72, #73, #74, #121, #126)

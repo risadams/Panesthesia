@@ -15,9 +15,12 @@ type said struct {
 	Width, Height, Points int
 	Touch, Mouse, Mobile  bool
 	Scheme, Motion        string
+	Contrast              string
+	Forced, Opaque        bool
+	Print, Saving         bool
 	Agent, Platform       string
 	Brands                []string
-	Sent                  struct{ Agent, Mobile, Platform string }
+	Sent                  struct{ Agent, Mobile, Platform, Saving string }
 	Framed                *said
 	Worked                string
 }
@@ -38,11 +41,11 @@ func TestEachPaneIsToldItsOwn(t *testing.T) {
 	ctx, s, site := running(t)
 	// Every setting differs from the pane before, and no two panes are the same.
 	want := []Pane{
-		{ID: 1, Width: 360, Height: 640, Touch: true, Scheme: "dark", Motion: "reduce", Agent: "iphone"},
-		{ID: 2, Width: 500, Height: 900, Scheme: "light", Motion: "no-preference", Agent: "android"},
-		{ID: 3, Width: 800, Height: 1100, Touch: true, Scheme: "dark", Motion: "no-preference", Agent: "safari"},
-		{ID: 4, Width: 1100, Height: 700, Scheme: "light", Motion: "reduce"},
-		{ID: 5, Width: 1300, Height: 820, Touch: true, Scheme: "light", Motion: "no-preference"},
+		{ID: 1, Width: 360, Height: 640, Touch: true, Scheme: "dark", Motion: "reduce", Agent: "iphone", Contrast: "more"},
+		{ID: 2, Width: 500, Height: 900, Scheme: "light", Motion: "no-preference", Agent: "android", Saving: true},
+		{ID: 3, Width: 800, Height: 1100, Touch: true, Scheme: "dark", Motion: "no-preference", Agent: "safari", Contrast: "less", Opaque: true},
+		{ID: 4, Width: 1100, Height: 700, Scheme: "light", Motion: "reduce", Print: true},
+		{ID: 5, Width: 1300, Height: 820, Touch: true, Scheme: "light", Motion: "no-preference", Forced: true},
 		{ID: 6, Width: 1700, Height: 950, Scheme: "dark", Motion: "reduce", Agent: "iphone"},
 	}
 	agents := map[string]string{"iphone": "iPhone", "safari": "Macintosh", "android": "Android", "": "Chrome/"}
@@ -55,6 +58,9 @@ func TestEachPaneIsToldItsOwn(t *testing.T) {
 			}
 			for where, heard := range map[string]said{"the page": got, "the frame": *got.Framed} {
 				if heard.Touch != pane.Touch || heard.Mouse == pane.Touch || heard.Scheme != pane.Scheme || heard.Motion != pane.Motion {
+					t.Errorf("%s: %s in pane %d was told %+v, want %+v", when, where, pane.ID, heard, pane)
+				}
+				if heard.Forced != pane.Forced || !pane.Forced && heard.Contrast != pane.Contrast || heard.Opaque != pane.Opaque || heard.Print != pane.Print || heard.Saving != pane.Saving || (heard.Sent.Saving == "on") != pane.Saving {
 					t.Errorf("%s: %s in pane %d was told %+v, want %+v", when, where, pane.ID, heard, pane)
 				}
 				for _, agent := range []string{heard.Agent, heard.Sent.Agent, got.Worked} {
@@ -106,7 +112,7 @@ func TestAChangeThatCannotBeMade(t *testing.T) {
 	s := NewService(nil, t.TempDir(), Tell{})
 	for _, pane := range []Pane{
 		{ID: 1, Width: 0, Height: 500}, {ID: 1, Width: 500, Height: 5000},
-		{ID: 1, Width: 500, Height: 500, Scheme: "sepia"}, {ID: 1, Width: 500, Height: 500, Motion: "some"}, {ID: 1, Width: 500, Height: 500},
+		{ID: 1, Width: 500, Height: 500, Scheme: "sepia"}, {ID: 1, Width: 500, Height: 500, Motion: "some"}, {ID: 1, Width: 500, Height: 500, Contrast: "most"}, {ID: 1, Width: 500, Height: 500},
 	} {
 		if err := s.Change(t.Context(), pane); err == nil {
 			t.Errorf("%+v was accepted", pane)

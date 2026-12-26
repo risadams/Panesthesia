@@ -739,6 +739,32 @@ export interface Pane {
      * told so: the pictures of it are as large as they would be anyway.
      */
     "density"?: number;
+
+    /**
+     * What else its visitor asks for. Empty is whatever the system says.
+     * "more" or "less".
+     */
+    "contrast"?: string;
+
+    /**
+     * Whether it has a few colours of its own in place of the page's.
+     */
+    "forced"?: boolean;
+
+    /**
+     * Whether nothing should be seen through.
+     */
+    "opaque"?: boolean;
+
+    /**
+     * Whether it saves data.
+     */
+    "saving"?: boolean;
+
+    /**
+     * Whether the page is laid out as it would be printed.
+     */
+    "print"?: boolean;
 }
 
 /**
