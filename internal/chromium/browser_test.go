@@ -436,11 +436,12 @@ func TestEveryDownloadIsRefused(t *testing.T) {
 		if err != nil {
 			continue
 		}
-		t.Run(name, func(t *testing.T) { refusesDownloads(t, found) })
+		t.Run(name, func(t *testing.T) { refusesDownloads(t, found, false) })
+		t.Run(name+" in a session of its own", func(t *testing.T) { refusesDownloads(t, found, true) })
 	}
 }
 
-func refusesDownloads(t *testing.T, found Installed) {
+func refusesDownloads(t *testing.T, found Installed, apart bool) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/attached":
@@ -464,7 +465,13 @@ func refusesDownloads(t *testing.T, found Installed) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	page, err := b.NewPage(soon(t))
+	session := ""
+	if apart {
+		if session, err = b.NewSession(soon(t)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page, err := b.NewPageIn(soon(t), session)
 	if err != nil {
 		t.Fatal(err)
 	}

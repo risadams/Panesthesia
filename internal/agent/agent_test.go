@@ -41,7 +41,7 @@ func start(t *testing.T) (context.Context, *Service, string) {
 	t.Cleanup(cancel)
 	shown := panes.NewService(chromium.Find, t.TempDir(), panes.Tell{
 		Linked: func(string) {}, Untooled: func() {}, Save: func(string) (string, error) { return "", nil }, Copied: func(string) {}, Followed: func(panes.Note) {}, Asked: func(panes.Ask) {}, Tipped: func(panes.Tip) {},
-		Questioned: func(panes.Question) {}, Went: func(panes.Place) {}, Stopped: func() {}, Fitted: func(panes.Fits) {}, Logged: func(int) {}, Shaped: func(panes.Shape) {}, Marked: func(panes.Marks) {}, Arranged: func([]panes.Pane) {}, Watched: func(panes.Watched) {}, Changed: func(int) {}, Grown: func(int) {}, Fetched: func(int) {},
+		Questioned: func(panes.Question) {}, Went: func(panes.Place) {}, Stopped: func() {}, Raised: func(panes.Keyboard) {}, Fitted: func(panes.Fits) {}, Logged: func(int) {}, Shaped: func(panes.Shape) {}, Marked: func(panes.Marks) {}, Arranged: func([]panes.Pane) {}, Watched: func(panes.Watched) {}, Changed: func(int) {}, Grown: func(int) {}, Fetched: func(int) {},
 		ChooseFolder: func() (string, error) { return "", nil },
 	})
 	t.Cleanup(func() { _ = shown.ServiceShutdown() })
