@@ -13,7 +13,7 @@ export interface Left {
   bench?: Bench
 }
 
-export const BENCHES = ['Console', 'Network', 'Speed', 'Stored', 'agent', 'devtools', 'share', 'check', 'Depth', 'Flashing'] as const
+export const BENCHES = ['Console', 'Network', 'Speed', 'Stored', 'agent', 'devtools', 'share', 'check', 'compare', 'Depth', 'Flashing'] as const
 export type Bench = (typeof BENCHES)[number]
 
 const KEPT = 'left'

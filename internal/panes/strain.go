@@ -39,7 +39,7 @@ func (s *Service) Strain(ctx context.Context, kinds []string) error {
 	var each sync.WaitGroup
 	for i, page := range all {
 		each.Go(func() {
-			again, err := page.strain(ctx, kinds)
+			again, err := s.strain(ctx, page, kinds)
 			if err == nil && again {
 				if page.asleep.Load() {
 					page.missed.reload = true
@@ -64,7 +64,7 @@ func (s *Service) Strained() []string {
 
 // strain has the pane's pages be tried with these from now on, and says whether the one that is open has
 // to be loaded again for it. Only for whoever holds Service.arranging, once it is open.
-func (p *page) strain(ctx context.Context, kinds []string) (again bool, err error) {
+func (s *Service) strain(ctx context.Context, p *page, kinds []string) (again bool, err error) {
 	before := p.strained
 	differs := func(kind string) bool { return slices.Contains(before, kind) != slices.Contains(kinds, kind) }
 	if !slices.ContainsFunc(strains, differs) {
@@ -115,9 +115,6 @@ func (p *page) strain(ctx context.Context, kinds []string) (again bool, err erro
 	if has("scripts") {
 		p.told.strained = append(p.told.strained, setting{"Emulation.setScriptExecutionDisabled", map[string]any{"value": true}})
 	}
-	if has("pictures") {
-		p.told.strained = append(p.told.strained, setting{"Fetch.enable", map[string]any{"patterns": []map[string]any{pictures}}})
-	}
 	frames := make([]*chromium.Page, 0, len(p.told.frames))
 	for _, frame := range p.told.frames {
 		frames = append(frames, frame)
@@ -136,8 +133,8 @@ func (p *page) strain(ctx context.Context, kinds []string) (again bool, err erro
 	if differs("pictures") {
 		p.signing.mu.Lock()
 		p.signing.blind = has("pictures")
-		p.hold()
 		p.signing.mu.Unlock()
+		s.hold(p)
 	}
 	if differs("spacing") {
 		var done bool
@@ -148,36 +145,3 @@ func (p *page) strain(ctx context.Context, kinds []string) (again bool, err erro
 
 // pictures are the requests that are held, and turned away, while a page is tried without them.
 var pictures = map[string]any{"urlPattern": "*", "resourceType": "Image"}
-
-// hold has the browser hold the requests that something is to be done about: those for pages while someone
-// signs in, and those for pictures while there are to be none. Only for whoever holds signing.mu.
-func (p *page) hold() {
-	held := []map[string]any{}
-	asks := p.signing.state == "asking"
-	if asks {
-		held = append(held, map[string]any{"urlPattern": "*", "resourceType": "Document"})
-	}
-	if p.signing.blind {
-		held = append(held, pictures)
-	}
-	if len(held) == 0 {
-		_ = p.Send("Fetch.disable", nil)
-		return
-	}
-	_ = p.Send("Fetch.enable", map[string]any{"handleAuthRequests": asks, "patterns": held})
-}
-
-// passing lets every request that is held go on, but for those of pictures.
-func passing(of *chromium.Page) {
-	of.On("Fetch.requestPaused", func(params json.RawMessage) {
-		var paused struct {
-			Kind string `json:"resourceType"`
-		}
-		_ = json.Unmarshal(params, &paused)
-		if paused.Kind == "Image" {
-			_ = of.Send("Fetch.failRequest", map[string]any{"requestId": request(params), "errorReason": "BlockedByClient"})
-			return
-		}
-		_ = of.Send("Fetch.continueRequest", map[string]any{"requestId": request(params)})
-	})
-}
