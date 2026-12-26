@@ -326,6 +326,15 @@ export interface Element {
 }
 
 /**
+ * Errors is how many lines of the console are errors, and how many of those each pane said. A pane
+ * that said none isn't in it.
+ */
+export interface Errors {
+    "lines": number;
+    "panes": { [_ in `${number}`]?: number } | null;
+}
+
+/**
  * Event is something done in a pane, with the pointer or the keyboard. Which fields count depends
  * on its kind.
  */

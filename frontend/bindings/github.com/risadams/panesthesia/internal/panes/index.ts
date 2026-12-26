@@ -22,6 +22,7 @@ export type {
     Device,
     Earlier,
     Element,
+    Errors,
     Event,
     Fetched,
     Filled,

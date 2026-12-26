@@ -6,6 +6,8 @@ Press **Debug** in the rail. Four lists open in the tray, and each covers every 
 
 What the pages log, and what goes wrong in them. A message that several panes give is one line, with the widths it came from.
 
+A pane whose page has had errors shows how many beside its name. Press that number to open the console with that pane's lines, or choose a pane at the top of the console.
+
 Type a script at the bottom and press <kbd>Enter</kbd> to run it in every pane. If the answers differ, you see each one and where it came from:
 
 ![The console, with a script that counts the columns of the shop at each width](../img/console-light.webp#gh-light-mode-only)

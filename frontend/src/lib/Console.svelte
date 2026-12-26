@@ -8,18 +8,21 @@
     /** The pane that has the canvas to itself, if one has. A script is only run in that. */
     focus?: number
     lines: Line[]
+    /** The pane whose lines are shown, or nothing for those of every pane. */
+    only: number | undefined
     tabs: Tabs
     pick: (id: number) => void
     attempt: (work: Promise<unknown>) => void
     close: () => void
   }
 
-  const { panes, focus, lines, tabs, pick, attempt, close }: Props = $props()
+  let { panes, focus, lines, only = $bindable(), tabs, pick, attempt, close }: Props = $props()
 
   const KINDS: Record<string, string> = { error: 'Error', warning: 'Warning', log: 'Log', run: 'Run', answer: 'Answer' }
 
   let onlyErrors = $state(false)
-  const shown = $derived(onlyErrors ? lines.filter(({ kind }) => kind === 'error') : lines)
+  const of = $derived(panes.some(({ id }) => id === only) ? only : undefined)
+  const shown = $derived(lines.filter(({ kind, said }) => (!onlyErrors || kind === 'error') && (!of || said?.some(({ pane }) => pane === of))))
 
   /** Who said a line: every pane, if they all did and as often, or each by its width. */
   function by({ said }: Line) {
@@ -73,6 +76,10 @@
 
 <Bench title="Console" about="Every pane, since its page was loaded" {tabs} {close}>
   {#snippet controls()}
+    <select aria-label="Lines of" bind:value={() => of, (id) => (only = id)}>
+      <option value={undefined}>Every pane</option>
+      {#each panes as pane (pane.id)}<option value={pane.id}>{nameOf(pane)}</option>{/each}
+    </select>
     <div class="group" role="group" aria-label="Console shows">
       <button aria-pressed={!onlyErrors} onclick={() => (onlyErrors = false)}>Everything</button>
       <button aria-pressed={onlyErrors} onclick={() => (onlyErrors = true)}>Errors</button>
@@ -94,7 +101,7 @@
         </span>
       </div>
     {:else}
-      <p>{onlyErrors && lines.length > 0 ? 'No errors.' : 'The pages have said nothing yet.'}</p>
+      <p>{onlyErrors && lines.length > 0 ? 'No errors.' : of && lines.length > 0 ? 'This page has said nothing yet.' : 'The pages have said nothing yet.'}</p>
     {/each}
   </div>
   <form onsubmit={run}>
