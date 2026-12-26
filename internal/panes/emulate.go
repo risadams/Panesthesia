@@ -30,6 +30,7 @@ const densest = 4
 type told struct {
 	mu       sync.Mutex // Never held during a Call, because what the browser reports needs it.
 	settings []setting
+	taken    []setting                 // What a phone takes of the page.
 	sight    setting                   // How the page is seen, or empty.
 	frames   map[string]*chromium.Page // Frames from other sites, by session. Each is told by itself.
 
@@ -354,11 +355,14 @@ func (p Pane) density() float64 {
 	return p.Density
 }
 
-// printed has a page that has just come be laid out for print, if the pane's are. The browser forgets
-// that with each page. This only sends, because it is called for what the browser says.
-func (p *page) printed() {
+// tellAgain tells a page that has just come what the browser forgets with each page: what a phone takes of it,
+// and whether it is laid out for print. This only sends, because it is called for what the browser says.
+func (p *page) tellAgain() {
 	p.told.mu.Lock()
 	defer p.told.mu.Unlock()
+	for _, setting := range p.told.taken {
+		_ = p.Send(setting.method, setting.params)
+	}
 	for _, setting := range p.told.settings {
 		if setting.params["media"] == "print" {
 			_ = p.Send(setting.method, setting.params)
@@ -385,11 +389,14 @@ func (p *page) sizeAbove(ctx context.Context, pane Pane, keyboard int) error {
 	p.drawing.late = p.drawing.cancel != nil
 	p.drawing.mu.Unlock()
 	p.told.dense.Store(math.Float64bits(pane.density()))
-	for _, setting := range []setting{
-		size,
+	taken := []setting{
 		{"Emulation.setSafeAreaInsetsOverride", map[string]any{"insets": insets}},
 		{"Emulation.setSmallViewportHeightDifferenceOverride", map[string]any{"difference": pane.Bars}},
-	} {
+	}
+	p.told.mu.Lock()
+	p.told.taken = taken
+	p.told.mu.Unlock()
+	for _, setting := range append([]setting{size}, taken...) {
 		if err := p.Call(ctx, setting.method, setting.params, nil); err != nil {
 			return err
 		}
