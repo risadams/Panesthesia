@@ -20,10 +20,20 @@ Press the sliders in a pane's caption.
 | Nothing seen through | For `prefers-reduced-transparency` |
 | Less data | The page and the server are told to save data, by `navigator.connection.saveData` and the `Save-Data` header. It loads again |
 | Laid out for print | The page as its print styles have it, at the pane's width. Paper has pages, and this doesn't |
+| Language | What the page is asked for in and what it's told, such as `ar-EG`. Dates and numbers follow it. It loads again |
+| Laid out from right to left | Turns the page round by setting `dir` on its `html`, so you can see what a layout does with it. It loads again |
+| Time zone | What time the page thinks it is. It loads again |
+| Place | A latitude and a longitude, for pages that ask where they are |
 | Says it is | The browser name the page is given: Chrome or Edge as installed, Safari on an iPhone, an iPad or a Mac, or Chrome on Android. It loads again |
 | Moves with the others | Whether it [follows the other panes](moving-together.md) |
 
 The moon in a wide pane's caption turns its page dark in one press. To change them all at once, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> and type "every pane".
+
+## Where you really are
+
+A page is never told where your computer is. Without a place of its own, a pane says that there's no telling.
+
+A frame from another site may have the language and time zone of another pane, if the same site is in a frame there too. The browser runs both in one process, and that has one of each.
 
 ## What it can't tell you
 

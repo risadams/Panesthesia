@@ -39,6 +39,11 @@ type Pane struct {
 	Opaque   bool   `json:"opaque,omitempty"`   // Whether nothing should be seen through.
 	Saving   bool   `json:"saving,omitempty"`   // Whether it saves data.
 	Print    bool   `json:"print,omitempty"`    // Whether the page is laid out as it would be printed.
+	// Where its visitor is. Empty is wherever this computer is, but for the place: that is never told.
+	Language string `json:"language,omitempty"` // Such as "ar-EG".
+	Zone     string `json:"zone,omitempty"`     // The time zone, such as "Africa/Cairo".
+	Place    string `json:"place,omitempty"`    // Latitude and longitude, such as "30.04, 31.24".
+	RTL      bool   `json:"rtl,omitempty"`      // Whether the page is laid out from right to left, whatever it says.
 }
 
 // reference is the panes that the first launch begins with. Their sizes are those the performance targets are set for
@@ -137,6 +142,8 @@ type page struct {
 	signing signing
 
 	dressing sync.Mutex // Held while it is given CSS that is being tried.
+
+	opening string // The browser's name for what begin gave it. Only for whoever holds mu, once it is open.
 
 	worldMu sync.Mutex
 	world   string // The browser's name for where page.js runs in the page that is open.
@@ -319,6 +326,9 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 		return nil, err
 	}
 	if err := s.prepare(ctx, made); err != nil {
+		return nil, err
+	}
+	if err := made.begin(ctx, pane); err != nil {
 		return nil, err
 	}
 	if err := s.listen(ctx, made); err != nil {

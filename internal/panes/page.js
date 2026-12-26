@@ -1264,6 +1264,17 @@
     return {}
   }
 
+  /** Has a page be laid out the other way, from its first moment and whatever it says. Its frames aren't. */
+  function turn(way) {
+    if (top !== window) return
+    let left = 50 // A page that puts it back each time would go on forever.
+    const set = () => {
+      if (document.documentElement && document.documentElement.dir !== way && left-- > 0) document.documentElement.dir = way
+    }
+    new MutationObserver(set).observe(document, { childList: true, subtree: true, attributeFilter: ['dir'] })
+    set()
+  }
+
   // The CSS that is being tried. It comes after the page's own, and belongs to one site.
   let sheets = []
   function dress(wanted) {
@@ -1957,6 +1968,7 @@
     wind,
     tellPlace: afresh(tellPlace),
     dress,
+    turn,
     sideways,
     speed,
     stored,

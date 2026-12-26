@@ -752,13 +752,14 @@
         all.push({ name: 'Less contrast in every pane', words: 'low prefers accessibility', go: () => everyPane({ contrast: 'less' }) })
         all.push({ name: 'Contrast as the system has it in every pane', words: 'prefers accessibility', go: () => everyPane({ contrast: '' }) })
         // Each is turned on until every pane has it.
-        const wish = (key: 'forced' | 'opaque' | 'saving' | 'print', on: string, off: string, words: string) => {
+        const wish = (key: 'forced' | 'opaque' | 'saving' | 'print' | 'rtl', on: string, off: string, words: string) => {
           const had = panes.every((pane) => pane[key])
           all.push({ name: `${had ? off : on} in every pane`, words, go: () => everyPane({ [key]: !had }) })
         }
         wish('forced', 'As with a contrast theme', "The page's own colours", 'forced colors high contrast windows accessibility')
         wish('opaque', 'Nothing seen through', 'Things seen through again', 'transparency reduced glass blur')
         wish('saving', 'Less data', 'As much data as usual', 'save saver reduced slow')
+        wish('rtl', 'Lay the page out from right to left', 'Lay the page out its own way', 'rtl direction arabic hebrew bidi mirror')
         wish('print', 'Lay the page out for print', 'Lay the page out for a screen', 'paper media printer pdf')
       }
       if (!focus) {

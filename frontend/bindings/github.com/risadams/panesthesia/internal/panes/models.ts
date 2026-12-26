@@ -765,6 +765,27 @@ export interface Pane {
      * Whether the page is laid out as it would be printed.
      */
     "print"?: boolean;
+
+    /**
+     * Where its visitor is. Empty is wherever this computer is, but for the place: that is never told.
+     * Such as "ar-EG".
+     */
+    "language"?: string;
+
+    /**
+     * The time zone, such as "Africa/Cairo".
+     */
+    "zone"?: string;
+
+    /**
+     * Latitude and longitude, such as "30.04, 31.24".
+     */
+    "place"?: string;
+
+    /**
+     * Whether the page is laid out from right to left, whatever it says.
+     */
+    "rtl"?: boolean;
 }
 
 /**
