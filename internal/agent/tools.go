@@ -236,9 +236,14 @@ func called(pane panes.Pane) string {
 	for _, wish := range []struct {
 		is   bool
 		name string
-	}{{pane.Forced, "forced colours"}, {pane.Opaque, "reduced transparency"}, {pane.Saving, "saves data"}, {pane.Print, "print"}} {
+	}{{pane.Forced, "forced colours"}, {pane.Opaque, "reduced transparency"}, {pane.Saving, "saves data"}, {pane.Print, "print"}, {pane.RTL, "right to left"}} {
 		if wish.is {
 			parts = append(parts, wish.name)
+		}
+	}
+	for _, where := range []string{pane.Language, pane.Zone} {
+		if where != "" {
+			parts = append(parts, where)
 		}
 	}
 	if pane.Agent != "" {

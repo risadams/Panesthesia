@@ -3,9 +3,12 @@ package panes
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -118,6 +121,23 @@ func identityOf(name string, own *chromium.Browser, system string) (identity, er
 	return identity{}, fmt.Errorf("there is no browser called %q to be", name)
 }
 
+var (
+	aLanguage = regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$`)
+	aZone     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}$`)
+)
+
+// coordinates reads a place, as a map or a person writes it.
+func coordinates(place string) (latitude, longitude float64, err error) {
+	north, east, both := strings.Cut(place, ",")
+	latitude, wrong := strconv.ParseFloat(strings.TrimSpace(north), 64)
+	longitude, wrongToo := strconv.ParseFloat(strings.TrimSpace(east), 64)
+	// What isn't a number is in no range either.
+	if !both || wrong != nil || wrongToo != nil || !(math.Abs(latitude) <= 90) || !(math.Abs(longitude) <= 180) {
+		return 0, 0, errors.New("a place is a latitude and a longitude, such as 30.04, 31.24")
+	}
+	return latitude, longitude, nil
+}
+
 func (p Pane) check() error {
 	if p.Width < least || p.Width > most || p.Height < least || p.Height > most {
 		return fmt.Errorf("a pane can be from %d to %d pixels each way", least, most)
@@ -134,6 +154,17 @@ func (p Pane) check() error {
 	case "", "reduce", "no-preference":
 	default:
 		return fmt.Errorf("there is no motion setting called %q", p.Motion)
+	}
+	if p.Language != "" && !aLanguage.MatchString(p.Language) {
+		return fmt.Errorf("%q is no language. One is written as in en-GB or ar", p.Language)
+	}
+	if p.Zone != "" && !aZone.MatchString(p.Zone) {
+		return fmt.Errorf("%q is no time zone. One is written as in Africa/Cairo", p.Zone)
+	}
+	if p.Place != "" {
+		if _, _, err := coordinates(p.Place); err != nil {
+			return err
+		}
 	}
 	switch p.Contrast {
 	case "", "more", "less":
@@ -162,6 +193,20 @@ func (p Pane) settings(own *chromium.Browser) ([]setting, error) {
 	if who.hints != nil {
 		agent["userAgentMetadata"] = who.hints
 	}
+	if p.Language != "" {
+		agent["acceptLanguage"] = p.Language // What it asks servers for, and what it says to pages.
+		if short, _, more := strings.Cut(p.Language, "-"); more {
+			agent["acceptLanguage"] = p.Language + "," + short
+		}
+	}
+	place := map[string]any{} // Without one, the browser says that there is no telling.
+	if p.Place != "" {
+		latitude, longitude, err := coordinates(p.Place)
+		if err != nil {
+			return nil, err
+		}
+		place = map[string]any{"latitude": latitude, "longitude": longitude, "accuracy": 20}
+	}
 	when := func(is bool, value string) string {
 		if is {
 			return value
@@ -185,6 +230,9 @@ func (p Pane) settings(own *chromium.Browser) ([]setting, error) {
 		{"Emulation.setDataSaverOverride", saving},
 		{"Network.setExtraHTTPHeaders", map[string]any{"headers": headers}},
 		{"Emulation.setUserAgentOverride", agent},
+		{"Emulation.setGeolocationOverride", place},
+		{"Emulation.setLocaleOverride", map[string]any{"locale": p.Language}},
+		{"Emulation.setTimezoneOverride", map[string]any{"timezoneId": p.Zone}},
 	}, nil
 }
 
@@ -209,12 +257,46 @@ func (p *page) emulate(ctx context.Context, pane Pane, own *chromium.Browser) er
 	p.told.mu.Unlock()
 	for _, setting := range settings {
 		if err := p.Call(ctx, setting.method, setting.params, nil); err != nil {
+			var refusal *chromium.Error
+			switch {
+			case !errors.As(err, &refusal):
+			case setting.method == "Emulation.setTimezoneOverride":
+				return fmt.Errorf("the browser knows no time zone called %q", pane.Zone)
+			case setting.method == "Emulation.setLocaleOverride":
+				return fmt.Errorf("the browser knows no language called %q", pane.Language)
+			}
 			return err
 		}
 		for _, frame := range frames {
 			_ = frame.Send(setting.method, setting.params) // It may have gone meanwhile.
 		}
 	}
+	if pane.Place == "" {
+		return nil
+	}
+	// This is for every pane, because they share a profile. By now each has a place of its own, or
+	// none, so that no page is ever told where this computer is.
+	return own.Call(ctx, "Browser.setPermission", map[string]any{"permission": map[string]any{"name": "geolocation"}, "setting": "granted"}, nil)
+}
+
+// begin has every page that the pane opens from now on begin as the pane says. It comes after page.js.
+func (p *page) begin(ctx context.Context, pane Pane) error {
+	if p.opening != "" {
+		if err := p.Call(ctx, "Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": p.opening}, nil); err != nil {
+			return err
+		}
+		p.opening = ""
+	}
+	if !pane.RTL {
+		return nil
+	}
+	var made struct {
+		ID string `json:"identifier"`
+	}
+	if err := p.Call(ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": "panesthesia.turn('rtl')", "worldName": world}, &made); err != nil {
+		return err
+	}
+	p.opening = made.ID
 	return nil
 }
 
@@ -343,6 +425,9 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 			_ = page.emulate(ctx, before, browser) // All of it or none.
 			return err
 		}
+		if err := page.begin(ctx, shown); err != nil {
+			return err
+		}
 		page.pane = shown
 		if page.streaming {
 			page.settler.again()
@@ -357,7 +442,8 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 	s.mu.Unlock()
 	s.keep()
 	// A picture that has come isn't exchanged for a smaller one, so density counts too.
-	if pane.Touch != before.Touch || pane.Agent != before.Agent || pane.density() != before.density() || pane.Saving != before.Saving {
+	if pane.Touch != before.Touch || pane.Agent != before.Agent || pane.density() != before.density() || pane.Saving != before.Saving ||
+		pane.Language != before.Language || pane.Zone != before.Zone || pane.RTL != before.RTL {
 		return page.reload(ctx, false)
 	}
 	return nil

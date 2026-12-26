@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import { LANGUAGES, PLACES, ZONES } from './where'
   import type { Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
 
   interface Props {
@@ -29,6 +30,13 @@
     else field.value = String(key === 'density' ? density : (pane[key] ?? ''))
   }
 
+  // With a list to choose from, WebKit takes Enter as an answer to the list and not to the field, which
+  // then counts only once it is left.
+  function enter(event: KeyboardEvent) {
+    const field = event.currentTarget as HTMLInputElement
+    if (event.key === 'Enter') setTimeout(() => (field.blur(), field.focus()))
+  }
+
   // Zero is what a pane had that was kept from before they had one.
   const density = $derived(pane.density || 1)
   const DENSITIES = [1, 1.5, 2, 3, 4]
@@ -42,7 +50,9 @@
 
   // It lies over the window rather than in the canvas, where an edge would cut it off.
   let place = $state({ x: 0, y: 0 })
+  let opened = $state(false) // What there is to choose from is long, so it's only there while it can be used.
   function open() {
+    opened = panel.open
     if (!panel.open) return
     const button = panel.getBoundingClientRect()
     const inside = panel.querySelector('div')!.getBoundingClientRect()
@@ -69,75 +79,106 @@
 <details bind:this={panel} ontoggle={open}>
   <summary aria-label="Settings of the {name} pane" title="Settings"><Icon name="settings" size={16} /></summary>
   <div style:left="{place.x}px" style:top="{place.y}px">
-    <label>
-      Width
-      <input type="number" min={LEAST} max={MOST} required value={pane.width} onchange={(event) => set(event, 'width')} />
-    </label>
-    <label>
-      Height
-      <input type="number" min={LEAST} max={MOST} required value={pane.height} onchange={(event) => set(event, 'height')} />
-    </label>
-    <button type="button" onclick={() => void change({ width: pane.height, height: pane.width })}>Turn on its side</button>
-    <label>
-      Density
-      <select value={String(density)} onchange={(event) => set(event, 'density')}>
-        {#each DENSITIES.includes(density) ? DENSITIES : [...DENSITIES, density].sort((a, b) => a - b) as one (one)}
-          <option value={String(one)}>{one}{one === 1 ? ', as on a desktop' : one === 3 ? ', as on most phones' : ''}</option>
-        {/each}
-      </select>
-    </label>
-    <label class="check">
-      <input type="checkbox" checked={pane.touch} onchange={(event) => set(event, 'touch')} />
-      Touch screen
-    </label>
-    <h3>What the visitor asks for</h3>
-    <label>
-      Colours
-      <select value={pane.scheme} onchange={(event) => set(event, 'scheme')}>
-        <option value="">As this computer</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-      </select>
-    </label>
-    <label>
-      Motion
-      <select value={pane.motion} onchange={(event) => set(event, 'motion')}>
-        <option value="">As this computer</option>
-        <option value="reduce">Reduced</option>
-        <option value="no-preference">Not reduced</option>
-      </select>
-    </label>
-    <label>
-      Contrast
-      <select value={pane.contrast ?? ''} onchange={(event) => set(event, 'contrast')}>
-        <option value="">As this computer</option>
-        <option value="more">More</option>
-        <option value="less">Less</option>
-      </select>
-    </label>
-    {#each WISHES as { key, name } (key)}
-      <label class="check">
-        <input type="checkbox" checked={pane[key] ?? false} onchange={(event) => set(event, key)} />
-        {name}
+    <section>
+      <label>
+        Width
+        <input type="number" min={LEAST} max={MOST} required value={pane.width} onchange={(event) => set(event, 'width')} />
       </label>
-    {/each}
-    <h3>The browser</h3>
-    <label>
-      Says it is
-      <select value={pane.agent} onchange={(event) => set(event, 'agent')}>
-        <option value="">Chrome or Edge, as installed</option>
-        <option value="iphone">Safari on an iPhone</option>
-        <option value="safari">Safari on an iPad or a Mac</option>
-        <option value="android">Chrome on Android</option>
-      </select>
-    </label>
-    <label class="check">
-      <input type="checkbox" bind:checked={synced} disabled={!together} aria-label="Move the {name} pane with the others" />
-      Moves with the others
-    </label>
-    <p>Changing the density, the touch screen, the data or the browser loads the page again. Every pane is drawn by Chromium, whatever it says it is.</p>
+      <label>
+        Height
+        <input type="number" min={LEAST} max={MOST} required value={pane.height} onchange={(event) => set(event, 'height')} />
+      </label>
+      <button type="button" onclick={() => void change({ width: pane.height, height: pane.width })}>Turn on its side</button>
+      <label>
+        Density
+        <select value={String(density)} onchange={(event) => set(event, 'density')}>
+          {#each DENSITIES.includes(density) ? DENSITIES : [...DENSITIES, density].sort((a, b) => a - b) as one (one)}
+            <option value={String(one)}>{one}{one === 1 ? ', as on a desktop' : one === 3 ? ', as on most phones' : ''}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="check">
+        <input type="checkbox" checked={pane.touch} onchange={(event) => set(event, 'touch')} />
+        Touch screen
+      </label>
+    </section>
+    <section>
+      <h3>What the visitor asks for</h3>
+      <label>
+        Colours
+        <select value={pane.scheme} onchange={(event) => set(event, 'scheme')}>
+          <option value="">As this computer</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <label>
+        Motion
+        <select value={pane.motion} onchange={(event) => set(event, 'motion')}>
+          <option value="">As this computer</option>
+          <option value="reduce">Reduced</option>
+          <option value="no-preference">Not reduced</option>
+        </select>
+      </label>
+      <label>
+        Contrast
+        <select value={pane.contrast ?? ''} onchange={(event) => set(event, 'contrast')}>
+          <option value="">As this computer</option>
+          <option value="more">More</option>
+          <option value="less">Less</option>
+        </select>
+      </label>
+      {#each WISHES as { key, name } (key)}
+        <label class="check">
+          <input type="checkbox" checked={pane[key] ?? false} onchange={(event) => set(event, key)} />
+          {name}
+        </label>
+      {/each}
+    </section>
+    <section>
+      <h3>Where the visitor is</h3>
+      <label>
+        Language
+        <input list="languages-{pane.id}" placeholder="As this computer" pattern={'[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}'} title="Such as ar or en-GB" value={pane.language ?? ''} onkeydown={enter} onchange={(event) => set(event, 'language')} />
+      </label>
+      <label class="check">
+        <input type="checkbox" checked={pane.rtl ?? false} onchange={(event) => set(event, 'rtl')} />
+        Laid out from right to left
+      </label>
+      <label>
+        Time zone
+        <input list="zones-{pane.id}" placeholder="As this computer" value={pane.zone ?? ''} onkeydown={enter} onchange={(event) => set(event, 'zone')} />
+      </label>
+      <label>
+        Place
+        <input list="places-{pane.id}" placeholder="Not told" title="Latitude and longitude, such as 30.04, 31.24" value={pane.place ?? ''} onkeydown={enter} onchange={(event) => set(event, 'place')} />
+      </label>
+    </section>
+    <section>
+      <h3>The browser</h3>
+      <label>
+        Says it is
+        <select value={pane.agent} onchange={(event) => set(event, 'agent')}>
+          <option value="">Chrome or Edge, as installed</option>
+          <option value="iphone">Safari on an iPhone</option>
+          <option value="safari">Safari on an iPad or a Mac</option>
+          <option value="android">Chrome on Android</option>
+        </select>
+      </label>
+      <label class="check">
+        <input type="checkbox" bind:checked={synced} disabled={!together} aria-label="Move the {name} pane with the others" />
+        Moves with the others
+      </label>
+      <p>Most changes to what a page learns as it loads, such as the density or the language, load it again. Every pane is drawn by Chromium, whatever it says it is.</p>
+    </section>
   </div>
 </details>
+
+{#if opened}
+<datalist id="languages-{pane.id}">{#each LANGUAGES as { code, name } (code)}<option value={code}>{name}</option>{/each}</datalist>
+<datalist id="zones-{pane.id}">{#each ZONES as zone (zone)}<option value={zone}></option>{/each}</datalist>
+<datalist id="places-{pane.id}">{#each PLACES as { name, at } (at)}<option value={at}>{name}</option>{/each}</datalist>
+{/if}
 
 <style>
   summary {
@@ -166,9 +207,9 @@
     box-sizing: border-box;
     max-height: calc(100dvh - 16px);
     overflow: auto;
-    display: grid;
-    gap: 10px;
-    width: 300px;
+    columns: 2;
+    column-gap: 28px;
+    width: min(640px, 100vw - 16px);
     padding: 16px;
     border: 1px solid var(--edge);
     border-radius: 4px;
@@ -177,9 +218,19 @@
     white-space: normal;
   }
 
+  section {
+    display: grid;
+    gap: 10px;
+    break-inside: avoid;
+  }
+
+  section + section {
+    margin-block-start: 16px;
+  }
+
   label {
     display: grid;
-    grid-template-columns: 72px 1fr;
+    grid-template-columns: 84px 1fr;
     align-items: center;
   }
 
@@ -194,12 +245,12 @@
   }
 
   input[type='number'],
+  input[list],
   select {
     min-width: 0;
   }
 
   h3 {
-    margin-block-start: 4px;
     color: var(--teal);
   }
 
