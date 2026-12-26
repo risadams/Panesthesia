@@ -293,11 +293,12 @@
     }
   }
 
-  // An agent can add panes, and remove those.
+  // An agent can add panes, and remove those. It can change others.
   $effect(() =>
     Events.On('arranged', ({ data }) => {
       const now = data ?? []
-      say(now.length > panes.length ? 'The agent added a pane.' : 'The agent removed a pane.')
+      const by = now.length - panes.length
+      say(`The agent ${by > 0 ? 'added' : by < 0 ? 'removed' : 'changed'} a pane.`)
       panes = now
       if (!now.some(({ id }) => id === used)) used = undefined
     }),

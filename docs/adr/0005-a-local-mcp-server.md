@@ -36,6 +36,8 @@ It's also the most dangerous part. An agent reads pages, and a page can hold tex
 - Of an address on a site that isn't allowed it only learns the site. What follows a `?` is left out of the list of requests everywhere.
 - It can't choose files, answer a page's questions, or remove a pane of the user's.
 - The user can show it what is meant, by picking an element or leaving a note on one. What the user wrote is given to it as the user's words, and what the element says as the page's.
+- It can fill in a form with test data, which is typing and is asked for as such. It can change a pane's settings, wait for something, picture a whole page and follow links, which are ways of looking. A pane's settings can be undone, as its CSS can.
+- It follows no link to a site that it may not look at, because an address can carry what was read to someone else.
 
 ## Consequences
 

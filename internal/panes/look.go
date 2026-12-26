@@ -1,10 +1,15 @@
 package panes
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"image"
+	"image/draw"
+	"image/jpeg"
+	"image/png"
 	"math"
 	"net/url"
 	"slices"
@@ -283,4 +288,91 @@ func (p *page) captureOnce(ctx context.Context, as map[string]any, clip func(see
 		return nil, fmt.Errorf("reading a picture: %w", err)
 	}
 	return data, nil
+}
+
+// Pane returns a pane as it is set, whatever size it is shown at.
+//
+//wails:ignore
+func (s *Service) Pane(id int) (Pane, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at := slices.IndexFunc(s.panes, func(pane Pane) bool { return pane.ID == id })
+	if at < 0 {
+		return Pane{}, false
+	}
+	return s.panes[at], true
+}
+
+// again is how often a page is asked whether what is waited for is there.
+const again = 100 * time.Millisecond
+
+// Wait returns once something shows in a pane, or no longer does: what a selector finds, some words, or
+// those words in it. Until then the page may go elsewhere, or load again.
+//
+//wails:ignore
+func (s *Service) Wait(ctx context.Context, id int, selector, text string, gone bool) error {
+	for {
+		page, err := s.page(id)
+		if err != nil {
+			return err
+		}
+		var got struct {
+			Problem string `json:"problem"`
+			Shows   bool   `json:"shows"`
+		}
+		err = page.inWorld(ctx, "shows", &got, selector, text)
+		switch {
+		case ctx.Err() != nil:
+			return ctx.Err()
+		case errors.Is(err, errCrashed), errors.Is(err, errStopped):
+			return err
+		case err == nil && got.Problem != "":
+			return errSelector
+		case err == nil && got.Shows != gone && !page.where.loading.Load():
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(again):
+		}
+	}
+}
+
+const (
+	partTall  = 1600 // How high each part of a whole page is, in the picture's pixels.
+	mostWhole = 8
+)
+
+// PictureWhole returns a pane's page from top to bottom as JPEGs, each a part of it, and says whether the
+// page goes on after them. The page is left as it was.
+//
+//wails:ignore
+func (s *Service) PictureWhole(ctx context.Context, id int) (parts [][]byte, cut bool, err error) {
+	page, err := s.page(id)
+	if err != nil {
+		return nil, false, err
+	}
+	data, cut, err := page.whole(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	all, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, false, fmt.Errorf("reading a picture: %w", err)
+	}
+	size := all.Bounds()
+	for top := size.Min.Y; top < size.Max.Y; top += partTall {
+		if len(parts) == mostWhole {
+			return parts, true, nil
+		}
+		part := image.NewRGBA(image.Rect(0, 0, size.Dx(), min(partTall, size.Max.Y-top)))
+		draw.Draw(part, part.Bounds(), all, image.Pt(size.Min.X, top), draw.Src)
+		var file bytes.Buffer
+		if err := jpeg.Encode(&file, part, &jpeg.Options{Quality: 80}); err != nil {
+			return nil, false, err
+		}
+		parts = append(parts, file.Bytes())
+	}
+	return parts, cut, nil
 }

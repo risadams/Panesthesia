@@ -16,10 +16,12 @@ The token is new each time you turn this on, so you'll connect again then. If Cl
 
 | Without asking | Only if you allow it, once for each site |
 |---|---|
-| Read the pages that are open, and take pictures of the panes | Press and type |
-| Scroll, and open pages on the same site | Open a site that no pane is on |
+| Read the pages that are open, and take pictures of the panes or of whole pages | Press and type, and fill in forms with test data |
+| Scroll, wait for something, and open pages on the same site | Open a site that no pane is on |
 | Add panes, and remove those it added | |
+| Change what a pane is, such as its size or its language, and undo that | |
 | Read the console, the list of requests and what Check finds | |
+| Follow the links to sites that it may look at | |
 | Try CSS, and undo its own | |
 | See what you've picked, and read and answer your notes | |
 
@@ -38,7 +40,7 @@ Describing an element takes a while, and an agent can still guess wrong. So poin
 ## Stay in charge
 
 - **What it did** lists everything, as it happens.
-- **Keep** and **Undo** settle each piece of CSS it tries. It can see your answer.
+- **Keep** and **Undo** settle each piece of CSS it tries and each pane it changes. It can see your answer. A setting you've changed yourself since then stays as you have it.
 - **Take back** ends what you allowed on a site.
 - **Stop the agent** shuts the door. It's in the strip at the bottom too.
 
