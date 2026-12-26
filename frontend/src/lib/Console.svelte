@@ -2,6 +2,7 @@
   import { Service as Panes, type Line, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import Bench, { type Tabs } from './Bench.svelte'
   import { nameOf } from './devices'
+  import { has } from './narrow'
 
   interface Props {
     panes: Pane[]
@@ -20,9 +21,11 @@
 
   const KINDS: Record<string, string> = { error: 'Error', warning: 'Warning', log: 'Log', run: 'Run', answer: 'Answer' }
 
-  let onlyErrors = $state(false)
+  const SHOWS = { '': 'Everything', error: 'Errors', warning: 'Warnings', log: 'Logs', run: 'What was run' }
+  let kind = $state<keyof typeof SHOWS>('')
+  let typed = $state('')
   const of = $derived(panes.some(({ id }) => id === only) ? only : undefined)
-  const shown = $derived(lines.filter(({ kind, said }) => (!onlyErrors || kind === 'error') && (!of || said?.some(({ pane }) => pane === of))))
+  const shown = $derived(lines.filter((line) => (!kind || line.kind === kind || (kind === 'run' && line.kind === 'answer')) && has(typed, line.text, line.where) && (!of || line.said?.some(({ pane }) => pane === of))))
 
   /** Who said a line: every pane, if they all did and as often, or each by its width. */
   function by({ said }: Line) {
@@ -76,14 +79,14 @@
 
 <Bench title="Console" about="Every pane, since its page was loaded" {tabs} {close}>
   {#snippet controls()}
+    <input type="search" aria-label="Find a line" placeholder="Find a line" bind:value={typed} autocomplete="off" spellcheck="false" />
     <select aria-label="Lines of" bind:value={() => of, (id) => (only = id)}>
       <option value={undefined}>Every pane</option>
       {#each panes as pane (pane.id)}<option value={pane.id}>{nameOf(pane)}</option>{/each}
     </select>
-    <div class="group" role="group" aria-label="Console shows">
-      <button aria-pressed={!onlyErrors} onclick={() => (onlyErrors = false)}>Everything</button>
-      <button aria-pressed={onlyErrors} onclick={() => (onlyErrors = true)}>Errors</button>
-    </div>
+    <select aria-label="Console shows" bind:value={kind}>
+      {#each Object.entries(SHOWS) as [value, name] (value)}<option {value}>{name}</option>{/each}
+    </select>
     <button disabled={lines.length === 0} onclick={() => attempt(Panes.ClearConsole())}>Clear</button>
   {/snippet}
   <!-- It can be scrolled with the keys, so it has to be somewhere they can go. -->
@@ -101,7 +104,7 @@
         </span>
       </div>
     {:else}
-      <p>{onlyErrors && lines.length > 0 ? 'No errors.' : of && lines.length > 0 ? 'This page has said nothing yet.' : 'The pages have said nothing yet.'}</p>
+      <p>{lines.length === 0 ? 'The pages have said nothing yet.' : kind === 'error' && !typed ? 'No errors.' : typed || kind ? 'No line is like that.' : 'This page has said nothing yet.'}</p>
     {/each}
   </div>
   <form onsubmit={run}>

@@ -34,6 +34,8 @@ export type {
     Found,
     Head,
     Header,
+    HeaderLine,
+    HeaderLines,
     Heading,
     Heard,
     Icon,

@@ -123,7 +123,7 @@ func (s *Service) actingTools(server *mcp.Server) {
 	})
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "network", Annotations: looks("List the requests"),
-		Description: "Lists what the pages have asked for since they loaded, and how it was answered. What comes after a ? in an address is left out.",
+		Description: "Lists what the pages have asked for since they loaded, and how it was answered. What comes after a ? in an address is left out, and headers and cookies are never told.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in networkIn) (*mcp.CallToolResult, any, error) {
 		return s.tell(ctx, in.which, "Listed the requests of ", func(_ context.Context, ids []int) string { return s.network(ids, in.Wrong) })
 	})

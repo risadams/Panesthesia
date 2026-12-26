@@ -199,7 +199,11 @@
     rotate: -90deg;
   }
 
-  @container bench (max-width: 760px) {
+  .controls :global(input[type='search']) {
+    width: 160px;
+  }
+
+  @container bench (max-width: 1020px) {
     header {
       flex-wrap: wrap;
       gap: 6px 16px;
