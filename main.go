@@ -8,7 +8,9 @@ package main
 import (
 	"embed"
 	"log"
+	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -56,6 +58,7 @@ func init() {
 	application.RegisterEvent[bool]("stopped")
 	application.RegisterEvent[bool]("ended")
 	application.RegisterEvent[bool]("untooled")
+	application.RegisterEvent[bool]("wished")
 	application.RegisterEvent[agent.State]("agent")
 }
 
@@ -73,6 +76,7 @@ func main() {
 		Questioned:   func(question panes.Question) { app.Event.Emit("questioned", question) },
 		ChooseFolder: func() (string, error) { return chooseFolder(app, window) },
 		ChooseFile:   func() (string, error) { return chooseSets(app, window) },
+		Wished:       func() { app.Event.Emit("wished", true) },
 		Went:         func(place panes.Place) { app.Event.Emit("went", place) },
 		Ended:        func() { app.Event.Emit("ended", true) },
 		Stopped:      func() { app.Event.Emit("stopped", true) },
@@ -115,10 +119,13 @@ func main() {
 			Handler: application.AssetFileServerFS(assets),
 		},
 		// Only one browser can use a profile at a time, so there is one Panesthesia at a time. A
-		// second launch brings the first one's window forward.
+		// second launch brings the first one's window forward, and opens there what it was asked to.
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: about.Identifier,
-			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
+			OnSecondInstanceLaunch: func(second application.SecondInstanceData) {
+				if len(second.Args) > 0 {
+					shown.Wants(second.Args[1:], second.WorkingDir)
+				}
 				if window != nil {
 					window.Restore()
 					window.Focus()
@@ -135,6 +142,15 @@ func main() {
 			ApplicationID: about.Identifier,
 		},
 	})
+
+	if in, err := os.Getwd(); err == nil {
+		shown.Wants(os.Args[1:], in)
+	}
+	if runtime.GOOS == "darwin" { // Elsewhere a link is an argument as well.
+		app.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(event *application.ApplicationEvent) {
+			shown.Wants([]string{event.Context().URL()}, "")
+		})
+	}
 
 	options := application.WebviewWindowOptions{
 		Title:  about.Name,

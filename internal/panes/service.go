@@ -99,6 +99,7 @@ type Service struct {
 	was, now     card // The two that were compared last.
 	marked       marked
 	sets         sets
+	wishes       wishes
 	folder       folderWatch
 	samples      samples
 	served       served
@@ -198,6 +199,8 @@ type Tell struct {
 	ChooseFolder func() (string, error)
 	// ChooseFile asks for a file that holds sets, and returns none if nothing was chosen.
 	ChooseFile func() (string, error)
+	// Wished is called when something outside the window wants a page open. Wished, the method, says what.
+	Wished func()
 	// Went is called when a pane has gone somewhere, or begins or ends loading.
 	Went func(Place)
 	// Ended is called when a recording has ended by itself. StopRecording is still to be called.

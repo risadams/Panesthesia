@@ -36,6 +36,7 @@ declare module "@wailsio/runtime" {
             "walked": panes$0.Walked;
             "watched": panes$0.Watched;
             "went": panes$0.Place;
+            "wished": boolean;
         }
     }
 }

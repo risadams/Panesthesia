@@ -28,6 +28,7 @@ The pages in the panes are untrusted. A report matters most where one gets furth
 - **To the agent's server:** a page, another computer or another program that uses it without the token, or an agent that gets past a question it has to ask ([ADR 0005](docs/adr/0005-a-local-mcp-server.md)).
 - **To an opened folder:** another computer that reads it, or a page that reads a hidden file or one outside it.
 - **To your everyday browser:** anything in Panesthesia that reads or changes its profile.
+- **By a link:** a `panesthesia://` link that does more than open a web address, or that opens one that isn't on your computer without you saying so.
 - **Past a certificate:** a site that opens with one that isn't trusted, without you saying so.
 
 Reports about what's in this repository are welcome too: the build, the workflows and the website.

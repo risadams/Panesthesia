@@ -113,3 +113,8 @@ export const Watched = "watched";
  */
 export const Went = "went";
 
+/**
+ * Name of the custom event "wished".
+ */
+export const Wished = "wished";
+

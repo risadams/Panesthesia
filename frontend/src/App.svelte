@@ -3,7 +3,7 @@
   import { tick, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Changed, type Element, type Errors, type Keyboard, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Scrolled, type Set as Saved, type Shot, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Errors, type Keyboard, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Scrolled, type Set as Saved, type Shot, type Watched, type Wish, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { colours } from './lib/Colours.svelte'
   import { followPictures, type Picture } from './lib/frames'
@@ -177,7 +177,7 @@
       void locate()
       for (const fits of (await Panes.Fitting()) ?? []) wide[fits.pane] ??= fits.wide
       errors = errorsOf((await Panes.Console()) ?? [])
-      if (was) await Panes.Open(was)
+      if (was) await Panes.Open(was).finally(welcome)
       else {
         try {
           const full = await Panes.Resume()
@@ -185,6 +185,7 @@
         } finally {
           watched = await Panes.Watched()
           await locate()
+          await welcome()
         }
       }
       // The browser's own tools are for a page that is there.
@@ -1144,6 +1145,27 @@
     }
   }
 
+  // What a command line or a link wants open. A site that isn't on this computer is asked about.
+  let wish = $state.raw<Wish>()
+  let sudden = $state(false) // Whether it came so lately that a press may have been meant for something else.
+  async function welcome() {
+    const now = await Panes.Wished()
+    wish = now.id && now.ask ? now : undefined
+    if (now.id && !now.ask) await arrive(() => Panes.Grant(now.id, true), true)
+  }
+  $effect(() => Events.On('wished', () => void (browser === 'ready' && attempt(welcome()))))
+  $effect(() => {
+    if (!wish) return
+    sudden = true
+    const timer = setTimeout(() => (sudden = false), 700)
+    return () => clearTimeout(timer)
+  })
+  function grant(yes: boolean) {
+    const id = wish?.id ?? 0
+    wish = undefined
+    void arrive(() => Panes.Grant(id, yes), false)
+  }
+
   function outside() {
     if (place) attempt(Panes.OpenOutside(place.pane).then(() => say('Opened in your everyday browser.')))
   }
@@ -1293,6 +1315,15 @@
         <code>{address}</code>
         <button onclick={() => attempt(AgentService.Allow(id, true))}>Allow</button>
         <button onclick={() => attempt(AgentService.Allow(id, false))}>Don't allow</button>
+      </section>
+    {/if}
+
+    {#if wish}
+      <section class="notice" role="alert">
+        <p>A link wants to open {new URL(wish.address).host} in the panes. That isn't on this computer.</p>
+        <code>{wish.address}</code>
+        <button disabled={sudden} onclick={() => grant(true)}>Open it</button>
+        <button disabled={sudden} onclick={() => grant(false)}>Don't open it</button>
       </section>
     {/if}
 

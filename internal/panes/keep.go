@@ -81,6 +81,9 @@ func (s *Service) Resume(ctx context.Context) (string, error) {
 	if !first {
 		return "", nil
 	}
+	if wish := s.Wished(); wish.Address != "" && !wish.Ask {
+		return "", nil // That is about to take its place.
+	}
 	watched := make(chan error, 1)
 	go func() { // It may be on another computer, and the page doesn't wait for that.
 		var err error

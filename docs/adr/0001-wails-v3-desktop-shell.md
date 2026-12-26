@@ -25,3 +25,11 @@ So Wails can be the window around the panes, and can't be the panes.
 
 - The scaffold, CI and house-rule tests start from Inkling's.
 - If the streaming proof fails, this decision falls with ADR 0002, because Electron brings its own shell.
+
+## Amendment, 2026-12-26: what can be asked from outside
+
+A second launch hands its arguments to the first, and a `panesthesia://` link reaches the app as an argument or, on macOS, as an event.
+
+- **A command line is the user's own.** An address or a folder in it opens without asking.
+- **A link is anyone's.** The only one there is says `panesthesia://open?url=` and a web address. A name and a password in the address are dropped, and whatever else came with the link is ignored. A site that isn't on this computer opens only once the user says so. A private network counts as somewhere else, because routers and printers are on it.
+- **The window asks for what is wanted when it's ready**, by its number, so an answer can't be taken for one to a newer link.

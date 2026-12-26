@@ -84,5 +84,6 @@ export type {
     Walked,
     Wants,
     Watched,
-    Where
+    Where,
+    Wish
 } from "./models.js";
