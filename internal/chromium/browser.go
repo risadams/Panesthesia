@@ -288,13 +288,35 @@ type Page struct {
 	tools   bool // Whether it is DevTools.
 }
 
-// NewPage opens an empty page.
-func (b *Browser) NewPage(ctx context.Context) (*Page, error) {
+// NewSession makes a place whose pages share cookies and storage with each other, and with no other page. The
+// browser keeps it in memory, and it goes with the browser.
+func (b *Browser) NewSession(ctx context.Context) (string, error) {
+	var made struct {
+		ID string `json:"browserContextId"`
+	}
+	err := b.Call(ctx, "Target.createBrowserContext", nil, &made)
+	return made.ID, err
+}
+
+// EndSession closes the pages of a session and forgets what they stored.
+func (b *Browser) EndSession(ctx context.Context, session string) error {
+	return b.Call(ctx, "Target.disposeBrowserContext", map[string]any{"browserContextId": session}, nil)
+}
+
+// NewPage opens an empty page, in the profile.
+func (b *Browser) NewPage(ctx context.Context) (*Page, error) { return b.NewPageIn(ctx, "") }
+
+// NewPageIn opens an empty page in a session, or in the profile if that is empty.
+func (b *Browser) NewPageIn(ctx context.Context, session string) (*Page, error) {
 	var made struct {
 		Target string `json:"targetId"`
 	}
 	// A window of its own, because Chromium only draws the front tab of each window.
-	if err := b.Call(ctx, "Target.createTarget", map[string]any{"url": "about:blank", "newWindow": true}, &made); err != nil {
+	params := map[string]any{"url": "about:blank", "newWindow": true}
+	if session != "" {
+		params["browserContextId"] = session
+	}
+	if err := b.Call(ctx, "Target.createTarget", params, &made); err != nil {
 		return nil, err
 	}
 	return b.attach(ctx, made.Target)
