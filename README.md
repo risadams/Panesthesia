@@ -11,7 +11,7 @@ A desktop browser for people who make websites. It opens your page at every widt
   <img src="docs/img/window-light.webp" alt="The Panesthesia window, with one page in six panes from 390 to 1920 wide. The two phones are outlined because the page scrolls sideways in them">
 </picture>
 
-**It's an alpha, and there are no installers yet.** It's made for Windows first. Linux passes the same tests. On macOS it's only built so far, and hasn't been tried by hand.
+**It's an alpha, and there's no release yet.** It's made for Windows first. Linux passes the same tests. On macOS it's only built so far, and hasn't been tried by hand.
 
 ## What it does
 

@@ -23,6 +23,6 @@ No extensions, no bookmarks, no saved passwords and no history past the last ten
 - **A separate sign-in for each pane.** All the panes share one profile.
 - **Screen readers.** A pane is a picture, so a screen reader can't read the page in it. Open the page in your everyday browser for that.
 - **Fields in a frame from another site.** Their drop-downs and pickers don't open.
-- **Installers.** You [build it](install.md) yourself.
+- **Signed installers.** Your system [asks about them](install.md#what-your-system-asks), because it can't tell who made them.
 
 Found something else? [Open an issue](https://github.com/risadams/Panesthesia/issues), and say which page it was if you can.

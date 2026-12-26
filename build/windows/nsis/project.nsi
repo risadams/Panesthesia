@@ -98,6 +98,12 @@ Section
 
     !insertmacro wails.associateFiles
     !insertmacro wails.associateCustomProtocols
+    # A link to panesthesia:// starts the app. Wails would write this too, but without quotes around the
+    # path, and then a folder with a space in its name could be taken for another program.
+    WriteRegStr SHELL_CONTEXT "Software\Classes\panesthesia" "" "URL:${INFO_PRODUCTNAME}"
+    WriteRegStr SHELL_CONTEXT "Software\Classes\panesthesia" "URL Protocol" ""
+    WriteRegStr SHELL_CONTEXT "Software\Classes\panesthesia\DefaultIcon" "" "$\"$INSTDIR\${PRODUCT_EXECUTABLE}$\",0"
+    WriteRegStr SHELL_CONTEXT "Software\Classes\panesthesia\shell\open\command" "" "$\"$INSTDIR\${PRODUCT_EXECUTABLE}$\" $\"%1$\""
     
     !insertmacro wails.writeUninstaller
 SectionEnd
@@ -107,13 +113,16 @@ Section "uninstall"
 
     RMDir /r "$AppData\${PRODUCT_EXECUTABLE}" # Remove the WebView2 DataPath
 
-    RMDir /r $INSTDIR
+    # Only what was installed. Whoever chose a folder that had something in it keeps that.
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
 
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
 
     !insertmacro wails.unassociateFiles
     !insertmacro wails.unassociateCustomProtocols
+    DeleteRegKey SHELL_CONTEXT "Software\Classes\panesthesia"
 
     !insertmacro wails.deleteUninstaller
+    RMDir "$INSTDIR"
 SectionEnd

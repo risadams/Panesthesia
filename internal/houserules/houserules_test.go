@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/risadams/panesthesia/internal/about"
+	"github.com/risadams/panesthesia/internal/panes"
 )
 
 // root is the repository's top folder, as seen from this package.
@@ -117,6 +118,25 @@ func TestIdentifierIsTheSameEverywhere(t *testing.T) {
 		if got != about.Identifier {
 			t.Errorf("%s has the identifier %q, but about.Identifier is %q", place, got, about.Identifier)
 		}
+	}
+}
+
+// A link only reaches the app if each installer registers the scheme that the app looks for.
+func TestLinkSchemeIsTheSameEverywhere(t *testing.T) {
+	places := map[string]string{
+		"build/darwin/Info.plist":        find(t, `<key>CFBundleURLSchemes</key>\s*<array>\s*<string>([^<]*)</string>`, "build", "darwin", "Info.plist"),
+		"build/windows/nsis/project.nsi": find(t, `WriteRegStr SHELL_CONTEXT "Software\\Classes\\(\w+)" "URL Protocol"`, "build", "windows", "nsis", "project.nsi"),
+		"build/linux/Taskfile.yml":       find(t, `-mimetype "x-scheme-handler/(\w+);"`, "build", "linux", "Taskfile.yml"),
+	}
+	for place, got := range places {
+		if got != panes.Scheme {
+			t.Errorf("%s has the scheme %q, but the app's is %q", place, got, panes.Scheme)
+		}
+	}
+	// Without quotes, a folder with a space in its name could be taken for another program.
+	command := find(t, `shell\\open\\command" "" "([^\n]*)"`, "build", "windows", "nsis", "project.nsi")
+	if want := `$\"$INSTDIR\${PRODUCT_EXECUTABLE}$\" $\"%1$\"`; command != want {
+		t.Errorf("a link runs %s, not %s", command, want)
 	}
 }
 

@@ -18,3 +18,12 @@ Panesthesia is for its maintainer first, on Windows, and may go public later.
 
 - Starting the browser differs by system: pipe handles by value on Windows, numbered files elsewhere. Both are tested in CI.
 - There are no installers at first. The app is built from source.
+
+## Amended on 2026-12-26: installers, without a release
+
+CI builds an installer for Windows, a disk image for macOS and a deb and an rpm for Linux ([#187](https://github.com/risadams/Panesthesia/issues/187)). It installs the Windows one and the deb on its own machines and takes them away again, looks into the other two, and keeps all of them for two weeks.
+
+- **They aren't signed**, and nothing is released by it. The workflow has no secrets and may only read the repository. Signing waits for certificates.
+- **The Windows one is for one user.** It needs no administrator, and neither does the link scheme that it registers.
+- **It takes away only what it installed.** Wails' own would empty the whole folder, which may be one that somebody chose.
+- **There is no AppImage.** Making one runs a program that is fetched from the web without a version.

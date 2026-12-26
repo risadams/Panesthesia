@@ -11,6 +11,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 ### Added
 
 - Panes of any size, as many as you need, drawn by the Chrome or Edge you already have, in a profile of its own. Arrange them wrapped, in a row or anywhere you like, focus on one, and bring back one you removed. (#6, #19, #49, #54, #128, #131, #160)
+- Installers for Windows, macOS and Linux, which also open `panesthesia://` links. They aren't signed yet, and you make them yourself or take them from a CI run. (#187)
 - Scrolling, pressing, pointing and typing in one pane happens in all of them, by what is on the page and not by where it is. Any pane can go on its own. (#12, #13, #34, #35)
 - Each pane is its own device: its size, density, touch screen, colour scheme, motion and browser name. (#14, #38, #149)
 - A pane can ask for more or less contrast, forced colours, less data or nothing seen through, and show the page as it would be printed. (#150)

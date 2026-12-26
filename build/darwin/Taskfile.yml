@@ -138,6 +138,13 @@ tasks:
     cmds:
       - task: create:dmg
 
+  # One app that runs on both kinds of Mac.
+  installer:
+    summary: Creates the disk image that CI builds
+    cmds:
+      - task: package:universal
+      - task: create:dmg
+
   create:dmg:
     summary: Creates a configurable `.dmg` from the `.app` bundle
     platforms: [darwin]
@@ -174,6 +181,11 @@ tasks:
         fi
       - cp "{{.BIN_DIR}}/{{.APP_NAME}}" "{{.BIN_DIR}}/{{.APP_NAME}}.app/Contents/MacOS"
       - cp build/darwin/Info.plist "{{.BIN_DIR}}/{{.APP_NAME}}.app/Contents"
+      # macOS compares numbers only, so what follows a "-" is left out.
+      - cmd: plutil -replace CFBundleShortVersionString -string "{{index (splitList "-" .APP_VERSION) 0}}" "{{.BIN_DIR}}/{{.APP_NAME}}.app/Contents/Info.plist"
+        platforms: [darwin]
+      - cmd: plutil -replace CFBundleVersion -string "{{index (splitList "-" .APP_VERSION) 0}}" "{{.BIN_DIR}}/{{.APP_NAME}}.app/Contents/Info.plist"
+        platforms: [darwin]
       - task: '{{if eq OS "darwin"}}codesign:adhoc{{else}}codesign:skip{{end}}'
 
   codesign:adhoc:

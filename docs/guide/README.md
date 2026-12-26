@@ -18,7 +18,7 @@ Most of the work of a responsive page is looking at it again. You change a line,
 
 It isn't your everyday browser. There are no bookmarks, no history beyond the last ten addresses, and no extensions. It drives the Chrome or Edge you already have, in a profile of its own, so your everyday one is never touched.
 
-It's also an alpha. There are no installers yet, and [some things don't work](limits.md).
+It's also an alpha. There's no release yet, and [some things don't work](limits.md).
 
 ## Where to start
 

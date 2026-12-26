@@ -56,5 +56,9 @@ dev_mode:
       type: primary
       exit_policy: shutdown
 
+# The links that the app opens, panesthesia://, are written by hand in darwin/Info.plist,
+# windows/nsis/project.nsi and linux/Taskfile.yml. Wails would write them from here, but without
+# quotes around a path on Windows. A test in internal/houserules holds them together.
+
 # File Associations
 fileAssociations:
