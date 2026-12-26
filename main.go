@@ -68,6 +68,7 @@ func main() {
 		Asked:        func(ask panes.Ask) { app.Event.Emit("asked", ask) },
 		Questioned:   func(question panes.Question) { app.Event.Emit("questioned", question) },
 		ChooseFolder: func() (string, error) { return chooseFolder(app, window) },
+		ChooseFile:   func() (string, error) { return chooseSets(app, window) },
 		Went:         func(place panes.Place) { app.Event.Emit("went", place) },
 		Stopped:      func() { app.Event.Emit("stopped", true) },
 		Tipped:       func(tip panes.Tip) { app.Event.Emit("tipped", tip) },
@@ -202,7 +203,21 @@ func chooseWhere(app *application.App, window *application.WebviewWindow, name s
 		}
 		return dialog.PromptForSingleSelection()
 	}
-	dialog := app.Dialog.SaveFile().SetFilename(name).AddFilter("PNG picture", "*.png")
+	dialog := app.Dialog.SaveFile().SetFilename(name)
+	if filepath.Ext(name) == ".json" {
+		dialog.AddFilter("Set of panes", "*.json")
+	} else {
+		dialog.AddFilter("PNG picture", "*.png")
+	}
+	if window != nil {
+		dialog.AttachToWindow(window)
+	}
+	return dialog.PromptForSingleSelection()
+}
+
+// chooseSets asks for a file that sets were saved to.
+func chooseSets(app *application.App, window *application.WebviewWindow) (string, error) {
+	dialog := app.Dialog.OpenFile().CanChooseFiles(true).AddFilter("Set of panes", "*.json")
 	if window != nil {
 		dialog.AttachToWindow(window)
 	}

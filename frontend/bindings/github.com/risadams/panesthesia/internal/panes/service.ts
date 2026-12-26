@@ -247,6 +247,14 @@ export function Panes(): $CancellablePromise<$models.Pane[] | null> {
 }
 
 /**
+ * PassSet saves a set to a file for someone else, where the user says. It says whether it did. The
+ * address that is saved with the set stays here.
+ */
+export function PassSet(name: string): $CancellablePromise<boolean> {
+    return $Call.ByID(4178258842, name);
+}
+
+/**
  * Places returns where the panes are, for a window that wasn't there yet when they said so.
  */
 export function Places(): $CancellablePromise<$models.Place[] | null> {
@@ -398,6 +406,15 @@ export function Speeds(): $CancellablePromise<$models.Speed[] | null> {
  */
 export function Stored(id: number): $CancellablePromise<$models.Stored> {
     return $Call.ByID(3641744028, id);
+}
+
+/**
+ * TakeSets asks for a file, and adds the sets in it to those there are. What makes no sense in it is
+ * left out, and so are addresses: nobody here chose to open them. A set whose name is taken gets
+ * another. Nothing is added if no file was chosen.
+ */
+export function TakeSets(): $CancellablePromise<$models.Passed> {
+    return $Call.ByID(3013632381);
 }
 
 /**

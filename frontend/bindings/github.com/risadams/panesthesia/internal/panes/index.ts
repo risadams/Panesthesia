@@ -39,6 +39,7 @@ export type {
     Option,
     Options,
     Pane,
+    Passed,
     Place,
     Question,
     Request,

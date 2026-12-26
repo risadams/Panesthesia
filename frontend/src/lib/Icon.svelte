@@ -9,6 +9,7 @@
     right: 'M4 5h16v14H4zM14 5v14',
     bottom: 'M4 5h16v14H4zM4 14h16',
     outside: 'M13 5h6v6M19 5l-8 8M17 14v5H5V7h5',
+    file: 'M12 4v10M8 10l4 4 4-4M5 16v4h14v-4',
     plus: 'M12 5v14M5 12h14',
     minus: 'M5 12h14',
     focus: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',

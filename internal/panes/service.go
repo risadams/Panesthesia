@@ -161,6 +161,8 @@ type Tell struct {
 	// ChooseFolder asks for the folder that a site is made in, and returns none if nothing was chosen. It
 	// may take as long as it takes. No page is told what it is.
 	ChooseFolder func() (string, error)
+	// ChooseFile asks for a file that holds sets, and returns none if nothing was chosen.
+	ChooseFile func() (string, error)
 	// Went is called when a pane has gone somewhere, or begins or ends loading.
 	Went func(Place)
 	// Stopped is called when the browser has gone and nobody closed it. Panes starts it again.

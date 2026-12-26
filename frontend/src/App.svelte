@@ -388,6 +388,17 @@
     if (!panes.some(({ id }) => id === used)) used = undefined
   }
 
+  /** Saves a set to a file, for someone else. */
+  async function passSet(name: string) {
+    if (await Panes.PassSet(name)) say(`Saved ${name} to a file.`)
+  }
+  async function takeSets() {
+    const { sets: all, added } = await Panes.TakeSets()
+    if (!added?.length) return // No file was chosen.
+    sets = all ?? []
+    say(`Added ${added.length === 1 ? added[0] : `${added.length} sets`}.`)
+  }
+
   // A folder whose changes load the pages again.
   let watched = $state.raw<Watched>()
   let saves = $state(0) // How often something in it was saved. A rule may be another since.
@@ -763,6 +774,8 @@
         for (const { name, pane } of devices) all.push({ name: `Add ${name}`, at: `${pane.width} × ${pane.height}`, words: `${group} new pane device`, go: () => void add(pane) })
       for (const { name, panes: those } of sets) all.push({ name: `Use the set ${name}`, at: (those ?? []).map(({ width }) => width).join(', '), words: 'saved workspace panes', go: () => void useSet(name) })
       all.push({ name: folder ? `Stop watching ${folder}` : 'Watch a folder', at: folder ? '' : 'reload when files change', words: 'live hot reload refresh files save', go: () => attempt(watch()) })
+      for (const { name } of sets) all.push({ name: `Save the set ${name} to a file`, words: 'export share pass send colleague json', go: () => attempt(passSet(name)) })
+      all.push({ name: 'Open a file of sets', words: 'import load take json panes', go: () => attempt(takeSets()) })
       if (!focus) all.push({ name: 'Save or change sets of panes', words: 'workspace name rename remove keep', go: () => (choosing = true) })
       if (panes.length > 0) {
         all.push({ name: 'Every pane dark', words: 'night theme colour color scheme', go: () => everyPane({ scheme: 'dark' }) })
@@ -1112,6 +1125,8 @@
           at={place?.address ?? ''}
           count={panes.length}
           use={(name) => void useSet(name)}
+          pass={passSet}
+          bring={takeSets}
           saved={(name) => {
             lastSet = name.trim()
             choosing = false

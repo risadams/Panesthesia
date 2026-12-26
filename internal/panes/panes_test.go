@@ -111,7 +111,7 @@ func running(t *testing.T) (context.Context, *Service, string) {
 	t.Cleanup(cancel)
 	s := NewService(chromium.Find, t.TempDir(), Tell{
 		Copied: func(string) {}, Followed: func(Note) {}, Asked: func(Ask) {}, Tipped: func(Tip) {}, Questioned: func(Question) {}, Went: func(Place) {}, Stopped: func() {}, Fitted: func(Fits) {}, Logged: func(int) {}, Shaped: func(Shape) {}, Marked: func(Marks) {}, Arranged: func([]Pane) {}, Watched: func(Watched) {}, Changed: func(int) {}, Grown: func(int) {}, Fetched: func(int) {}, Linked: func(string) {}, Untooled: func() {}, Save: func(string) (string, error) { return "", nil },
-		ChooseFolder: func() (string, error) { return "", nil },
+		ChooseFolder: func() (string, error) { return "", nil }, ChooseFile: func() (string, error) { return "", nil },
 	})
 	t.Cleanup(func() { _ = s.ServiceShutdown() })
 	if _, err := s.Panes(ctx); err != nil {

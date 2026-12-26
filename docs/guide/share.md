@@ -21,4 +21,4 @@ Each place decides for itself how a link looks, and can change that at any time.
 
 **Save the whole page** saves a PNG of the page from top to bottom, for one pane or for all of them. The pages stay where they are.
 
-These are the only files the app writes where you choose. A very long page is cut off, and the app tells you when it is.
+These and [a set of panes](sets.md#pass-one-on) are the only files the app writes where you choose. A very long page is cut off, and the app tells you when it is.
