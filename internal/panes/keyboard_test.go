@@ -62,6 +62,20 @@ func TestWhatAPhoneTakesOfAPage(t *testing.T) {
 			t.Errorf("at %d by %d the page has %s, not %s", one.width, one.height, got, one.want)
 		}
 	}
+	// The browser forgets it with each page.
+	const last = "0px 50px 18px 50px 310 400"
+	if _, err := s.Open(ctx, fieldPage(t, "")+"/other"); err != nil {
+		t.Fatal(err)
+	}
+	ready(ctx, t, s, 1, "/other")
+	eventually(ctx, t, "another page has it as well", func() bool { return ask(ctx, t, s, 1, measure) == `"`+last+`"` })
+	if err := s.Go(ctx, "reload"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(ctx, t, "a page loaded again has it as well", func() bool {
+		return ask(ctx, t, s, 1, "performance.getEntriesByType('navigation')[0].type + "+measure) == `"reload`+last+`"`
+	})
+
 	var beside string
 	if evaluate(ctx, t, s, 2, measure, &beside); beside[:3] != "0px" {
 		t.Errorf("the pane beside it has %s", beside)
