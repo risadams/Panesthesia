@@ -28,7 +28,7 @@ test('each setting changes its own pane and nothing else', async ({ page, open }
   await expect(first(page).getByLabel('Density')).toHaveValue('1')
   await first(page).getByLabel('Density').selectOption('3')
   await expect.poll(last).toEqual({ ...phone, scheme: 'dark', motion: 'reduce', agent: 'android', touch: false, density: 3 })
-  await first(page).getByLabel('Contrast', { exact: true }).selectOption('More')
+  await first(page).getByRole('combobox', { name: /^Contrast/ }).selectOption('More')
   await first(page).getByLabel('Laid out for print').check()
   await expect.poll(last).toEqual({ ...phone, scheme: 'dark', motion: 'reduce', agent: 'android', touch: false, density: 3, contrast: 'more', print: true })
   await first(page).getByLabel('Laid out for print').uncheck()
