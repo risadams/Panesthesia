@@ -112,6 +112,17 @@
       </label>
     </section>
     <section>
+      <h3>Its own site</h3>
+      <label>
+        Site
+        <input placeholder="As the others" spellcheck="false" autocomplete="off" title="Such as staging.example.com" value={pane.own ?? ''} onchange={(event) => set(event, 'own')} />
+      </label>
+      <label class="check">
+        <input type="checkbox" disabled={!pane.own} checked={!pane.stays} onchange={(event) => change({ stays: !event.currentTarget.checked })} />
+        On the same page as the others
+      </label>
+    </section>
+    <section>
       <h3>What a phone takes</h3>
       {#each TAKEN as { key, name, about } (key)}
         <label title={about}>

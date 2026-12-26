@@ -191,6 +191,9 @@ func (p Pane) check() error {
 	if _, known := networks[p.Network]; !known {
 		return fmt.Errorf("there is no network called %q", p.Network)
 	}
+	if err := checkOwn(p.Own); err != nil {
+		return err
+	}
 	for what, taken := range map[string]int{"notch": p.Notch, "strip": p.Strip, "browser's bars": p.Bars} {
 		if taken < 0 || taken > thickest {
 			return fmt.Errorf("a pane's %s can take up to %d pixels", what, thickest)
@@ -493,6 +496,7 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 			page.settler.again()
 		}
 	}
+	others := s.common() // While it is still known whether this one is where the others are.
 	s.mu.Lock()
 	for i := range s.panes {
 		if s.panes[i].ID == pane.ID {
@@ -501,6 +505,11 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 	}
 	s.mu.Unlock()
 	s.keep()
+	if pane.Own != before.Own || pane.Stays != before.Stays {
+		if to := pane.where(others); to != "" && to != page.where.address() {
+			return page.Send("Page.navigate", map[string]any{"url": to})
+		}
+	}
 	// A picture that has come isn't exchanged for a smaller one, so density counts too.
 	if pane.Touch != before.Touch || pane.Agent != before.Agent || pane.density() != before.density() || pane.Saving != before.Saving ||
 		pane.Language != before.Language || pane.Zone != before.Zone || pane.RTL != before.RTL {

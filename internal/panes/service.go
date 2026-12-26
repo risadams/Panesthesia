@@ -44,6 +44,8 @@ type Pane struct {
 	Zone     string `json:"zone,omitempty"`     // The time zone, such as "Africa/Cairo".
 	Place    string `json:"place,omitempty"`    // Latitude and longitude, such as "30.04, 31.24".
 	RTL      bool   `json:"rtl,omitempty"`      // Whether the page is laid out from right to left, whatever it says.
+	Own      string `json:"own,omitempty"`      // The site that it keeps to while the others go elsewhere, as it was typed.
+	Stays    bool   `json:"stays,omitempty"`    // Whether it stays at that address, and doesn't go to the same page there.
 	// What a phone takes of the page, in the page's pixels.
 	Notch int  `json:"notch,omitempty"` // At the top, or at both sides when it is wider than it is high.
 	Strip int  `json:"strip,omitempty"` // At the bottom, for swiping.
@@ -437,34 +439,47 @@ func (s *Service) goTo(ctx context.Context, full string) (string, error) {
 	pages := s.awake()
 	s.loadAgain()
 	s.certificates.askAgain()
+	own := s.keepsOwn()
 	failures := make(chan error, len(pages))
-	for _, page := range pages {
+	for id, page := range pages {
 		go func() {
-			var answer struct {
-				Problem string `json:"errorText"`
+			to := full
+			if pane, its := own[id]; its {
+				if to = pane.where(full); pane.Stays && page.where.address() != "" {
+					failures <- nil
+					return
+				}
 			}
-			err := page.Call(ctx, "Page.navigate", map[string]any{"url": full}, &answer)
-			if err == nil && answer.Problem == "net::ERR_ABORTED" && s.certificates.refused(full) {
-				answer.Problem = "net::ERR_CERT_AUTHORITY_INVALID" // The browser no longer says so once it was asked about.
-			}
-			// A second Open while the first is still going ends the first, and isn't a fault.
-			// One that wants a name and a password is about to be asked for them.
-			if page.cut() {
-				answer.Problem = "" // It has no network because that was asked for.
-			}
-			if err == nil && answer.Problem != "" && answer.Problem != "net::ERR_ABORTED" && answer.Problem != "net::ERR_INVALID_AUTH_CREDENTIALS" {
-				err = failure(answer.Problem, full)
-			}
-			failures <- err
+			failures <- s.navigate(ctx, page, to)
 		}()
 	}
 	var failed error
 	for range pages {
 		if err := <-failures; err != nil {
-			failed = err // They all fail for the same reason, so one will do.
+			failed = err // They mostly fail for the same reason, so one will do.
 		}
 	}
 	return full, failed
+}
+
+// navigate opens an address in one pane.
+func (s *Service) navigate(ctx context.Context, page *page, full string) error {
+	var answer struct {
+		Problem string `json:"errorText"`
+	}
+	err := page.Call(ctx, "Page.navigate", map[string]any{"url": full}, &answer)
+	if err == nil && answer.Problem == "net::ERR_ABORTED" && s.certificates.refused(full) {
+		answer.Problem = "net::ERR_CERT_AUTHORITY_INVALID" // The browser no longer says so once it was asked about.
+	}
+	// A second Open while the first is still going ends the first, and isn't a fault.
+	// One that wants a name and a password is about to be asked for them.
+	if page.cut() {
+		answer.Problem = "" // It has no network because that was asked for.
+	}
+	if err == nil && answer.Problem != "" && answer.Problem != "net::ERR_ABORTED" && answer.Problem != "net::ERR_INVALID_AUTH_CREDENTIALS" {
+		err = failure(answer.Problem, full)
+	}
+	return err
 }
 
 // Show says how large a pane is on the screen, in the screen's own pixels, and how many of those

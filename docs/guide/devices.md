@@ -13,6 +13,7 @@ Press the sliders in a pane's caption.
 | Density | How many of its screen's pixels make one of the page's. It decides which picture a `srcset` gives, and what `resolution` answers. It loads again |
 | Turn on its side | Swaps the two |
 | Touch screen | Whether the page is told it has one. It loads again |
+| Its own site | A site that the pane keeps to while the others go elsewhere. See [below](#a-site-of-its-own) |
 | Notch | What it takes at the top, or at both sides when the pane is wider than it's high, for `env(safe-area-inset-top)` and the others |
 | Strip | What's kept free at the bottom for swiping |
 | Bars | By how much the browser's bars make the page less high. `100svh` is what's left with them out, and `100lvh` the whole pane |
@@ -34,6 +35,15 @@ Press the sliders in a pane's caption.
 | Moves with the others | Whether it [follows the other panes](moving-together.md) |
 
 The moon in a wide pane's caption turns its page dark in one press. To change them all at once, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> and type "every pane".
+
+## A site of its own
+
+To see the live site beside the one on your computer, give a pane an address under **Its own site**, such as `example.com`. Its caption says which site it's on.
+
+- **On the same page as the others.** Open `localhost:5173/menu` and this pane goes to `example.com/menu`. Only the site is taken from what you typed. Pressing and scrolling follow as they do on one site, as long as the pages are alike.
+- **Without that,** the pane stays at the address you gave it, whatever you open.
+
+It's kept in sets, and for the next start. The address field shows where the other panes are.
 
 ## The notch, the bars and the keyboard
 
