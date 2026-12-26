@@ -51,6 +51,7 @@ export type {
     Sample,
     SampleType,
     Saved,
+    Scrolled,
     Set,
     Shape,
     Shot,

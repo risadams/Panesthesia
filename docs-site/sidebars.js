@@ -67,6 +67,7 @@ const sidebars = {
         doc('guide/debug', 'Debug: console to storage'),
         doc('guide/devtools', "The browser's DevTools"),
         doc('guide/check', 'Check: what needs a look'),
+        doc('guide/compare', 'Compare: the page and its design'),
         doc('guide/share', 'Share: links and pictures'),
         doc('guide/forms', 'Forms and sample files'),
         doc('guide/agent', 'Agent: yours, in the panes'),

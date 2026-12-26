@@ -163,6 +163,14 @@ export function Follow(address: string): $CancellablePromise<$models.Followed> {
 }
 
 /**
+ * FollowScrolling has the window be told how far each pane is scrolled, now and whenever that changes.
+ * Nothing is asked of the pages for it: every picture comes with it.
+ */
+export function FollowScrolling(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3468429845, on);
+}
+
+/**
  * Go takes the panes "back" or "forward", or has them "reload", load everything "fresh", or
  * "stop" loading. Those that are synced go together, and one that is on its own goes alone. Those
  * that sleep stay where they are.
