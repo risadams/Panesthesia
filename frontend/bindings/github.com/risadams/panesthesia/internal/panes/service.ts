@@ -129,6 +129,13 @@ export function Drop(id: number, x: number, y: number): $CancellablePromise<void
 }
 
 /**
+ * DropRecording throws the recording away.
+ */
+export function DropRecording(): $CancellablePromise<void> {
+    return $Call.ByID(3267001085);
+}
+
+/**
  * Earliers returns what is kept, the newest first.
  */
 export function Earliers(): $CancellablePromise<$models.Earlier[] | null> {
@@ -321,6 +328,14 @@ export function PutAway(id: number): $CancellablePromise<void> {
 }
 
 /**
+ * Record starts recording a pane, or every pane that is awake if none is named, which is zero. It goes on
+ * until StopRecording, or for ten minutes.
+ */
+export function Record(id: number): $CancellablePromise<void> {
+    return $Call.ByID(968973758, id);
+}
+
+/**
  * Remove closes a pane. If there was focus on it, the others wake.
  */
 export function Remove(id: number): $CancellablePromise<void> {
@@ -405,6 +420,14 @@ export function SavePages(id: number): $CancellablePromise<$models.Saved> {
 }
 
 /**
+ * SaveRecording saves the recording wherever the user wants it. If there is no wish to it returns false,
+ * and the recording is still there to be saved.
+ */
+export function SaveRecording(): $CancellablePromise<boolean> {
+    return $Call.ByID(4063073777);
+}
+
+/**
  * SaveSet gives the panes a name, as they are now, and returns every set. One that has the name
  * already is replaced. The address of the page that is open is only saved with them if that is wanted.
  */
@@ -480,6 +503,13 @@ export function Speeds(): $CancellablePromise<$models.Speed[] | null> {
  */
 export function StopHeader(header: $models.Header): $CancellablePromise<$models.Header[] | null> {
     return $Call.ByID(869381926, header);
+}
+
+/**
+ * StopRecording ends the recording. It is kept until SaveRecording or DropRecording, or the next one.
+ */
+export function StopRecording(): $CancellablePromise<void> {
+    return $Call.ByID(2123549418);
 }
 
 /**

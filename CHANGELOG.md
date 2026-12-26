@@ -30,6 +30,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - **Compare** lays a design over the panes, see-through or as what differs, with guides and a grid of columns. It also keeps a picture of the page in every pane, and marks what differs from it later. (#178, #179)
 - **Share** shows how a link to the page looks in eight places, with the tags to add, and saves pictures of whole pages. It also reads the page's structured data and its manifest. (#83, #84, #85, #86, #176)
 - A picture of what a pane shows, or of one element, goes to the clipboard. Draw arrows, boxes, words and a blur on it first. (#177)
+- One pane or all of them can be recorded as a film. (#180)
 - **Agent** lets a coding agent you already use read the panes, check the page and try CSS while you watch. It's off until you turn it on, and asks before it presses or types on a site. (#17, #45, #94, #105)
 - Forms filled with test data that is right, long and awkward, or full of mistakes. Pages that ask for a file get a sample, never one of yours, and can't download anything. (#117, #122, #129, #133)
 - A folder opens as a site without a server, and pages load again when its files change. Local sites with a certificate of their own can be trusted. (#93, #104, #118, #119, #123, #124)

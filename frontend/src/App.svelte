@@ -671,6 +671,51 @@
     marking = { pane: id, shot: await shoot(id, element) }
   }
 
+  // What is being recorded, or was and isn't saved yet.
+  let recording = $state<{ seconds: number; over: boolean }>()
+  /** Whether it's being ended, or the user is being asked where it goes. */
+  let keeping = $state(false)
+  async function record(id = 0) {
+    if (recording) return
+    await Panes.Record(id)
+    recording = { seconds: 0, over: false }
+    said = ''
+  }
+  async function endRecording() {
+    if (!recording || recording.over) return
+    recording.over = keeping = true
+    try {
+      await Panes.StopRecording()
+    } catch (error) {
+      recording = undefined
+      keeping = false
+      throw error
+    }
+    await saveRecording()
+  }
+  async function saveRecording() {
+    keeping = true
+    try {
+      if (!(await Panes.SaveRecording())) return
+      recording = undefined
+      say('Saved the recording.')
+    } finally {
+      keeping = false
+    }
+  }
+  async function dropRecording() {
+    await Panes.DropRecording()
+    recording = undefined
+  }
+  $effect(() => Events.On('ended', () => attempt(endRecording())))
+  const films = $derived(recording?.over === false)
+  $effect(() => {
+    if (!films) return
+    const from = Date.now()
+    const clock = setInterval(() => recording && (recording.seconds = Math.floor((Date.now() - from) / 1000)), 200)
+    return () => clearInterval(clock)
+  })
+
   /** Saves a picture of a pane's whole page, or of every pane's if none is given. */
   let picturing = $state(false)
   async function picture(id = 0) {
@@ -856,6 +901,11 @@
     all.push({ name: 'Show structured data and the manifest', words: 'share json-ld microdata schema.org rich results search google install pwa icons webmanifest', go: () => ((bench = 'share'), (sharing = 'data')) })
     if (place?.address && usual) {
       const { id } = usual
+      if (films) all.push({ name: 'Stop recording', words: 'film video screencast capture end', go: () => attempt(endRecording()) })
+      else if (!recording) {
+        all.push({ name: 'Record this pane', at: String(usual.width), words: 'film video screencast capture movie', go: () => attempt(record(id)) })
+        if (shown.length > 1) all.push({ name: 'Record every pane', words: 'film video screencast capture movie all', go: () => attempt(record()) })
+      }
       all.push({ name: 'Copy a picture of what is in sight', at: String(usual.width), words: 'screenshot capture clipboard png', go: () => attempt(copyShot(id, false)) })
       all.push({ name: 'Mark a picture of what is in sight', at: String(usual.width), words: 'screenshot capture annotate draw arrow box text blur', go: () => attempt(markShot(id, false)) })
       if (pickedIn(id)) {
@@ -1259,7 +1309,7 @@
   {:else if bench === 'compare'}
     <Compare panes={shown} pane={usual} {pick} {earlier} turn={(to) => (earlier = to)} {laid} {lay} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'share'}
-    <Share pane={usual} part={sharing} turn={(part) => (sharing = part)} element={pickedIn(usual?.id)} copy={(element) => usual && attempt(copyShot(usual.id, element))} mark={(element) => usual && attempt(markShot(usual.id, element))} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} {attempt} close={() => (bench = undefined)} />
+    <Share pane={usual} part={sharing} turn={(part) => (sharing = part)} element={pickedIn(usual?.id)} copy={(element) => usual && attempt(copyShot(usual.id, element))} mark={(element) => usual && attempt(markShot(usual.id, element))} recording={recording !== undefined} record={(id) => attempt(record(id))} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'devtools' && browser === 'ready'}
     <Tools
       panes={shown}
@@ -1276,6 +1326,12 @@
   {/if}
 
   <footer>
+    {#if recording?.over}
+      <button disabled={keeping} onclick={() => attempt(saveRecording())}>Save the recording</button>
+      <button disabled={keeping} onclick={() => attempt(dropRecording())}>Throw it away</button>
+    {:else if recording}
+      <button class="wrong" onclick={() => attempt(endRecording())}>Recording, {Math.floor(recording.seconds / 60)}:{String(recording.seconds % 60).padStart(2, '0')}. Stop</button>
+    {/if}
     {#if agent?.on}
       <button onclick={() => (bench = 'agent')}>Agent: {agent.agent || 'waiting'}</button>
       {#if bench !== 'agent'}<button onclick={() => attempt(AgentService.Stop())}>Stop the agent</button>{/if}

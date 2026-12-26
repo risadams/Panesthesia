@@ -90,6 +90,7 @@ type Service struct {
 	scrolling    atomic.Bool // Whether the window follows how far the panes are scrolled.
 	shot         card        // What was asked for last to be copied or drawn on.
 	earliers     earliers
+	recorder     recorder
 	was, now     card // The two that were compared last.
 	marked       marked
 	sets         sets
@@ -142,6 +143,8 @@ type page struct {
 	width, height int     // The size it is shown at, in the screen's pixels. Zero out of sight.
 	density       float64 // How many of the screen's pixels make one of the window's.
 	streaming     bool    // Whether the browser sends its pictures.
+	filmed        Size    // How large they are at least, while it is being recorded.
+	recorded      atomic.Pointer[film]
 	asleep        atomic.Bool
 	missed        missed // Only for whoever holds Service.arranging.
 	gone          atomic.Bool
@@ -182,6 +185,8 @@ type Tell struct {
 	ChooseFolder func() (string, error)
 	// Went is called when a pane has gone somewhere, or begins or ends loading.
 	Went func(Place)
+	// Ended is called when a recording has ended by itself. StopRecording is still to be called.
+	Ended func()
 	// Stopped is called when the browser has gone and nobody closed it. Panes starts it again.
 	Stopped func()
 	// Scrolled is called when a pane is scrolled, while FollowScrolling is on.
@@ -230,6 +235,8 @@ func NewService(find func() (chromium.Installed, error), folder string, tell Tel
 	s := &Service{find: find, profile: filepath.Join(folder, "browser"), tell: tell, frames: newFrames()}
 	s.network.clear()
 	s.shot.kind, s.was.kind, s.now.kind = "image/png", "image/png", "image/png"
+	s.recorder.path = filepath.Join(folder, "recording")
+	s.recorder.discard() // Of a launch that was cut short.
 	s.earliers.folder = filepath.Join(folder, "earlier")
 	s.kept.path = filepath.Join(folder, "panes.json")
 	s.sets.path = filepath.Join(folder, "sets.json")
@@ -430,6 +437,7 @@ func (s *Service) draw(made *page) {
 		}
 		made.told.scale.Store(math.Float64bits(picture.Of.Scale))
 		s.scrolled(made, Scrolled{Pane: made.id, X: picture.Of.X, Y: picture.Of.Y, Scale: picture.Of.Scale})
+		made.taken(picture.Data)
 		made.settler.stream(picture.Data, rest)
 	})
 }
@@ -536,7 +544,7 @@ func (p *page) show(ctx context.Context, width, height int, density float64) err
 
 // start begins a pane's pictures, if it is in sight. p.mu is held.
 func (p *page) start(ctx context.Context) error {
-	if p.streaming || p.width == 0 || p.height == 0 {
+	if p.streaming || (p.width == 0 || p.height == 0) && p.filmed.Width == 0 {
 		return nil
 	}
 	if err := p.stream(ctx); err != nil {
@@ -568,7 +576,7 @@ func (p *page) stream(ctx context.Context) error {
 	normal := func(pixels, most int) int {
 		return min(max(1, int(math.Round(float64(pixels)/max(1, p.density)))), most)
 	}
-	how := map[string]any{"format": "jpeg", "quality": 85, "maxWidth": normal(p.width, p.pane.Width), "maxHeight": normal(p.height, p.pane.Height)}
+	how := map[string]any{"format": "jpeg", "quality": 85, "maxWidth": max(normal(p.width, p.pane.Width), p.filmed.Width), "maxHeight": max(normal(p.height, p.pane.Height), p.filmed.Height)}
 	if p.tool != nil {
 		how = map[string]any{"format": "png", "maxWidth": p.pane.Width, "maxHeight": p.pane.Height}
 	}
@@ -593,7 +601,7 @@ func (p *page) still(ctx context.Context) ([]byte, error) {
 	p.mu.Lock()
 	width, pane, streaming := p.width, p.pane, p.streaming
 	p.mu.Unlock()
-	if !streaming || p.tool != nil { // Every picture of the browser's tools is sharp.
+	if !streaming || width == 0 || p.tool != nil { // Every picture of the browser's tools is sharp.
 		return nil, nil
 	}
 	return p.capture(ctx, pane, float64(width)/float64(pane.Width), map[string]any{
@@ -606,6 +614,7 @@ func (p *page) still(ctx context.Context) ([]byte, error) {
 func (s *Service) ServiceShutdown() error {
 	s.keepLast()
 	s.unwatch()
+	s.recorder.quit()
 	s.mu.Lock()
 	browser := s.browser
 	s.browser = nil
