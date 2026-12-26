@@ -37,4 +37,33 @@ func TestAnotherTabHasNothingToGoBackTo(t *testing.T) {
 		t.Fatalf("%q, %v", full, err)
 	}
 	where(site+"/text", false)
+
+	// Turning on at once, while the page before may still be on its way, and to a part of the page that is there.
+	for _, to := range []string{"/layout", "/text", "/layout", "/text", "/text#end", "/layout"} {
+		if _, err := s.Turn(ctx, site+to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	where(site+"/layout", false)
+	if _, err := s.Turn(ctx, site+"/layout#end"); err != nil {
+		t.Fatal(err)
+	}
+	where(site+"/layout#end", false)
+}
+
+func TestTheRightPageIsWaitedFor(t *testing.T) {
+	var way turning
+	way.arrived("before")
+	way.begin()
+	if way.arrived("late") || way.asked("new") || way.arrived("other") || !way.arrived("new") || way.arrived("new") {
+		t.Error("asked for before it came, it isn't the one")
+	}
+	way.begin()
+	if way.arrived("late") || way.arrived("newer") || !way.asked("newer") || way.asked("newer") {
+		t.Error("asked for after it came, it isn't the one")
+	}
+	way.begin()
+	if way.asked("") || !way.arrived("") {
+		t.Error("within a page, it isn't the one")
+	}
 }

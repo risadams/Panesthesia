@@ -535,8 +535,13 @@ func (s *Service) goTo(ctx context.Context, full string) (string, error) {
 func (s *Service) navigate(ctx context.Context, page *page, full string) error {
 	var answer struct {
 		Problem string `json:"errorText"`
+		Load    string `json:"loaderId"`
 	}
 	err := page.Call(ctx, "Page.navigate", map[string]any{"url": full}, &answer)
+	// One that another took the place of never comes, and may be heard of after that other.
+	if err == nil && answer.Problem != "net::ERR_ABORTED" && page.where.turning.asked(answer.Load) {
+		s.forgetWay(page)
+	}
 	if err == nil && answer.Problem == "net::ERR_ABORTED" && s.certificates.refused(full) {
 		answer.Problem = "net::ERR_CERT_AUTHORITY_INVALID" // The browser no longer says so once it was asked about.
 	}
