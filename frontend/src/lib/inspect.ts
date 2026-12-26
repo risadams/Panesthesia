@@ -1,5 +1,8 @@
 import type { Changed, Ruled, Shape } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
 
+/** What an element can be held as, by what Go calls it. */
+export const POSES: Record<string, string> = { hover: 'Hovered', focus: 'Focused', 'focus-visible': 'Focused by key', active: 'Pressed', visited: 'Visited' }
+
 /** A property that isn't the same in every pane, and which panes have which value. */
 export interface Difference {
   name: string
@@ -63,17 +66,26 @@ export function overruled(rules: Ruled[]): Set<string> {
   return over
 }
 
+/** How many there are, in words. */
+export function countOf(changes: Changed[]): string {
+  const what = changes.some(({ kind }) => kind === 'words') ? 'change' : 'rule'
+  return `${changes.length} ${what}${changes.length === 1 ? '' : 's'}${what === 'rule' ? ' changed' : ''}`
+}
+
 /** What was changed, as it would be written in the site's files. */
 export function cssOf(changes: Changed[]): string {
   return changes
-    .map(({ file, line, around, selector, now, gone }) => {
+    .map(({ kind, file, line, around, selector, now, gone, from, to }) => {
+      // Words go in the page and not in its CSS, so they are only told.
+      const plain = (text = '') => text.replaceAll('*/', '* /')
+      if (kind === 'words') return `/* ${plain(selector)} says "${plain(to)}", and not "${plain(from)}" */`
       const nameOf = (text: string) => text.slice(0, text.indexOf(':'))
       const left = (gone ?? []).filter((text) => !now?.some((one) => nameOf(one) === nameOf(text)))
       const lines = [...(now ?? []).map((text) => `${text};`), ...left.map((text) => `/* without ${text}; */`)]
       const outer = around ?? []
       const pad = (depth: number, text: string) => '  '.repeat(depth) + text
       return [
-        `/* ${file}${line ? `, line ${line}` : ''} */`,
+        kind === 'own' ? '/* new */' : `/* ${file}${line ? `, line ${line}` : ''} */`,
         ...outer.map((part, i) => pad(i, `${part} {`)),
         pad(outer.length, `${selector} {`),
         ...lines.map((text) => pad(outer.length + 1, text)),

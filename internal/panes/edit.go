@@ -54,6 +54,11 @@ type Changed struct {
 	Now      []string `json:"now"`     // The declarations that it has now, and hadn't.
 	Gone     []string `json:"gone"`    // Those that it had, and hasn't now.
 	Missing  []int    `json:"missing"` // The panes whose pages don't have the rule, of those that are awake.
+	// "own" for a rule of the user's own, and "words" for what an element says. Then From and To are
+	// the words, and Selector is what the element is called.
+	Kind string `json:"kind,omitempty"`
+	From string `json:"from,omitempty"`
+	To   string `json:"to,omitempty"`
 }
 
 // edits is what was changed. Nothing is written to a file of the site: it is put into the pages, and
@@ -72,6 +77,7 @@ type edit struct {
 	rule     Ruled // As it was.
 	from, to string
 	now      []Declaration
+	words    *wording // Set if it is what an element says, from and to are that.
 	missing  map[int]bool
 	carried  bool // It is from an earlier launch, and no page has been seen with its rule since.
 }
@@ -82,6 +88,7 @@ type keptEdit struct {
 	From string        `json:"from"`
 	To   string        `json:"to"`
 	Now  []Declaration `json:"now"`
+	Said *wording      `json:"said,omitempty"`
 }
 
 const mostEdits = 300
@@ -95,11 +102,11 @@ func (e *edits) read() {
 	}
 	for _, one := range all {
 		// What says where a rule is has to say all of it, or it could be found anywhere.
-		if one.Rule.Where.Site == "" || strings.TrimSpace(one.Rule.Where.Head) == "" || one.From == one.To {
+		if one.Rule.Where.Site == "" || strings.TrimSpace(one.Rule.Where.Head) == "" || one.From == one.To && one.Rule.Where.Sheet != ownSheet {
 			continue
 		}
 		e.last++
-		e.all = append(e.all, edit{id: e.last, rule: one.Rule, from: one.From, to: one.To, now: one.Now, missing: map[int]bool{}, carried: true})
+		e.all = append(e.all, edit{id: e.last, rule: one.Rule, from: one.From, to: one.To, now: one.Now, words: one.Said, missing: map[int]bool{}, carried: true})
 	}
 }
 
@@ -108,7 +115,7 @@ func (e *edits) keep() {
 	e.mu.Lock()
 	all := []keptEdit{}
 	for _, one := range e.all[max(0, len(e.all)-mostEdits):] {
-		all = append(all, keptEdit{one.rule, one.from, one.to, one.now})
+		all = append(all, keptEdit{one.rule, one.from, one.to, one.now, one.words})
 	}
 	e.mu.Unlock()
 	if err := writeWhole(e.path, all); err != nil {
@@ -279,7 +286,7 @@ func (s *Service) Rules(ctx context.Context, id int) ([]Ruled, error) {
 	ctx, cancel := context.WithTimeout(ctx, patient)
 	defer cancel()
 	err = page.withSheets(ctx, func(sheets []sheet) error {
-		found, err := page.ruling(ctx, sheets)
+		found, err := s.ruling(ctx, page, sheets)
 		for _, one := range found {
 			all = append(all, one.Ruled)
 		}
@@ -294,24 +301,12 @@ type ruling struct {
 }
 
 // ruling reads the rules for what is picked.
-func (p *page) ruling(ctx context.Context, sheets []sheet) ([]ruling, error) {
-	p.worldMu.Lock()
-	world := p.world
-	p.worldMu.Unlock()
-	var held struct {
-		Result struct {
-			Object string `json:"objectId"`
-		} `json:"result"`
-	}
-	if err := p.Call(ctx, "Runtime.evaluate", map[string]any{
-		"expression": "panesthesia.thePicked()", "uniqueContextId": world, "objectGroup": "picked",
-	}, &held); err != nil {
+func (s *Service) ruling(ctx context.Context, p *page, sheets []sheet) ([]ruling, error) {
+	object, err := p.holdPicked(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if held.Result.Object == "" {
-		return nil, errUnpicked
-	}
-	defer func() { _ = p.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": "picked"}) }()
+	defer p.letGo(object)
 	// The browser only numbers what is in a document that it was asked for.
 	if err := p.Call(ctx, "DOM.getDocument", map[string]any{"depth": 0}, nil); err != nil {
 		return nil, err
@@ -319,7 +314,7 @@ func (p *page) ruling(ctx context.Context, sheets []sheet) ([]ruling, error) {
 	var node struct {
 		ID int `json:"nodeId"`
 	}
-	if err := p.Call(ctx, "DOM.requestNode", map[string]any{"objectId": held.Result.Object}, &node); err != nil {
+	if err := p.Call(ctx, "DOM.requestNode", map[string]any{"objectId": object}, &node); err != nil {
 		return nil, err
 	}
 	var got struct {
@@ -387,6 +382,15 @@ func (p *page) ruling(ctx context.Context, sheets []sheet) ([]ruling, error) {
 			}
 			texts[from.ID] = text
 		}
+		// One of the user's own is told as it was written, and not as the browser has it.
+		if from.Made && len(rule.Selector.All) > 0 && rule.Selector.All[0].Range != nil {
+			if at := place(text, rule.Selector.All[0].Range.StartLine, rule.Selector.All[0].Range.StartColumn); at >= 0 {
+				if own, is := s.edits.ownOf(text[:at]); is {
+					all = append(all, ruling{own, rule.Style})
+					continue
+				}
+			}
+		}
 		// A rule in a rule has the other's lines around it, and isn't found by its own.
 		one.Fixed = len(rule.Nesting) > 0 || strings.Contains(rule.Style.Text, "{")
 		if len(rule.Selector.All) == 0 || rule.Selector.All[0].Range == nil {
@@ -429,11 +433,14 @@ func (s *Service) Edit(ctx context.Context, id int, where Where, change Change) 
 	defer s.edits.one.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, patient)
 	defer cancel()
+	if where.Sheet == ownSheet {
+		return s.editOwn(ctx, leader, where, change, text)
+	}
 	var rule Ruled
 	var from, to string
 	var now []Declaration
 	if err := leader.withSheets(ctx, func(sheets []sheet) error {
-		all, err := leader.ruling(ctx, sheets)
+		all, err := s.ruling(ctx, leader, sheets)
 		if err != nil {
 			return err
 		}
@@ -645,6 +652,10 @@ func (s *Service) reedit(ctx context.Context, p *page) {
 	if len(all) == 0 {
 		return
 	}
+	if s.edits.adorned() {
+		s.adorn(ctx, p)
+	}
+	all = slices.DeleteFunc(all, func(one edit) bool { return one.words != nil || one.own() })
 	caught := false
 	_ = p.withSheets(ctx, func(sheets []sheet) error {
 		for _, one := range all {
@@ -727,6 +738,11 @@ func (s *Service) Changes() []Changed {
 			ID: one.id, File: one.rule.File, Line: one.rule.Line, Around: one.rule.Around, Selector: one.rule.Selector,
 			Now: without(one.now, one.rule.Declarations), Gone: without(one.rule.Declarations, one.now), Missing: []int{},
 		}
+		if one.words != nil {
+			changed.Kind, changed.From, changed.To = "words", one.from, one.to
+		} else if one.own() {
+			changed.Kind = "own"
+		}
 		for _, id := range ids {
 			if one.missing[id] && awake[id] != nil {
 				changed.Missing = append(changed.Missing, id)
@@ -770,8 +786,12 @@ func (s *Service) Revert(ctx context.Context, id int) error {
 	ctx, cancel := context.WithTimeout(ctx, patient)
 	defer cancel()
 	s.each(func(p *page) {
+		s.adorn(ctx, p)
 		_ = p.withSheets(ctx, func(sheets []sheet) error {
 			for _, one := range gone {
+				if one.words != nil || one.own() {
+					continue
+				}
 				p.swapIn(ctx, sheets, one.rule.Where, one.from, []string{one.to})
 			}
 			return nil
