@@ -2,6 +2,9 @@
 
 Press **Compare** in the rail. **With a design** lays things over the panes. **With how it was** shows what else moved after a change.
 
+![Compare, with a grid of columns over three panes](../img/compare-light.webp#gh-light-mode-only)
+![Compare, with a grid of columns over three panes](../img/compare-dark.webp#gh-dark-mode-only)
+
 ## A design over the page
 
 It lies over the pane and scrolls along with the page. Only the window draws it. The page can't tell that it's there, and never gets the picture.

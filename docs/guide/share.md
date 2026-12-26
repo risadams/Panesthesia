@@ -4,13 +4,13 @@ Press **Share** in the rail.
 
 ## How a link looks
 
-Under the tags, or beside them if the panel is wide, is a link to the open page as eight places would show it: Google, X, Facebook, LinkedIn, Slack, Discord, WhatsApp and Bluesky. **Light** and **Dark** switch between their themes.
+Under the title and the description, or beside them if the panel is wide, is a link to the open page as eight places would show it: Google, X, Facebook, LinkedIn, Slack, Discord, WhatsApp and Bluesky. **Light** and **Dark** switch between their themes.
 
-![Share, with the page's tags on the left and previews of a link on the right](../img/share-light.webp#gh-light-mode-only)
-![Share, with the page's tags on the left and previews of a link on the right](../img/share-dark.webp#gh-dark-mode-only)
+![Share, with the title and the description of the page, and previews of a link under them](../img/share-light.webp#gh-light-mode-only)
+![Share, with the title and the description of the page, and previews of a link under them](../img/share-dark.webp#gh-dark-mode-only)
 
 - Rewrite the title and the description, and watch the previews change. The count is roughly how much search results have room for.
-- The list underneath has each tag, what the page says in it, and what's missing or wrong.
+- The list of tags has each one, what the page says in it, and what's missing or wrong.
 - **Copy the tags to add** gives you the HTML for what isn't there yet, or what you rewrote.
 
 The page's picture and `robots.txt` are fetched as a stranger would, without your cookies. So if a picture shows for you and not here, others can't see it either.

@@ -240,7 +240,8 @@
 
   .controls {
     display: flex;
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     align-items: center;
     gap: 12px;
   }
@@ -253,12 +254,23 @@
     margin-inline-start: auto;
   }
 
-  .controls :global(input[type='search']) {
-    width: 160px;
+  .controls > :global(*) {
+    flex: none;
+  }
+
+  /* These give way first, so that what closes the panel is always there. */
+  .controls > :global(input[type='search']) {
+    flex: 0 1 160px;
+    min-width: 72px;
+  }
+
+  .controls > :global(select) {
+    flex: 0 1 auto;
+    min-width: 88px;
   }
 
   /* With less room, the parts have a line of their own, and so has what can be done. */
-  @container bench (max-width: 1020px) {
+  @container bench (max-width: 1080px) {
     header {
       box-sizing: border-box;
       flex-wrap: wrap;

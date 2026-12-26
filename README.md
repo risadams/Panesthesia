@@ -23,6 +23,8 @@ A desktop browser for people who make websites. It opens your page at every widt
 - **[Forms](docs/guide/forms.md)** fill themselves with test data, and take sample files in place of yours.
 - **[Agent](docs/guide/agent.md)** lets a coding agent you already use, such as Claude Code, look at the panes and try changes while you watch. It's off until you turn it on.
 
+The window has [four themes](docs/guide/options.md#look), each light and dark, and its text and buttons go from 80% to 200%.
+
 It opens a site on the web, one on your own computer, or [a plain folder](docs/guide/folders.md), and loads it again when you save.
 
 ## What it won't do

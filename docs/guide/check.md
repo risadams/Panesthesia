@@ -2,8 +2,8 @@
 
 Press **Check** in the rail. It looks at every pane and lists what it finds under **Found**, worst first, with the panes it's in.
 
-![Check, with the faults of a page, the panes each is in, and the page's headings](../img/check-light.webp#gh-light-mode-only)
-![Check, with the faults of a page, the panes each is in, and the page's headings](../img/check-dark.webp#gh-dark-mode-only)
+![Check, with the faults of a page, and the panes each is in](../img/check-light.webp#gh-light-mode-only)
+![Check, with the faults of a page, and the panes each is in](../img/check-dark.webp#gh-dark-mode-only)
 
 ## What it finds
 
@@ -92,4 +92,4 @@ If two things on a page can't be told apart here, give them more than a colour: 
 
 ## Broken links
 
-Press **Follow them**, under Links. Each place the page links to is asked for once, without your cookies, and those that lead nowhere join the list. Some sites turn away anything that isn't a person. Those are listed apart, for you to try yourself.
+**Outline** has the page's headings and how many places it links to. Press **Follow them** there. Each place is asked for once, without your cookies, and those that lead nowhere join the list in **Found**. Some sites turn away anything that isn't a person. Those are listed apart, for you to try yourself.
