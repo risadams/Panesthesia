@@ -414,6 +414,28 @@ export interface Head {
 }
 
 /**
+ * HeaderLine is a line that a request or its answer began with. It can hold what signs someone in, so
+ * it is only for the window, and is told apart from the requests.
+ */
+export interface HeaderLine {
+    "name": string;
+
+    /**
+     * Empty if it is covered.
+     */
+    "value": string;
+    "covered": boolean;
+}
+
+/**
+ * HeaderLines is what a request and its answer began with in one pane.
+ */
+export interface HeaderLines {
+    "sent": HeaderLine[] | null;
+    "got": HeaderLine[] | null;
+}
+
+/**
  * Heading is one of a page's headings.
  */
 export interface Heading {

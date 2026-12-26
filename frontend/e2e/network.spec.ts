@@ -38,6 +38,43 @@ test('what the pages ask for is one list, with what came of it in each pane', as
   await expect(page.locator('.more')).toContainText('Failed, net::ERR_FAILED')
 })
 
+test('the list is narrowed by words and by kind', async ({ page, open }) => {
+  await open(answers)
+  await page.getByRole('button', { name: 'Debug' }).click()
+  await page.getByRole('button', { name: 'Network' }).click()
+  const rows = page.getByRole('region', { name: 'Requests' }).locator('tbody tr')
+  await page.getByLabel('Find a request').fill('post 404')
+  await expect(rows).toHaveText([/hours/])
+  await page.getByLabel('Find a request').fill('')
+  await page.getByRole('combobox', { name: 'Kind' }).selectOption('Pictures')
+  await expect(rows).toHaveText([/wide\.jpg/])
+  await page.getByRole('combobox', { name: 'Kind' }).selectOption('Fonts')
+  await expect(page.getByText('No request is like that.')).toBeVisible()
+})
+
+test('headers show, and what may sign someone in only when it is asked for', async ({ page, open }) => {
+  const headers = {
+    sent: [{ name: 'Accept', value: '*/*', covered: false }, { name: 'Cookie', value: '', covered: true }],
+    got: [{ name: 'content-type', value: 'text/css', covered: false }],
+  }
+  const backend = await open({ ...answers, 'panes.HeadersOf': headers, 'panes.Uncover': 'basket=3' })
+  await page.getByRole('button', { name: 'Debug' }).click()
+  await page.getByRole('button', { name: 'Network' }).click()
+  await page.getByRole('button', { name: 'shop.css' }).click()
+  await page.getByRole('button', { name: 'Headers in Laptop' }).click()
+  const shown = page.getByRole('group', { name: 'Headers' })
+  await expect(shown).toContainText('text/css')
+  await expect(shown).not.toContainText('basket=3')
+  await shown.getByRole('button', { name: 'Show Cookie' }).click()
+  await expect(shown).toContainText('basket=3')
+  expect(backend.calls.filter(([name]) => name === 'panes.Uncover')).toEqual([['panes.Uncover', 1, 2, true, 'Cookie']])
+  await shown.getByRole('button', { name: 'Cover Cookie' }).click()
+  await expect(shown).not.toContainText('basket=3')
+  // One that has gone says so.
+  await page.getByRole('button', { name: 'Headers in Laptop' }).click()
+  await expect(shown).toHaveCount(0)
+})
+
 test('it is asked for when there is something new, and only while it shows', async ({ page, open }) => {
   let now: object[] = []
   const backend = await open({ ...answers, 'panes.Requests': () => now })

@@ -15,14 +15,18 @@ Type a script at the bottom and press <kbd>Enter</kbd> to run it in every pane. 
 
 That's a quick way to ask a question of every width at once.
 
+Type in **Find a line** to keep only the lines with those words, or choose errors, warnings, logs or what you ran.
+
 ## Network
 
-Every request, once, with its answer, size and time. If the panes differ, it says so. Press a row to see each pane's own numbers, and **What went wrong** to list only the failures.
+Every request, once, with its answer, size and time. If the panes differ, it says so. Press a row to see each pane's own numbers, and **What went wrong** to list only the failures. **Find a request** narrows the list by address, method or answer, and the list beside it by kind: scripts, pictures, data and so on.
 
 ![The list of requests, with the answer, size and time of each](../img/network-light.webp#gh-light-mode-only)
 ![The list of requests, with the answer, size and time of each](../img/network-dark.webp#gh-dark-mode-only)
 
-What follows a `?` in an address may be private. You see it here, and an [agent](agent.md) doesn't.
+**Headers**, in a row that's open, lists what one pane sent and what it got back. Cookies and keys are covered, and so is any header a page sends that isn't a common one. Press **Show** to see one.
+
+What follows a `?` in an address may be private, and headers often are. You see them here, and an [agent](agent.md) doesn't.
 
 ## Speed
 

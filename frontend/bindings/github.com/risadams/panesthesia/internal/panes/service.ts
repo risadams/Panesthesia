@@ -171,6 +171,13 @@ export function Head(id: number): $CancellablePromise<$models.Head> {
 }
 
 /**
+ * HeadersOf returns those of a request in one pane. What may be a secret is only named.
+ */
+export function HeadersOf(id: number, pane: number): $CancellablePromise<$models.HeaderLines> {
+    return $Call.ByID(776476138, id, pane);
+}
+
+/**
  * InFront says whether the app's window is the one that is used. While it isn't, the panes take less.
  */
 export function InFront(is: boolean): $CancellablePromise<void> {
@@ -421,6 +428,13 @@ export function Tools(id: number, width: number, height: number, dark: boolean):
  */
 export function Turns(id: number): $CancellablePromise<$models.Turn[] | null> {
     return $Call.ByID(1869855349, id);
+}
+
+/**
+ * Uncover returns the value of a header that was covered.
+ */
+export function Uncover(id: number, pane: number, sent: boolean, name: string): $CancellablePromise<string> {
+    return $Call.ByID(1368770723, id, pane, sent, name);
 }
 
 /**

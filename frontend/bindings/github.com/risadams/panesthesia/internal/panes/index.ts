@@ -25,6 +25,8 @@ export type {
     Followed,
     Found,
     Head,
+    HeaderLine,
+    HeaderLines,
     Heading,
     Item,
     Layer,
