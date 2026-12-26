@@ -55,6 +55,7 @@ export type {
     Saved,
     Set,
     Shape,
+    Shot,
     Speed,
     Stored,
     Style,

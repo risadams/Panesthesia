@@ -1202,6 +1202,20 @@ export interface Shape {
 }
 
 /**
+ * Shot is a picture of a pane, to be copied or drawn on. The window gets it from /frames?shot= and the
+ * number.
+ */
+export interface Shot {
+    "number": number;
+
+    /**
+     * In the page's pixels.
+     */
+    "width": number;
+    "height": number;
+}
+
+/**
  * Speed is how fast a pane's page was. The panes load at the same time and share what the browser
  * keeps, so this compares them, and says little of a visitor's own wait. What hasn't happened is
  * zero, and the times are milliseconds after the page was asked for.

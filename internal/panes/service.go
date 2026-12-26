@@ -87,6 +87,7 @@ type Service struct {
 	edits        edits
 	tools        tools
 	card         card
+	shot         card // What was asked for last to be copied or drawn on.
 	marked       marked
 	sets         sets
 	folder       folderWatch
@@ -223,6 +224,7 @@ type Tell struct {
 func NewService(find func() (chromium.Installed, error), folder string, tell Tell) *Service {
 	s := &Service{find: find, profile: filepath.Join(folder, "browser"), tell: tell, frames: newFrames()}
 	s.network.clear()
+	s.shot.kind = "image/png"
 	s.kept.path = filepath.Join(folder, "panes.json")
 	s.sets.path = filepath.Join(folder, "sets.json")
 	s.served.path = filepath.Join(folder, "folders.json")
@@ -236,10 +238,15 @@ func NewService(find func() (chromium.Installed, error), folder string, tell Tel
 	return s
 }
 
-// ServeHTTP serves the panes' pictures, and the one that a link to a page shows.
+// ServeHTTP serves the panes' pictures, the one that a link to a page shows, and the one that was asked
+// for last to be copied.
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if number := r.URL.Query().Get("card"); number != "" {
 		s.card.serve(w, number)
+		return
+	}
+	if number := r.URL.Query().Get("shot"); number != "" {
+		s.shot.serve(w, number)
 		return
 	}
 	s.frames.ServeHTTP(w, r)

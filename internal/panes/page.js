@@ -1063,6 +1063,9 @@
     return { name: naming(element), path: path.slice(0, -1).slice(-4), wanted: describeHit(hit), shape: shown(element) ? sketch(element) : { problem: 'hidden' } }
   }
 
+  /** Where all of the element that is picked is, if it shows. */
+  const framed = () => (picked?.isConnected && shown(picked) ? { box: boxOf(picked) } : {})
+
   function bringIn(element) {
     const box = boxOf(element)
     const away = box.y + box.height <= 0 || box.x + box.width <= 0 || box.y >= sight.height * sight.scale || box.x >= sight.width * sight.scale
@@ -2060,6 +2063,7 @@
     unstore,
     head,
     structured,
+    framed,
     pose,
     restyle,
     check: afresh(check),
