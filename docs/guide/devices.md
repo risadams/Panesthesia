@@ -1,6 +1,6 @@
 # Each pane a device
 
-A pane isn't only a width. Its size, touch screen, colours, motion and browser name are set apart from the other panes, so you can have a dark phone beside a light laptop.
+A pane isn't only a width. Its size, density, touch screen, colours, motion and browser name are set apart from the other panes, so you can have a dark phone beside a light laptop.
 
 Press the sliders in a pane's caption.
 
@@ -10,6 +10,7 @@ Press the sliders in a pane's caption.
 | Setting | What it changes |
 |---|---|
 | Width and height | The size of the page, from 200 to 4000 each way |
+| Density | How many of its screen's pixels make one of the page's. It decides which picture a `srcset` gives, and what `resolution` answers. It loads again |
 | Turn on its side | Swaps the two |
 | Touch screen | Whether the page is told it has one. It loads again |
 | Colours | Light, dark, or as your computer has it. It's what `prefers-color-scheme` answers |
@@ -20,5 +21,7 @@ Press the sliders in a pane's caption.
 The moon in a wide pane's caption turns its page dark in one press. To change them all at once, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> and type "every pane".
 
 ## What it can't tell you
+
+The pane is still drawn for your own screen, so a page at density 3 looks no sharper than that. What changes is what the page asks for.
 
 Every pane is drawn by Chromium, whatever it says it is. A pane that says it's Safari shows you what your site sends to Safari. It doesn't show how Safari would draw it. For that, open the page in Safari.

@@ -39,7 +39,7 @@ test('each pane has a ruler of its own, which marks where the site changes and a
   await laptops.getByRole('button', { name: /640/ }).click()
   await page.getByRole('button', { name: 'Add a pane', exact: true }).click()
   await expect(page.getByRole('dialog').getByRole('button', { name: /^From 1000/ })).toBeVisible()
-  expect(backend.calls.filter(([name]) => name === 'panes.Add').map(([, pane]) => pane)).toEqual([{ ...plain, id: 0, width: 640, height: 900, touch: true }])
+  expect(backend.calls.filter(([name]) => name === 'panes.Add').map(([, pane]) => pane)).toEqual([{ ...plain, id: 0, width: 640, height: 900, touch: true, density: 2 }])
   await expect(page.getByRole('slider')).toHaveCount(3)
 
   await page.keyboard.press('Escape')

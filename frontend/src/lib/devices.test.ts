@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { DEVICES, nameOf, ownSize } from './devices'
+import { DEVICES, nameOf, ofDevice, ownSize } from './devices'
 
 it('names a pane after the device it is the size of', () => {
   expect(nameOf({ width: 390, height: 844, scheme: '' })).toBe('Phone')
@@ -12,4 +12,9 @@ it('names a pane after the device it is the size of', () => {
 
 it('gives a narrow pane a touch screen', () => {
   expect([ownSize(640, 900).touch, ownSize(1100, 800).touch]).toEqual([true, false])
+})
+
+it('gives a pane the density that such a device mostly has', () => {
+  expect([ownSize(375, 800).density, ownSize(640, 900).density, ownSize(1100, 800).density]).toEqual([3, 2, 1])
+  expect(ofDevice({ name: 'Mine', width: 800, height: 390, touch: true }).density).toBe(3)
 })

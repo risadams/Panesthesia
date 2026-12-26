@@ -317,7 +317,7 @@ func TestASettledPaneIsDrawnForTheScreensOwnPixels(t *testing.T) {
 		scrollTo(0, 333); window.noticed = [];
 		const start = performance.now();
 		addEventListener('resize', () => noticed.push('resize after ' + Math.round(performance.now() - start) + ' ms to ' + [innerWidth, innerHeight, visualViewport.width, visualViewport.height]));
-		(function look() { if (devicePixelRatio !== 1 || innerWidth !== 768 || scrollY !== 333) noticed.push('changed'); requestAnimationFrame(look) })(); 0`)
+		(function look() { if (devicePixelRatio !== 2 || innerWidth !== 768 || scrollY !== 333) noticed.push('changed'); requestAnimationFrame(look) })(); 0`)
 
 	// A slow computer may still be telling it of the size it was loaded at. That isn't a picture's
 	// doing, because none has been taken.

@@ -61,7 +61,7 @@ The maintainer first, as a daily tool on Windows. Nothing in the design may bloc
 
 ## Steps
 
-The first six steps are all part of 0.1.0. None of them is a release of its own. Each ends in something that runs, and each is a milestone. All six are done, and what is left is to use it on real sites and mend what that finds.
+All of these steps are part of 0.1.0. None of them is a release of its own. Each ends in something that runs. The first six are done, and [the seventh](https://github.com/risadams/Panesthesia/issues/188) is under way.
 
 1. **First cut.** The [four proofs](#the-four-proofs), joined up: open an address in several panes, move them together, change what each one emulates, and let an agent look and try CSS.
 2. **The shell.** Any number of panes, from none to as many as the work needs. Focus on one, and it fills the canvas while the others sleep. Device sizes, the site's own breakpoints, ways to lay panes out, and one place to find every tool.
@@ -69,7 +69,7 @@ The first six steps are all part of 0.1.0. None of them is a release of its own.
 4. **Share.** Social previews that change as the title and description do, checks on a page's tags, and full-page pictures.
 5. **Check.** Contrast, tap sizes, focus order, headings, colour blindness and other sight, sideways scrolling, and broken links.
 6. **Workspaces.** Saved sets of panes, reloading when files change, and the rest of the agent's tools, with permissions for each site.
-7. **Later,** after 0.1.0. Separate sessions for each pane, network throttling, design overlays, recording, installers and signing.
+7. **The rest.** Separate sessions for each pane, slow networks, design overlays, recording and installers, and what using it on real sites found to be missing.
 
 How the steps run:
 
@@ -105,7 +105,7 @@ Streaming came first, because the other three are built on it. It passed on 2026
 - **Tracking.** Each proof and each later step has an epic, and its tasks are sub-issues sized for one PR.
 - **Issues to PRs.** Each issue gets its own branch, named `<issue#>-short-slug`, and one PR that says `Closes #N` and is squash-merged into `main`.
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/).
-- **Versioning.** Semver, from `0.1.0`, which is released once every step but the last is done. [Releasing](RELEASING.md) says how versions and the changelog work.
+- **Versioning.** Semver, from `0.1.0`, which is released once every step is done. [Releasing](RELEASING.md) says how versions and the changelog work.
 - **Testing.** Go tests run against generated fixture pages served on this machine, never a live site. risadams.com and gitrevenge.com are checked by hand. CI runs on Windows, macOS and Linux. The tests are off on macOS for now, where the app is only built (#36).
 - **Linting.** `golangci-lint`, `svelte-check` and `eslint`.
 - **Licence.** Apache-2.0.

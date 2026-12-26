@@ -733,6 +733,12 @@ export interface Pane {
      * drawn by Chromium whatever it says.
      */
     "agent": string;
+
+    /**
+     * How many of its screen's pixels make one of the page's, from 1 to 4. Zero is one. Only the page is
+     * told so: the pictures of it are as large as they would be anyway.
+     */
+    "density"?: number;
 }
 
 /**

@@ -33,11 +33,12 @@ type scrollIn struct {
 }
 
 type addIn struct {
-	Width  int    `json:"width" jsonschema:"in CSS pixels"`
-	Height int    `json:"height" jsonschema:"in CSS pixels"`
-	Touch  bool   `json:"touch,omitempty" jsonschema:"whether it has a touch screen, as a phone does"`
-	Scheme string `json:"scheme,omitempty" jsonschema:"light or dark, or none for the system's"`
-	Motion string `json:"motion,omitempty" jsonschema:"reduce, or none for the system's"`
+	Width   int     `json:"width" jsonschema:"in CSS pixels"`
+	Height  int     `json:"height" jsonschema:"in CSS pixels"`
+	Touch   bool    `json:"touch,omitempty" jsonschema:"whether it has a touch screen, as a phone does"`
+	Scheme  string  `json:"scheme,omitempty" jsonschema:"light or dark, or none for the system's"`
+	Motion  string  `json:"motion,omitempty" jsonschema:"reduce, or none for the system's"`
+	Density float64 `json:"density,omitempty" jsonschema:"how many of its screen's pixels make one CSS pixel, from 1 to 4. Most phones have 3"`
 }
 
 type removeIn struct {
@@ -259,7 +260,7 @@ func (s *Service) add(ctx context.Context, in addIn) (*mcp.CallToolResult, any, 
 		return nil, nil, errors.New("the user focuses on one pane. Wait until every pane is shown")
 	}
 	id := s.begin(fmt.Sprintf("Added a pane at %d by %d", in.Width, in.Height))
-	pane, err := s.panes.Add(ctx, panes.Pane{Width: in.Width, Height: in.Height, Touch: in.Touch, Scheme: in.Scheme, Motion: in.Motion})
+	pane, err := s.panes.Add(ctx, panes.Pane{Width: in.Width, Height: in.Height, Touch: in.Touch, Scheme: in.Scheme, Motion: in.Motion, Density: in.Density})
 	if err = reasonOf(ctx, err); err == nil {
 		s.mu.Lock()
 		s.added[pane.ID] = true

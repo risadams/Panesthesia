@@ -19,15 +19,19 @@
   const LEAST = 200
   const MOST = 4000
 
-  async function set(event: Event, key: 'width' | 'height' | 'touch' | 'scheme' | 'motion' | 'agent') {
+  async function set(event: Event, key: 'width' | 'height' | 'density' | 'touch' | 'scheme' | 'motion' | 'agent') {
     const field = event.currentTarget as HTMLInputElement
     if (!field.checkValidity()) return void field.reportValidity()
-    const value = { checkbox: field.checked, number: field.valueAsNumber }[field.type] ?? field.value
+    const value = { checkbox: field.checked, number: field.valueAsNumber }[field.type] ?? (key === 'density' ? Number(field.value) : field.value)
     await change({ [key]: value })
     // If it couldn't be changed, the field says what still is.
     if (field.type === 'checkbox') field.checked = Boolean(pane[key])
-    else field.value = String(pane[key])
+    else field.value = String(key === 'density' ? density : pane[key])
   }
+
+  // Zero is what a pane had that was kept from before they had one.
+  const density = $derived(pane.density || 1)
+  const DENSITIES = [1, 1.5, 2, 3, 4]
 
   // It lies over the window rather than in the canvas, where an edge would cut it off.
   let place = $state({ x: 0, y: 0 })
@@ -67,6 +71,14 @@
       <input type="number" min={LEAST} max={MOST} required value={pane.height} onchange={(event) => set(event, 'height')} />
     </label>
     <button type="button" onclick={() => void change({ width: pane.height, height: pane.width })}>Turn on its side</button>
+    <label>
+      Density
+      <select value={String(density)} onchange={(event) => set(event, 'density')}>
+        {#each DENSITIES.includes(density) ? DENSITIES : [...DENSITIES, density].sort((a, b) => a - b) as one (one)}
+          <option value={String(one)}>{one}{one === 1 ? ', as on a desktop' : one === 3 ? ', as on most phones' : ''}</option>
+        {/each}
+      </select>
+    </label>
     <label class="check">
       <input type="checkbox" checked={pane.touch} onchange={(event) => set(event, 'touch')} />
       Touch screen
@@ -100,7 +112,7 @@
       <input type="checkbox" bind:checked={synced} disabled={!together} aria-label="Move the {name} pane with the others" />
       Moves with the others
     </label>
-    <p>Changing the touch screen or the browser loads the page again. Every pane is drawn by Chromium, whatever it says it is.</p>
+    <p>Changing the density, the touch screen or the browser loads the page again. Every pane is drawn by Chromium, whatever it says it is.</p>
   </div>
 </details>
 

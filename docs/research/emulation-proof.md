@@ -26,10 +26,13 @@ The question was whether size, touch, colour scheme, reduced motion and user age
 - **A finger taps where it was put down.** If the page scrolled before it was lifted, it tapped whatever was there by then. A pane that follows now waits for the release and does both at once.
 - **Dragging with a mouse did nothing** in any pane, before this as well. The browser has to be told which button is held with every move.
 
+## Density, added later
+
+On 2026-12-26 each pane was given a density of its own as well. The browser's stream is no larger for it, and six panes scrolled as fast as before. Three phones and tablets at 3, 3 and 2 sent 61 pictures a second each, and so did they at 1. That was measured where the pictures reach Go, on two fixture pages, twice each. Only the sharp picture grows with the density, so it's asked for that much smaller.
+
 ## What isn't told, or isn't right
 
 - **It is still Chromium.** A pane that says it is Safari draws like Chrome, and has features that Safari hasn't. `navigator.userAgentData` is there, but empty.
-- **Density.** Every page is told that a CSS pixel is one of the screen's, so a phone's sharper pictures aren't asked for.
 - **A finger can't pinch,** press for long, or do anything with two.
 
 More that is likely or possible, and wasn't tested:

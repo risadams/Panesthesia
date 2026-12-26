@@ -258,7 +258,10 @@ func (p *page) captureOnce(ctx context.Context, as map[string]any, clip func(see
 	if metrics.View.Scale <= 0 || math.IsNaN(metrics.View.Scale) {
 		metrics.View.Scale = 1
 	}
-	as["clip"] = clip(metrics.View)
+	area := clip(metrics.View)
+	// The browser draws as many pixels as the page is told that its screen has.
+	area["scale"] = area["scale"].(float64) / p.told.density()
+	as["clip"] = area
 	var picture struct {
 		Data string `json:"data"`
 	}
