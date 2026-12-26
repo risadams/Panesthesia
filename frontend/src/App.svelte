@@ -714,6 +714,8 @@
     stops.at((at + (event.shiftKey ? -1 : 1)) % stops.length)?.focus()
   }
 
+  const sessions = $derived([...new Set(panes.map(({ session }) => session ?? ''))].filter(Boolean).sort())
+
   /** What the settings of every pane become at once. */
   function everyPane(part: Partial<Pane>) {
     for (const { id } of panes) void change(id, part)
@@ -1139,6 +1141,7 @@
                 look={() => void look()}
                 {pictures}
                 {together}
+                {sessions}
                 alone={focus === pane.id}
                 note={notes[pane.id]}
                 ask={ask?.pane === pane.id && ask.kind ? ask : undefined}

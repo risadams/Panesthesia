@@ -143,16 +143,10 @@ func (s *Service) Remove(ctx context.Context, id int) error {
 	s.mu.Unlock()
 	s.keep()
 
-	page.settler.stop()
-	s.frames.drop(id)
-	s.console.forget(id)
-	s.logged()
-	s.network.forget(id)
-	s.fetching()
-	s.sync.leave(page)
-	s.withdraw(page, "alert", "confirm", "prompt", "leave", "sign-in", "files", "certificate")
-	s.certificates.undoubted(page)
-	return page.Close(ctx)
+	s.forget(page)
+	err = page.Close(ctx)
+	s.endUnused(ctx)
+	return err
 }
 
 // Focus shows one pane and has the others sleep: they draw nothing, and their pages stop. It is

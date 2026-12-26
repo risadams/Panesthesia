@@ -191,6 +191,9 @@ func (p Pane) check() error {
 	if _, known := networks[p.Network]; !known {
 		return fmt.Errorf("there is no network called %q", p.Network)
 	}
+	if err := checkSession(p.Session); err != nil {
+		return err
+	}
 	if err := checkOwn(p.Own); err != nil {
 		return err
 	}
@@ -315,7 +318,11 @@ func (p *page) emulate(ctx context.Context, pane Pane, own *chromium.Browser) er
 	}
 	// This is for every pane, because they share a profile. By now each has a place of its own, or
 	// none, so that no page is ever told where this computer is.
-	return own.Call(ctx, "Browser.setPermission", map[string]any{"permission": map[string]any{"name": "geolocation"}, "setting": "granted"}, nil)
+	granted := map[string]any{"permission": map[string]any{"name": "geolocation"}, "setting": "granted"}
+	if p.session != "" {
+		granted["browserContextId"] = p.session
+	}
+	return own.Call(ctx, "Browser.setPermission", granted, nil)
 }
 
 // cut reports whether the pane is to have no network.
@@ -480,8 +487,12 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 		return errNotRunning
 	}
 	page.mu.Lock()
-	defer page.mu.Unlock()
 	before := page.pane
+	if pane.Session != before.Session {
+		page.mu.Unlock()
+		return s.changeSession(ctx, browser, page, pane, shown)
+	}
+	defer page.mu.Unlock()
 	if shown != before {
 		page.leave(ctx)
 		if err := page.emulate(ctx, shown, browser); err != nil {
@@ -497,14 +508,7 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 		}
 	}
 	others := s.common() // While it is still known whether this one is where the others are.
-	s.mu.Lock()
-	for i := range s.panes {
-		if s.panes[i].ID == pane.ID {
-			s.panes[i] = pane
-		}
-	}
-	s.mu.Unlock()
-	s.keep()
+	s.became(pane)
 	if pane.Own != before.Own || pane.Stays != before.Stays {
 		if to := pane.where(others); to != "" && to != page.where.address() {
 			return page.Send("Page.navigate", map[string]any{"url": to})
@@ -516,6 +520,18 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 		return page.reload(ctx, false)
 	}
 	return nil
+}
+
+// became notes what a pane is now.
+func (s *Service) became(pane Pane) {
+	s.mu.Lock()
+	for i := range s.panes {
+		if s.panes[i].ID == pane.ID {
+			s.panes[i] = pane
+		}
+	}
+	s.mu.Unlock()
+	s.keep()
 }
 
 // reload loads the page again, and if it is to be fresh, without what the browser has kept of it.

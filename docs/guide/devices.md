@@ -14,6 +14,7 @@ Press the sliders in a pane's caption.
 | Turn on its side | Swaps the two |
 | Touch screen | Whether the page is told it has one. It loads again |
 | Its own site | A site that the pane keeps to while the others go elsewhere. See [below](#a-site-of-its-own) |
+| Sign-in | A name for cookies and storage apart from the other panes. See [below](#a-sign-in-of-its-own) |
 | Notch | What it takes at the top, or at both sides when the pane is wider than it's high, for `env(safe-area-inset-top)` and the others |
 | Strip | What's kept free at the bottom for swiping |
 | Bars | By how much the browser's bars make the page less high. `100svh` is what's left with them out, and `100lvh` the whole pane |
@@ -44,6 +45,12 @@ To see the live site beside the one on your computer, give a pane an address und
 - **Without that,** the pane stays at the address you gave it, whatever you open.
 
 It's kept in sets, and for the next start. The address field shows where the other panes are.
+
+## A sign-in of its own
+
+To see a site signed in and signed out, or as two people, give a pane a name under **Sign-in**, such as `Anna` or `Signed out`. It starts with no cookies and nothing stored. Panes with the same name share what they're signed in to, and the pane's caption shows the name.
+
+The browser keeps it in memory. **It's gone when the app closes,** or when no pane has that name any more. So a set and the next start bring the name back, and you sign in again. What you're signed in to in the other panes is kept, as before.
 
 ## The notch, the bars and the keyboard
 

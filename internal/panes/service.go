@@ -44,6 +44,7 @@ type Pane struct {
 	Zone     string `json:"zone,omitempty"`     // The time zone, such as "Africa/Cairo".
 	Place    string `json:"place,omitempty"`    // Latitude and longitude, such as "30.04, 31.24".
 	RTL      bool   `json:"rtl,omitempty"`      // Whether the page is laid out from right to left, whatever it says.
+	Session  string `json:"session,omitempty"`  // Whose sign-ins it has. Panes with the same name share them. Empty is the profile, as most have.
 	Own      string `json:"own,omitempty"`      // The site that it keeps to while the others go elsewhere, as it was typed.
 	Stays    bool   `json:"stays,omitempty"`    // Whether it stays at that address, and doesn't go to the same page there.
 	// What a phone takes of the page, in the page's pixels.
@@ -93,6 +94,7 @@ type Service struct {
 	served       served
 	certificates certificates
 	headers      headers
+	sessions     sessions
 	sight        atomic.Pointer[setting] // How the pages are seen, if that isn't as they are.
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
@@ -116,6 +118,7 @@ type Service struct {
 type page struct {
 	*chromium.Page
 	id      int
+	session string // The browser's name for the session it is in. Empty is the profile.
 	settler *settler
 	told    told
 	drawing drawing
@@ -306,11 +309,15 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 }
 
 func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane) (*page, error) {
-	opened, err := browser.NewPage(ctx)
+	session, err := s.sessions.find(ctx, browser, pane.Session)
 	if err != nil {
 		return nil, err
 	}
-	made := &page{Page: opened, id: pane.ID, pane: pane, keysDown: map[string]bool{}}
+	opened, err := browser.NewPageIn(ctx, session)
+	if err != nil {
+		return nil, err
+	}
+	made := &page{Page: opened, id: pane.ID, session: session, pane: pane, keysDown: map[string]bool{}}
 	s.draw(made)
 	made.settler.rested = func() {
 		ctx, cancel := context.WithTimeout(context.Background(), describing)
