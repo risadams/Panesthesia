@@ -2,7 +2,7 @@
 
 The inspector and the console look at every pane at once. For everything else, the browser's own DevTools open in the same window, for one pane at a time: breakpoints, performance recordings, memory, Lighthouse and the rest.
 
-Press **DevTools** in the rail. The widths at the top of the tray choose the pane.
+Press **Debug** in the rail, then **DevTools**. The widths at the top of the tray choose the pane.
 
 ![The browser's DevTools in the tray under three panes, looking into the laptop pane](../img/devtools-light.webp#gh-light-mode-only)
 ![The browser's DevTools in the tray under three panes, looking into the laptop pane](../img/devtools-dark.webp#gh-dark-mode-only)

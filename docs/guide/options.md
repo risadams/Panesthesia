@@ -1,6 +1,6 @@
 # Options
 
-Press the sliders at the top right, or <kbd>Ctrl</kbd>+<kbd>,</kbd>.
+Press **Options** at the bottom of the rail, or <kbd>Ctrl</kbd>+<kbd>,</kbd>.
 
 ## Start with
 
@@ -12,7 +12,7 @@ What you see when the app opens:
 
 ## Look
 
-Press **Look**, the half disc at the top right, for how the window itself looks. The pages keep their own colours, which each [pane's settings](devices.md) decide.
+Press **Look** at the bottom of the rail for how the window itself looks. The pages keep their own colours, which each [pane's settings](devices.md) decide.
 
 | Theme | What it is |
 |---|---|
@@ -22,6 +22,12 @@ Press **Look**, the half disc at the top right, for how the window itself looks.
 | High Contrast | Black and white at 7:1 or more, in Atkinson Hyperlegible. What's pressed is outlined |
 
 Each is light, dark, or as your computer has it.
+
+### Size
+
+**Size**, in Look, draws the app's text and buttons from 80% to 200%. <kbd>Ctrl</kbd> with plus and minus does too, and <kbd>Ctrl</kbd>+<kbd>0</kbd> goes back to 100%.
+
+It's for the app and never for the pages. A pane of 390 is still 390 wide to its page, and is drawn again for your screen's own pixels. With less room, the dock shows icons in place of words.
 
 ## Draw the panes with
 

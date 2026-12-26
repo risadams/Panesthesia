@@ -34,6 +34,10 @@ describe('shortcut', () => {
     for (const mac of [false, true]) expect([shortcut(key('Tab', 'c'), mac, true), shortcut(key('Tab', 'cs'), mac, true), shortcut(key('Tab'), mac, true)]).toEqual(['next', 'previous', undefined])
   })
 
+  it('makes the app larger and smaller with the keys that a browser has for it', () => {
+    for (const [mac, held] of [[false, 'c'], [true, 'm']] as const) expect([shortcut(key('=', held), mac, true), shortcut(key('+', `${held}s`), mac, true), shortcut(key('-', held), mac, true), shortcut(key('0', held), mac, true), shortcut(key('-'), mac, true)]).toEqual(['larger', 'larger', 'smaller', 'usual', undefined])
+  })
+
   it('hides the tools wherever the keys go, and leaves hiding the app to a Mac', () => {
     expect([shortcut(key('H', 'cs'), false, true), shortcut(key('H', 'ms'), true, true)]).toEqual(['tools', 'tools'])
     expect([shortcut(key('h', 'c'), false, true), shortcut(key('h', 'm'), true, true)]).toEqual([undefined, 'system'])

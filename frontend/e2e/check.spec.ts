@@ -100,7 +100,7 @@ test('the pages can be seen as others do, and the window says so until they no l
   await expect.poll(seen).toEqual(['', 'green'])
   await expect(page.getByRole('status').last()).toContainText('The pages are seen without green.')
   await flip(page)
-  await page.getByRole('button', { name: 'Seen without green. Go back' }).click()
+  await page.getByRole('button', { name: 'Stop showing: Without green' }).click()
   await expect.poll(seen).toEqual(['', 'green', ''])
   await expect(page.getByRole('button', { name: /^Seen/ })).toHaveCount(0)
 })
@@ -143,7 +143,7 @@ test('a sight that the browser has not got is drawn over the panes, as strong as
 
   // The browser is asked for nothing, and the way back is where it always is.
   expect(backend.calls.filter(([name]) => name === 'panes.See').every(([, sight]) => sight === '')).toBe(true)
-  await page.getByRole('button', { name: 'Seen with cataracts. Go back' }).click()
+  await page.getByRole('button', { name: 'Stop showing: With cataracts' }).click()
   await expect.poll(() => light(0.5, 0.5)).toBe(255)
 })
 
@@ -224,7 +224,7 @@ test('what matters is drawn over the pages, and the page itself is let be', asyn
   expect(Math.abs(mark!.width / canvas!.width - 0.8)).toBeLessThan(0.01)
   await expect(page.locator('#pane-2 .mark')).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Drawn on. Clear the pages' }).click()
+  await page.getByRole('button', { name: 'Put it all back' }).click()
   await expect(page.locator('main').locator('.mark, .over path')).toHaveCount(0)
   await expect.poll(asked).toEqual([[], ['headings'], ['headings', 'boxes'], []])
   await say(page, 'marked', { pane: 1, boxes: [], marks: [{ kind: 'headings', label: 'h3', bad: true, box }] }) // One that was on its way.
@@ -255,9 +255,9 @@ test('the layout is strained, and one press puts it all back', async ({ page, op
   await expect(group.getByRole('button', { name: 'No styles' })).toHaveAttribute('aria-pressed', 'false')
   refuse = false
   await flip(page)
-  await page.getByRole('button', { name: 'Strained. Put it all back' }).click()
+  await page.getByRole('button', { name: 'Put it all back' }).click()
   await expect.poll(() => asked().at(-1)).toEqual([])
-  await expect(page.getByRole('button', { name: /^Strained/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Stop showing/ })).toHaveCount(0)
 })
 
 test('a pane without a page has nothing to look at', async ({ page, open }) => {

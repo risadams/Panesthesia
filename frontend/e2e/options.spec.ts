@@ -60,6 +60,27 @@ test('the window has a theme, and is light, dark or as the computer is', async (
   await expect(root).not.toHaveAttribute('data-ui-theme')
 })
 
+test('the app can be larger, and its panes stay as wide to their pages', async ({ page, open }) => {
+  let backend = await open(answers)
+  const sizes = () => backend.window.map(({ args }) => args)
+  await page.getByRole('button', { name: 'Look' }).click()
+  const look = page.getByRole('dialog', { name: 'Look' })
+  await look.getByRole('button', { name: 'Larger text and buttons' }).click()
+  await expect(look.getByRole('button', { name: '110%' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+=')
+  await expect.poll(sizes).toEqual([{ zoom: 1.1 }, { zoom: 1.25 }])
+  await expect(page.getByLabel('The page at 390 by 844')).toBeVisible()
+
+  backend = await open(answers) // It is as large the next time.
+  await expect.poll(sizes).toEqual([{ zoom: 1.25 }])
+  await page.keyboard.press('Control+-')
+  await page.keyboard.press('Control+0')
+  await expect.poll(sizes).toEqual([{ zoom: 1.25 }, { zoom: 1.1 }, { zoom: 1 }])
+  backend = await open(answers)
+  expect(sizes()).toEqual([])
+})
+
 test('a size of your own is offered, and names the panes that have it', async ({ page, open }) => {
   const backend = await open({ ...answers, 'panes.Add': { ...plain, ...till, id: 3 } })
   await page.getByRole('button', { name: 'Options' }).click()

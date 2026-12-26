@@ -52,10 +52,13 @@
   let canvas: HTMLCanvasElement
   let field: HTMLTextAreaElement
   let inSight = $state(false)
+  /** Whether the picture has a pixel for each of the screen's. It is copied as it is then: a length in
+   *  CSS is rarely that many pixels exactly, and the browser would blur the picture to make up for it. */
+  let whole = $state(false)
 
   $effect(() => {
     const paint = painter(canvas)
-    return pictures((picture) => void paint(picture.data))
+    return pictures((picture) => void paint(picture.data).then(() => (whole = canvas.width === pixels.width && canvas.height === pixels.height)))
   })
 
   $effect(() => {
@@ -188,6 +191,7 @@
     onpointercancel={() => (held = false)}
     onpointerleave={() => aiming && point?.(undefined)}
     class:aiming
+    class:whole
     title={(!aiming && tip) || undefined}
     onwheel={wheel}
     oncontextmenu={(event) => event.preventDefault()}
@@ -233,6 +237,10 @@
 
   .aiming {
     cursor: crosshair;
+  }
+
+  .whole {
+    image-rendering: pixelated;
   }
 
   canvas {

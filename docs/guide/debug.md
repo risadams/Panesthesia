@@ -1,6 +1,6 @@
 # Debug: console to source
 
-Press **Debug** in the rail. Five views open in the tray.
+Press **Debug** in the rail. Six views open in the tray. The last is [the browser's own DevTools](devtools.md).
 
 ## Console
 

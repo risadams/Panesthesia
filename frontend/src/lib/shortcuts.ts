@@ -1,5 +1,5 @@
 /** What the window's own keys do. Every other key goes to the page that is typed in. */
-export type Shortcut = 'parts' | 'address' | 'find' | 'inspect' | 'back' | 'forward' | 'reload' | 'fresh' | 'options' | 'restore' | 'tools' | 'tab' | 'next' | 'previous' | 'system'
+export type Shortcut = 'parts' | 'address' | 'find' | 'inspect' | 'back' | 'forward' | 'reload' | 'fresh' | 'options' | 'restore' | 'tools' | 'tab' | 'next' | 'previous' | 'larger' | 'smaller' | 'usual' | 'system'
 
 export const onMac = () => navigator.platform.startsWith('Mac')
 
@@ -22,6 +22,9 @@ export function shortcut(event: KeyboardEvent, mac: boolean, toPage: boolean): S
     if (key === 't') return shift ? 'restore' : 'tab'
     if (key === 'h' && shift) return 'tools'
     if (key === 'r') return shift ? 'fresh' : 'reload'
+    if (key === '+' || key === '=') return 'larger' // A plus needs Shift on many keyboards.
+    if (key === '-') return 'smaller'
+    if (key === '0' && !shift) return 'usual'
   }
   if (mac) {
     if (!meta || control || alt) return undefined

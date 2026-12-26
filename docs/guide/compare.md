@@ -20,7 +20,7 @@ It lies over the pane and scrolls along with the page. Only the window draws it.
 
 ## Put it away
 
-**Clear** takes away what lies over the pane you chose, and **Laid over**, in the strip, clears them all. Closing Compare leaves it there. It's gone when you close the app.
+**Clear** takes away what lies over the pane you chose, and **What Compare lays over**, above the panes, clears them all. Closing Compare leaves it there. It's gone when you close the app.
 
 A page that scrolls inside a box of its own leaves the design behind, because it's the page that Compare follows.
 

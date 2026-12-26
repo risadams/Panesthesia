@@ -23,11 +23,11 @@
 
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { devicePixelRatio } from 'svelte/reactivity/window'
   import type { Ask, Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
-  import Bench from './Bench.svelte'
+  import Bench, { type Tabs } from './Bench.svelte'
   import type { Picture } from './frames'
   import Glass from './Glass.svelte'
+  import { density as screenDensity } from './size.svelte'
   import { isDark } from './theme.svelte'
 
   interface Props {
@@ -40,15 +40,16 @@
     ask?: Ask
     answered: () => void
     tip: string
+    tabs: Tabs
     close: () => void
   }
 
-  const { panes, pane, turn, pictures, ask, answered, tip, close }: Props = $props()
+  const { panes, pane, turn, tabs, pictures, ask, answered, tip, close }: Props = $props()
 
   // They fill the bench, and a page is as large as a whole number of its own pixels.
   let across = $state(0)
   let down = $state(0)
-  const density = $derived(devicePixelRatio.current ?? 1)
+  const density = $derived(screenDensity())
   const page = $derived({ width: Math.floor(across), height: Math.floor(down) })
   const pixels = $derived({ width: Math.round(page.width * density), height: Math.round(page.height * density) })
   const roomy = $derived(across > 0 && down > 0)
@@ -68,7 +69,7 @@
   $effect(() => () => want(undefined))
 </script>
 
-<Bench title="DevTools" about="The browser's own, for one pane at a time" {close}>
+<Bench title="DevTools" about="The browser's own, for one pane at a time" {tabs} {close}>
   {#snippet controls()}
     <div class="group" role="group" aria-label="DevTools are for">
       {#each panes as { id: one, width, height } (one)}

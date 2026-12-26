@@ -92,10 +92,12 @@ test('a set is saved with where its panes are', async ({ page, open }) => {
   const put = panes.map((pane, i) => ({ ...pane, spot: `${i * 900},${i * 100}` }))
   const set = { name: 'Beside', row: false, free: true, address: '', panes: put }
   const backend = await open({ ...answers, 'panes.Sets': [set], 'panes.UseSet': put, 'panes.SaveSet': [set] })
+  await page.getByRole('button', { name: 'Panes', exact: true }).click()
   await page.getByRole('button', { name: 'Sets', exact: true }).click()
   await page.getByRole('button', { name: /^Beside/ }).click()
   await expect(page.getByRole('button', { name: 'Free', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(async () => (await box(page, 3)).y > (await box(page, 2)).y).toBe(true)
+  await page.getByRole('button', { name: 'Panes', exact: true }).click()
   await page.getByRole('button', { name: 'Sets', exact: true }).click()
   await page.getByRole('button', { name: 'Replace' }).click()
   await expect.poll(() => backend.calls.find(([name]) => name === 'panes.SaveSet')).toEqual(['panes.SaveSet', 'Beside', 'free', false])

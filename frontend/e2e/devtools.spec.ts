@@ -13,7 +13,11 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/frames?*', () => undefined) // Left waiting, as Go leaves it.
 })
 
-const show = (page: Page) => page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'DevTools' }).click()
+const debug = (page: Page) => page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: /^Debug/ }).click()
+const show = async (page: Page) => {
+  await debug(page)
+  await page.getByRole('button', { name: 'DevTools', exact: true }).click()
+}
 
 test('DevTools fill the bench, and are used like a page', async ({ page, open }) => {
   const backend = await open(answers)
@@ -49,11 +53,11 @@ test('DevTools stay with their pane until they are given another', async ({ page
   await page.getByRole('button', { name: 'The 1280 by 800 pane', exact: true }).click()
   await expect(page.getByLabel('DevTools for the 1280 by 800 pane')).toBeVisible()
   await expect.poll(opened).toEqual([1, 2])
-  await show(page)
+  await debug(page)
   await expect.poll(opened).toEqual([1, 2, 'closed'])
 
   // They can close by themselves.
-  await show(page)
+  await debug(page)
   await expect.poll(opened).toHaveLength(4)
   await say(page, 'untooled', true)
   await expect(page.getByRole('region', { name: 'DevTools' })).toHaveCount(0)

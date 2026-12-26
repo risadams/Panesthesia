@@ -23,12 +23,10 @@
     /** Adds those of a file. */
     bring: () => Promise<void>
     saved: (name: string) => void
-    close: () => void
   }
 
-  const { sets, changed, last, layout, at, count, use, pass, bring, saved, close }: Props = $props()
+  const { sets, changed, last, layout, at, count, use, pass, bring, saved }: Props = $props()
 
-  let menu: HTMLElement
   let name = $state(untrack(() => last))
   let page = $state(untrack(() => sets.find((set) => set.name === last)?.address !== ''))
   let renaming = $state('')
@@ -66,27 +64,17 @@
     if (await change(Panes.RenameSet(renaming, renamed))) renaming = ''
   }
 
-  function leave(event: Event) {
-    // The button that opens it closes it as well.
-    if (event.target instanceof Element && !menu.contains(event.target) && !event.target.closest('[aria-expanded]')) close()
-  }
-
-  // The keys go here once it is open, and back to the button when it closes.
-  function take(element: HTMLElement) {
-    const before = document.activeElement
-    element.querySelector<HTMLElement>('button, input')?.focus()
-    return () => {
-      if (before instanceof HTMLElement && (document.activeElement === document.body || element.contains(document.activeElement))) before.focus()
-    }
+  /** Escape leaves the name as it was, and the menu open. */
+  function stay(event: KeyboardEvent) {
+    if (event.key !== 'Escape') return
+    event.stopPropagation()
+    renaming = ''
   }
 
   const focused = (element: HTMLInputElement) => element.select()
 </script>
 
-<svelte:window onpointerdown={leave} onkeydown={(event) => event.key === 'Escape' && (renaming ? (renaming = '') : close())} />
-
-<div class="menu" role="dialog" aria-label="Sets of panes" bind:this={menu} {@attach take}>
-  <h3>Saved sets</h3>
+<div>
   {#if sets.length === 0}
     <p>None yet. A set is the panes as they are now, under a name.</p>
   {:else}
@@ -94,7 +82,8 @@
       {#each sets as set (set.name)}
         <li>
           {#if renaming === set.name}
-            <form onsubmit={rename}>
+            <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+            <form onsubmit={rename} onkeydown={stay}>
               <input aria-label="New name for {set.name}" maxlength="60" required bind:value={renamed} {@attach focused} />
               <button>Rename</button>
             </form>
@@ -129,22 +118,6 @@
 </div>
 
 <style>
-  .menu {
-    position: absolute;
-    z-index: 6;
-    inset-block-start: var(--bar, 48px);
-    inset-inline-start: 12px;
-    box-sizing: border-box;
-    width: min(440px, calc(100% - 24px));
-    max-height: calc(100% - var(--bar, 48px) - 12px);
-    padding: 16px;
-    overflow: auto;
-    border: var(--stroke) solid var(--edge);
-    border-radius: var(--corner-large);
-    background: var(--paper);
-  }
-
-  h3,
   p {
     margin: 0 0 8px;
   }

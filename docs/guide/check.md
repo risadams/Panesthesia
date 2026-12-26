@@ -75,7 +75,7 @@ A layout that holds with the words it was made with may break with others. These
 | **Larger letters** | Letters twice as large, as someone can set in their browser. If nothing grows, the page sets its letters in pixels, and that setting does nothing for anyone who needs it |
 | **No scripts**, **No styles**, **No pictures** | What's left when those don't come. Styles written right on an element, or inside a component, stay |
 
-The list says what breaks, as it always does. **Put it all back** ends it, here or in the strip at the bottom. The pages are loaded again where that's needed, and keep nothing of it.
+The list says what breaks, as it always does. **Put it all back** ends it, here or above the panes. The pages are loaded again where that's needed, and keep nothing of it.
 
 ## See it as others do
 

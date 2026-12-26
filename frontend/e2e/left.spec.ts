@@ -16,7 +16,6 @@ test('the window comes back as it was left', async ({ page, open }) => {
   await page.getByRole('button', { name: 'Larger' }).click()
   const zoom = await page.getByRole('button', { name: 'Larger' }).locator('xpath=preceding-sibling::*[1]').textContent()
   await page.getByRole('checkbox', { name: 'Move together' }).uncheck()
-  await page.getByRole('button', { name: 'Panes', exact: true }).click()
   await page.getByRole('button', { name: /^Debug/ }).click()
   await page.getByRole('button', { name: 'Speed', exact: true }).click()
 
@@ -25,7 +24,6 @@ test('the window comes back as it was left', async ({ page, open }) => {
   await expect(page.getByRole('button', { name: 'Row', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Larger' }).locator('xpath=preceding-sibling::*[1]')).toHaveText(zoom ?? '')
   await expect(page.getByRole('checkbox', { name: 'Move together' })).not.toBeChecked()
-  await expect(page.getByRole('button', { name: 'Panes', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Speed', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByLabel('Address')).toHaveValue(at)
   expect(backend.calls.filter(([name]) => name === 'panes.Resume')).toHaveLength(1)

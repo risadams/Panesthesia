@@ -40,9 +40,9 @@ test('a tab is opened, turned to and closed, and only the one that shows is load
 
   // They are one row above the canvas, and the panes keep their place under it.
   const row = await tabs.boundingBox()
-  const bar = await page.getByRole('toolbar', { name: 'Canvas' }).boundingBox()
+  const canvas = await page.locator('main').boundingBox()
   expect(row?.height).toBeLessThan(48)
-  expect(row!.y + row!.height).toBeCloseTo(bar!.y, 0)
+  expect(row!.y + row!.height).toBeCloseTo(canvas!.y, 0)
   await tabs.getByRole('button', { name: 'localhost:5173/menu', exact: true }).click()
   await expect(field).toHaveValue(menu)
   await page.keyboard.press('Control+Tab')
