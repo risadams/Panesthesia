@@ -52,6 +52,7 @@ func init() {
 	application.RegisterEvent[int]("grown")
 	application.RegisterEvent[int]("fetched")
 	application.RegisterEvent[bool]("stopped")
+	application.RegisterEvent[bool]("ended")
 	application.RegisterEvent[bool]("untooled")
 	application.RegisterEvent[agent.State]("agent")
 }
@@ -70,6 +71,7 @@ func main() {
 		Questioned:   func(question panes.Question) { app.Event.Emit("questioned", question) },
 		ChooseFolder: func() (string, error) { return chooseFolder(app, window) },
 		Went:         func(place panes.Place) { app.Event.Emit("went", place) },
+		Ended:        func() { app.Event.Emit("ended", true) },
 		Stopped:      func() { app.Event.Emit("stopped", true) },
 		Tipped:       func(tip panes.Tip) { app.Event.Emit("tipped", tip) },
 		Scrolled:     func(now panes.Scrolled) { app.Event.Emit("scrolled", now) },
@@ -204,7 +206,8 @@ func chooseWhere(app *application.App, window *application.WebviewWindow, name s
 		}
 		return dialog.PromptForSingleSelection()
 	}
-	dialog := app.Dialog.SaveFile().SetFilename(name).AddFilter("PNG picture", "*.png")
+	kind := filepath.Ext(name)
+	dialog := app.Dialog.SaveFile().SetFilename(name).AddFilter(map[string]string{".png": "PNG picture", ".mp4": "MP4 film", ".webm": "WebM film"}[kind], "*"+kind)
 	if window != nil {
 		dialog.AttachToWindow(window)
 	}

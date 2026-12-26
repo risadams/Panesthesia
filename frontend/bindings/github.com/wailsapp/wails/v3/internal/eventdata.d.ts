@@ -19,6 +19,7 @@ declare module "@wailsio/runtime" {
             "arranged": panes$0.Pane[] | null;
             "asked": panes$0.Ask;
             "changed": number;
+            "ended": boolean;
             "fetched": number;
             "fitted": panes$0.Fits;
             "followed": panes$0.Note;

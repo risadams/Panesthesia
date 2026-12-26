@@ -1,4 +1,4 @@
-<!-- Pictures of the panes: to copy, to draw on and to save. -->
+<!-- Pictures of the panes: to copy, to draw on and to save. And films. -->
 <script lang="ts">
   import type { Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import { nameOf } from './devices'
@@ -14,9 +14,13 @@
     picture: (id?: number) => void
     copy: (element: boolean) => void
     mark: (element: boolean) => void
+    /** Whether the panes are being recorded, or a recording waits to be saved. */
+    recording: boolean
+    /** Records a pane, or every pane. */
+    record: (id?: number) => void
   }
 
-  const { pane, element, picturing, picture, copy, mark }: Props = $props()
+  const { pane, element, picturing, picture, copy, mark, recording, record }: Props = $props()
 </script>
 
 <div class="all">
@@ -42,6 +46,14 @@
     <div class="group" role="group" aria-labelledby="whole">
       <button disabled={picturing} onclick={() => picture(pane.id)}>{pane.width}</button>
       <button disabled={picturing} onclick={() => picture()}>Every pane</button>
+    </div>
+  </section>
+  <section aria-labelledby="record">
+    <h3 id="record">Record</h3>
+    <p>A film of what you do, for ten minutes at most. The strip at the bottom ends it.</p>
+    <div class="group" role="group" aria-labelledby="record">
+      <button disabled={recording} onclick={() => record(pane.id)}>{pane.width}</button>
+      <button disabled={recording} onclick={() => record()}>Every pane</button>
     </div>
   </section>
 </div>

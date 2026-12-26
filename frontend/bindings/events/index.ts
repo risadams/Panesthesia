@@ -29,6 +29,11 @@ export const Asked = "asked";
 export const Changed = "changed";
 
 /**
+ * Name of the custom event "ended".
+ */
+export const Ended = "ended";
+
+/**
  * Name of the custom event "fetched".
  */
 export const Fetched = "fetched";

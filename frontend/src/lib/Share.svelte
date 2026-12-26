@@ -30,6 +30,8 @@
     /** Copies what is in sight, or the picked element, or opens it to be drawn on. */
     copy: (element: boolean) => void
     mark: (element: boolean) => void
+    recording: boolean
+    record: (id?: number) => void
     /** Where that is. */
     at: string
     loading: boolean
@@ -41,7 +43,7 @@
     close: () => void
   }
 
-  const { pane, part, turn, element, copy: copyShot, mark, at, loading, picturing, picture, attempt, close }: Props = $props()
+  const { pane, part, turn, element, copy: copyShot, mark, recording, record, at, loading, picturing, picture, attempt, close }: Props = $props()
 
   const id = $derived(pane?.id)
   let head = $state.raw<Head>()
@@ -126,7 +128,7 @@
   {:else if part === 'data'}
     <Described {described} />
   {:else if part === 'pictures' && pane}
-    <Pictures {pane} {element} {picturing} {picture} copy={copyShot} {mark} />
+    <Pictures {pane} {element} {picturing} {picture} copy={copyShot} {mark} {recording} {record} />
   {:else}
     <div class="sides">
       <section class="page" aria-label="What the page says">
