@@ -100,7 +100,7 @@ func (s *Service) Stored(ctx context.Context, id int) (Stored, error) {
 	if err != nil {
 		return stored, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, describing)
+	ctx, cancel := context.WithTimeout(ctx, patient) // Adding up a large database takes the browser a while.
 	defer cancel()
 	page.mu.Lock()
 	stored.Session = page.pane.Session
