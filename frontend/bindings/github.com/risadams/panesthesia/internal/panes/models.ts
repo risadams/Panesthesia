@@ -469,9 +469,14 @@ export interface Item {
     "name": string;
 
     /**
-     * As far as there is room for it.
+     * As far as there is room for it. Empty if it is covered.
      */
     "value": string;
+
+    /**
+     * It may sign someone in. StoredValue has it.
+     */
+    "covered": boolean;
 
     /**
      * How many characters it has.

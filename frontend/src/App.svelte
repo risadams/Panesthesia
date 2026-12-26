@@ -836,6 +836,10 @@
       const { id, width } = usual
       if (wrongIn(id) > 0) all.push({ name: "Show this pane's errors", at: String(width), words: 'debug console log javascript wrong', go: () => hear(id) })
     }
+    if (place?.address && usual) {
+      const { id } = usual
+      all.push({ name: 'Clear the caches, and keep the cookies', words: 'debug stored cache storage empty refresh', go: () => attempt(Panes.ClearCaches(id).then(() => say('The caches are empty. The cookies are still there.'))) })
+    }
     all.push({ name: `${checks ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => flip('check') })
     if (browser === 'ready') {
       for (const { kind, name, about } of MARKS) all.push({ name: `${drawn.includes(kind) ? 'Stop drawing' : 'Draw'} ${name.toLowerCase()} on the pages`, words: `${about} outline debug layout overlay focus contrast`, go: () => draw(kind) })

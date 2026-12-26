@@ -40,4 +40,8 @@ The panes load at the same moment and share your processor, so compare them with
 
 Cookies, local storage and session storage in one list, with the size of any databases and caches. Remove one thing with its cross, or everything with **Remove all**. That signs you out of the site, so it asks first.
 
+Cookies are covered, and so is anything named like a key or a token, until you press **Show**. No [agent](agent.md) gets any of it. Press the hammer beside a thing to change its value, or **Add** to store something new. A cookie keeps its path, its flags and how long it lasts.
+
+**Clear the caches** empties the files the browser has kept, and this site's own caches. The cookies stay, so nobody is signed out.
+
 The panes share all of it but session storage, which belongs to one pane.
