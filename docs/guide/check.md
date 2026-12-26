@@ -28,7 +28,15 @@ What follows a `?` in an address is left out, because it can hold a password or 
 
 ## Draw on the pages
 
-These buttons draw over every pane: boxes round every element, faint text, small targets, headings, and the order that Tab goes in. Nothing is put into the page itself. **Drawn on**, in the strip, clears them.
+These buttons draw over every pane: boxes round every element, faint text, small targets, headings, the order that Tab goes in, and what has a `z-index` or makes a stacking context, with its number. A `z-index` that does nothing is marked as wrong. Nothing is put into the page itself. **Drawn on**, in the strip, clears them.
+
+## See what lies over what
+
+**Depth** pulls the page in the picked pane apart in its sheets. Each sheet is drawn as one with all that's in it, which CSS calls a stacking context, so nothing in it gets out from under a higher one, however large its `z-index` is.
+
+Drag it to turn it, or use the arrow keys. The list has the sheets from the highest to the lowest, with the CSS that makes each one. Press one to show it in every pane. What's hidden behind something else is left empty.
+
+When you pick an element, [the inspector](inspector.md) says which sheet it's on and what lies over it.
 
 ## See it as others do
 

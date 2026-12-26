@@ -26,8 +26,8 @@ type Mark struct {
 }
 
 // What can be marked: every element, text that is too faint, what is small for a finger, the order
-// of Tab, and headings.
-var markable = []string{"boxes", "faint", "small", "order", "headings"}
+// of Tab, headings, and what lies over the rest.
+var markable = []string{"boxes", "faint", "small", "order", "headings", "stacked"}
 
 // marked is what is to be marked in every pane.
 type marked struct {

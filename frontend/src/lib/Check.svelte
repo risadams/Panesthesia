@@ -3,7 +3,7 @@
   import { Clipboard, Events } from '@wailsio/runtime'
   import { untrack } from 'svelte'
   import { Service as Panes, type Checked, type Followed, type Leading, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
-  import Bench from './Bench.svelte'
+  import Bench, { type Tabs } from './Bench.svelte'
   import { brief, brokenLinks, faults, MARKS, SIGHTS, toFollow, unknowns, verdict, type Fault } from './check'
   import { nameOf } from './devices'
   import { newestOnly } from './input'
@@ -16,6 +16,7 @@
     pane?: Pane
     /** Changes whenever a page comes or has loaded. */
     at: string
+    tabs: Tabs
     /** Where a pane is. */
     address: (pane: number) => string
     /** Picks an element, and has every pane scroll to it. */
@@ -35,7 +36,7 @@
     close: () => void
   }
 
-  const { panes, pane, at, address, show, sight, see, strength, strengthen, drawn, draw, say, attempt, close }: Props = $props()
+  const { panes, pane, at, tabs, address, show, sight, see, strength, strengthen, drawn, draw, say, attempt, close }: Props = $props()
 
   // A page that never holds still is looked at this often at most.
   const REST = 1500
@@ -142,7 +143,7 @@
   const times = ({ places }: Fault) => Math.max(...places.map(({ layers }) => layers.length))
 </script>
 
-<Bench title="Check" about="What the page gets wrong, as far as can be told without a person" {close}>
+<Bench title="Check" about="What the page gets wrong, as far as can be told without a person" {tabs} {close}>
   {#snippet controls()}
     <label title={SIGHTS[sight].about}>
       See the pages
