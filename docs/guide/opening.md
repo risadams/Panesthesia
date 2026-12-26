@@ -8,6 +8,14 @@ Type an address and press <kbd>Enter</kbd>. Every pane opens it.
 
 The field offers the last ten addresses you opened. They stay on your computer, and **Clear the recent addresses** at the end of the list removes them.
 
+## Several pages at once
+
+Press the plus at the end of the address, or <kbd>Ctrl</kbd>+<kbd>T</kbd>, for a tab. It starts at the page you're on, with the address ready to be typed over. <kbd>Ctrl</kbd>+<kbd>Tab</kbd> goes to the next one. The tabs show once there are two, and they're there again the next time you start.
+
+The panes show one tab at a time. Of the others the app only keeps the address, so ten tabs cost no more than one. It also means that a tab loads its page again when you come back to it. What you typed there is gone, it starts at its top, and there's nothing to go back to. Its cookies and what it stored are still there.
+
+While you have tabs, what [a command line](#from-a-command-line) or [a link](#from-a-link) opens gets one of its own.
+
 ## Sites that run on your computer
 
 Under those are the sites that answer on your own computer, with their titles. The app looks for them when you open the list, and at no other time. It asks for the front page of the ports that development servers usually take, such as 3000, 4321, 5173 and 8080, and the next few after them.

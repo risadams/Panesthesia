@@ -704,6 +704,14 @@ export function Tools(id: number, width: number, height: number, dark: boolean):
 }
 
 /**
+ * Turn opens the address of another tab, as Open does. There is nothing to go back to after that: where
+ * the panes have been belongs to the tab that was left.
+ */
+export function Turn(to: string): $CancellablePromise<string> {
+    return $Call.ByID(283441316, to);
+}
+
+/**
  * Turns returns the widths at which the site that is open changes, narrowest first. It asks one
  * pane, because they all have the same CSS.
  */

@@ -49,6 +49,7 @@
   import PaneList from './lib/PaneList.svelte'
   import PaneView from './lib/PaneView.svelte'
   import Questions from './lib/Questions.svelte'
+  import { added, called, closed, moved, MOST as MOST_TABS, recall as recallTabs, remember as rememberTabs, type Tabs as Opened } from './lib/tabs'
   import { onMac, shortcut } from './lib/shortcuts'
   import { flipTheme, isDark } from './lib/theme.svelte'
 
@@ -124,6 +125,47 @@
   let stopped = $state(false)
   $effect(() => Events.On('stopped', () => void (stopped = true)))
 
+  // The pages that are open at once. The panes show one, which is wherever they are. Of the others there
+  // is only the address, so each loads again when it is turned to.
+  let opened = $state.raw<Opened>({ all: [], at: 0 })
+  let turning = $state(0) // How many turns are under way. The last one counts.
+  let leaving = $state<string>() // Where the panes were, until they are known to be at the other tab's page.
+  $effect(() => {
+    const at = place?.address
+    if (!resumed || !at || turning || at === leaving || entry === 'asked') return
+    leaving = undefined
+    untrack(() => (opened = moved(opened, at)))
+  })
+  $effect(() => {
+    if (resumed) rememberTabs(opened)
+  })
+  async function turnTo(to: Opened) {
+    const other = to.all[to.at]
+    turning++
+    opened = to
+    address = other
+    const arrived = arrive(() => Panes.Turn(other), false)
+    leaving = place?.address === other ? undefined : place?.address
+    await arrived
+    turning--
+  }
+  /** Turns to the next tab, or the one before. After the last comes the first. */
+  function nextTab(by: number) {
+    const { all, at } = opened
+    if (all.length > 1) void turnTo({ all, at: (at + by + all.length) % all.length })
+  }
+  /** A new one begins at the page that is open, with its address there to be replaced. */
+  function newTab() {
+    if (!place?.address || opened.all.length >= MOST_TABS) return
+    opened = added(opened)
+    void toAddress()
+  }
+  function closeTab(which: number) {
+    const left = closed(opened, which)
+    if (which === opened.at) void turnTo(left)
+    else opened = left
+  }
+
   // The window comes back as it was left, but for what was changed in the pages.
   let resumed = $state(false)
   /** Puts it as it was left, the first time, and returns what the tray showed. */
@@ -132,6 +174,7 @@
     // The panes of a set aren't those that it was left with.
     const set = options?.start === 'set' ? sets.find(({ name }) => name === options?.set) : undefined
     const left = recallLeft(set ? 0 : panes.length)
+    if (options?.start !== 'panes' && !set) opened = recallTabs()
     if (set) {
       Object.assign(left, { row: set.row, free: set.free === true, zoom: undefined })
       lastSet = set.name
@@ -984,6 +1027,8 @@
     if (finding) return // What is behind it waits.
     if (does === 'options') return void (optioning = options !== undefined)
     if (does === 'restore') return browser === 'ready' && !event.repeat ? void bringBack() : undefined
+    if (does === 'tab') return event.repeat ? undefined : newTab()
+    if (does === 'next' || does === 'previous') return nextTab(does === 'next' ? 1 : -1)
     if (does === 'tools') return event.repeat ? undefined : void (bare = !bare)
     if (does === 'address') return void toAddress()
     if (does === 'inspect') return browser === 'ready' ? (inspects ? aim(!aiming) : inspect(true)) : undefined
@@ -1026,6 +1071,11 @@
       all.push({ name: 'Reload without the cache', at: mac ? '⇧⌘R' : 'Ctrl Shift R', words: 'refresh fresh hard empty', go: () => void go('fresh') })
     }
     if (place?.address) all.push({ name: 'Open in your everyday browser', words: 'outside external default chrome firefox safari', go: outside })
+    if (place?.address) all.push({ name: 'New tab', at: `${command}T`, words: 'page open another several', go: newTab })
+    if (opened.all.length > 1) {
+      opened.all.forEach((one, at) => at !== opened.at && all.push({ name: `Turn to ${called(one, opened.all)}`, words: 'tab page switch', go: () => void turnTo({ all: opened.all, at }) }))
+      all.push({ name: 'Close this tab', words: 'page', go: () => closeTab(opened.at) })
+    }
     if (place?.back) all.push({ name: 'Back', words: 'previous', go: () => void go('back') })
     if (place?.forward) all.push({ name: 'Forward', words: 'next', go: () => void go('forward') })
     if (browser === 'ready') {
@@ -1210,6 +1260,7 @@
     problem = ''
     const before = address
     entry = 'asked'
+    leaving = undefined
     try {
       const full = await go()
       if (!full) return void (entry = 'none') // No folder was chosen.
@@ -1226,10 +1277,16 @@
   // What a command line or a link wants open. A site that isn't on this computer is asked about.
   let wish = $state.raw<Wish>()
   let sudden = $state(false) // Whether it came so lately that a press may have been meant for something else.
+  /** What comes from outside takes no tab's place. With only one page open there are none to keep. */
+  function apart() {
+    if (opened.all.length > 1) opened = added(opened)
+  }
   async function welcome() {
     const now = await Panes.Wished()
     wish = now.id && now.ask ? now : undefined
-    if (now.id && !now.ask) await arrive(() => Panes.Grant(now.id, true), true)
+    if (!now.id || now.ask) return
+    apart()
+    await arrive(() => Panes.Grant(now.id, true), true)
   }
   $effect(() => Events.On('wished', () => void (browser === 'ready' && attempt(welcome()))))
   $effect(() => {
@@ -1241,6 +1298,7 @@
   function grant(yes: boolean) {
     const id = wish?.id ?? 0
     wish = undefined
+    if (yes) apart()
     void arrive(() => Panes.Grant(id, yes), false)
   }
 
@@ -1337,6 +1395,7 @@
         required
       />
       <button type="button" class="icon" aria-label="Open in your everyday browser" title="Open in your everyday browser" disabled={!place?.address} onclick={outside}><Icon name="outside" /></button>
+      <button type="button" class="icon" aria-label="New tab" title="New tab ({command}T)" disabled={!place?.address || opened.all.length >= MOST_TABS} onclick={newTab}><Icon name="plus" /></button>
       {#if offered.length > 0}
         <Recent
           {offered}
@@ -1428,7 +1487,18 @@
       <Tree pane={usual} {picks} point={(layer) => point(usual.id, layer ? { layer, pick: false } : undefined)} pick={(layer) => point(usual.id, { layer, pick: true })} close={() => layer(false)} />
     {/if}
     <div class="stage" style:--bar="{bar}px">
-      <div class="toolbar" role="toolbar" aria-label="Canvas" bind:offsetHeight={bar}>
+      <div bind:offsetHeight={bar}>
+      {#if opened.all.length > 1}
+        <div class="tabs" role="navigation" aria-label="Tabs">
+          {#each opened.all as one, at (at)}
+            <span class:on={at === opened.at} {@attach (tab) => { if (at === opened.at) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}>
+              <button aria-current={at === opened.at ? 'page' : undefined} title={one} onclick={() => at !== opened.at && void turnTo({ all: opened.all, at })}>{called(one, opened.all)}</button>
+              <button class="icon small" aria-label="Close {called(one, opened.all)}" title="Close" onclick={() => closeTab(at)}><Icon name="close" size={14} /></button>
+            </span>
+          {/each}
+        </div>
+      {/if}
+      <div class="toolbar" role="toolbar" aria-label="Canvas">
         {#if focus}
           <button class="main" onclick={() => (focus = undefined)}>{panes.length === 1 ? 'Back to the canvas' : `Show all ${panes.length} panes`}</button>
           <div class="group chips" role="group" aria-label="Focus on">
@@ -1467,6 +1537,7 @@
         {#if !place?.address && !folder}<button class="end" disabled={browser !== 'ready'} title="Shows a folder of pages as a site, without a server" onclick={() => void openFolder()}>Open a folder</button>{/if}
         <button class:end={place?.address || folder} aria-pressed={folder !== ''} title={folder ? `${watched?.folder}. Press to stop` : 'Loads the pages again when a file of the site changes'} onclick={() => attempt(watch())}>{folder ? `Watching ${folder}` : 'Watch a folder'}</button>
         <label><input type="checkbox" bind:checked={together} /> Move together</label>
+      </div>
       </div>
       {#if adding && !focus}
         <AddMenu
@@ -1898,6 +1969,50 @@
     flex: 1;
     flex-direction: column;
     min-width: 0;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 6px 12px 0;
+    overflow-x: auto;
+    border-block-end: 1px solid var(--line);
+    background: var(--warm);
+    scrollbar-width: none;
+  }
+
+  .tabs span {
+    display: flex;
+    flex: 0 1 220px;
+    align-items: center;
+    min-width: 96px;
+    margin-block-end: -1px;
+    padding-inline-end: 4px;
+    border: 1px solid transparent;
+    border-block-end: 0;
+    border-radius: 6px 6px 0 0;
+  }
+
+  .tabs .on {
+    border-color: var(--line);
+    background: var(--paper);
+  }
+
+  .tabs button:not(.icon) {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    color: var(--quiet);
+    font: 400 13px/20px var(--code);
+    overflow: hidden;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tabs .on button {
+    color: var(--ink);
   }
 
   .toolbar {

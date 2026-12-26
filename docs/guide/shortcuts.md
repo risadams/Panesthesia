@@ -7,6 +7,8 @@ On a Mac, <kbd>⌘</kbd> takes the place of <kbd>Ctrl</kbd>.
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | Find a tool |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> | The same, from anywhere |
 | <kbd>Ctrl</kbd>+<kbd>L</kbd> | Go to the address |
+| <kbd>Ctrl</kbd>+<kbd>T</kbd> | New tab |
+| <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | The next tab. <kbd>Shift</kbd> goes back. On a Mac it's <kbd>Ctrl</kbd> as well |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> | Pick an element |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> | Bring back the pane you removed last |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> | Hide the tools, or bring them back |
