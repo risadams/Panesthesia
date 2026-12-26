@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Events } from '@wailsio/runtime'
-  import { untrack } from 'svelte'
+  import { Events, Window } from '@wailsio/runtime'
+  import { tick, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
   import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
@@ -413,6 +413,21 @@
   let adding = $state(false)
   let lists = $state(false)
 
+  // With the tools hidden there are only the panes. A tool that is opened brings the rest back.
+  let bare = $state(false)
+  $effect(() => {
+    void [bench, lists, inspects, adding, choosing]
+    untrack(() => (bare = false))
+  })
+
+  // Whether the window stays above those of other apps.
+  let above = $state(false)
+  async function rise() {
+    await Window.SetAlwaysOnTop(!above)
+    above = !above
+    say(above ? 'The window stays on top.' : 'Other windows can cover this one.')
+  }
+
   // While another window is used, the panes take less of the computer.
   const present = () => void Panes.InFront(document.hasFocus() && !document.hidden).catch(() => {})
   $effect(present)
@@ -697,12 +712,19 @@
     if (finding) return // What is behind it waits.
     if (does === 'options') return void (optioning = options !== undefined)
     if (does === 'restore') return browser === 'ready' && !event.repeat ? void bringBack() : undefined
-    if (does === 'address') return field?.select()
+    if (does === 'tools') return event.repeat ? undefined : void (bare = !bare)
+    if (does === 'address') return void toAddress()
     if (does === 'inspect') return browser === 'ready' ? (inspects ? aim(!aiming) : inspect(true)) : undefined
     if (does !== 'parts') return event.repeat ? undefined : void go(does)
-    const stops = [...document.querySelectorAll<HTMLElement>('[data-stop]')]
+    const stops = [...document.querySelectorAll<HTMLElement>('[data-stop]')].filter((stop) => stop.checkVisibility())
     const at = stops.indexOf(document.activeElement as HTMLElement)
     stops.at((at + (event.shiftKey ? -1 : 1)) % stops.length)?.focus()
+  }
+
+  async function toAddress() {
+    bare = false
+    await tick()
+    field?.select()
   }
 
   /** What the settings of every pane become at once. */
@@ -724,7 +746,7 @@
   const command = mac ? '⌘' : 'Ctrl '
   const tools = $derived.by((): Tool[] => {
     if (!finding) return []
-    const all: Tool[] = [{ name: 'Go to an address', at: `${command}L`, words: 'open site url', go: () => field?.select() }]
+    const all: Tool[] = [{ name: 'Go to an address', at: `${command}L`, words: 'open site url', go: () => void toAddress() }]
     if (browser === 'ready') all.push({ name: 'Open a folder', at: 'without a server', words: 'site files html local disk path static', go: () => void openFolder() })
     if (place?.address) {
       all.push({ name: 'Reload', at: `${command}R`, words: 'refresh', go: () => void go('reload') })
@@ -802,6 +824,8 @@
       if (agent.on) all.push({ name: 'Stop the agent', words: 'claude mcp', go: () => attempt(AgentService.Stop()) })
     }
     if (options) all.push({ name: 'Options', at: `${command},`, words: 'settings preferences start browser chrome edge devices sizes', go: () => (optioning = true) })
+    all.push({ name: bare ? 'Show the tools' : 'Hide the tools', at: mac ? '⇧⌘H' : 'Ctrl Shift H', words: 'only panes present full clean chrome toolbar rail', go: () => (bare = !bare) })
+    all.push({ name: above ? 'Let other windows cover this one' : 'Keep the window on top', words: 'always above pin float', go: () => attempt(rise()) })
     all.push({ name: isDark() ? 'Light window' : 'Dark window', words: 'theme night', go: flipTheme })
     return all
   })
@@ -874,7 +898,7 @@
 <svelte:document onvisibilitychange={present} />
 <svelte:window onfocus={present} onblur={present} onkeydowncapture={escape} onkeydown={keys} onmousedown={side} onmouseup={side} />
 
-<div class="window">
+<div class="window" class:bare>
   <nav aria-label="Tools">
     <svg class="mark" width="46" height="37" viewBox="206 270 612 484" aria-hidden="true">
       <defs>
@@ -967,11 +991,15 @@
         <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
       </svg>
     </button>
+    <button class="icon" aria-label="Keep the window on top" title="Keep the window on top" aria-pressed={above} onclick={() => attempt(rise())}><Icon name="above" size={20} /></button>
+    <button class="icon" aria-label="Hide the tools" title="Hide the tools ({mac ? '⇧⌘H' : 'Ctrl Shift H'})" onclick={() => (bare = true)}><Icon name="bare" size={20} /></button>
     <button class="icon" aria-label="Options" title="Options" aria-haspopup="dialog" disabled={!options} onclick={() => (optioning = true)}><Icon name="settings" size={20} /></button>
   </header>
 
   {#if optioning && options}<OptionsDialog {options} {sets} changed={(now) => (options = now)} close={() => (optioning = false)} />{/if}
   {#if finding}<FindTool {tools} close={() => (finding = false)} />{/if}
+
+  {#if bare}<button class="back" onclick={() => (bare = false)}>Show the tools <kbd>{mac ? '⇧⌘H' : 'Ctrl Shift H'}</kbd></button>{/if}
 
   <div class="notices">
     {#if question}
@@ -1227,6 +1255,45 @@
     grid-template: 52px auto minmax(0, 1fr) auto 28px / 72px minmax(0, 1fr) auto;
     height: 100%;
     overflow: hidden;
+  }
+
+  .bare {
+    grid-template: 0 auto minmax(0, 1fr) 0 0 / 0 minmax(0, 1fr) 0;
+  }
+
+  .bare > :global(:not(.middle, .notices, .back, dialog)),
+  .bare .middle > :global(:not(.stage)),
+  .bare .stage > :global(:not(main)) {
+    display: none;
+  }
+
+  .bare .notices {
+    border: 0;
+  }
+
+  /* It says how to come back, and then keeps out of the way until it is looked for. */
+  .back {
+    position: absolute;
+    z-index: 7;
+    inset-block-start: 0;
+    inset-inline-start: 50%;
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+    opacity: 0;
+    animation: told 5s;
+    translate: -50%;
+  }
+
+  .back:hover,
+  .back:focus-visible {
+    opacity: 1;
+  }
+
+  @keyframes told {
+    0%,
+    90% {
+      opacity: 1;
+    }
   }
 
   /* The rail is dark in either window, so its colours are its own. */

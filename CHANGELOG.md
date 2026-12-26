@@ -26,6 +26,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - Forms filled with test data that is right, long and awkward, or full of mistakes. Pages that ask for a file get a sample, never one of yours, and can't download anything. (#117, #122, #129, #133)
 - A folder opens as a site without a server, and pages load again when its files change. Local sites with a certificate of their own can be trusted. (#93, #104, #118, #119, #123, #124)
 - Saved sets of panes, the last ten addresses, options, and sizes of your own. The app opens as you left it. (#92, #103, #109, #110, #112, #113, #114, #116)
+- One key hides the tools and leaves the panes, and the window can stay above the others. (#185)
 - **Find a tool**, with Ctrl K, does anything the window can by name. (#51, #56)
 - [Docs](https://risadams.github.io/Panesthesia/), with walkthroughs on a practice site that's broken on purpose. (#136, #139)
 
