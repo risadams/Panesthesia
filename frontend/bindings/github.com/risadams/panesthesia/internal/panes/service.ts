@@ -24,6 +24,14 @@ export function Add(pane: $models.Pane): $CancellablePromise<$models.Pane> {
 }
 
 /**
+ * AddRule puts a rule of the user's own into every pane on the site that one of them is on. It holds
+ * from a width and up to another. Zero is no limit.
+ */
+export function AddRule(id: number, selector: string, $from: number, to: number, text: string): $CancellablePromise<void> {
+    return $Call.ByID(3218570660, id, selector, $from, to, text);
+}
+
+/**
  * Answer answers a question in every pane that asked it. Those that follow and are about to ask it
  * get the same answer.
  */
@@ -77,6 +85,14 @@ export function Choose(wanted: $models.Options): $CancellablePromise<$models.Opt
 }
 
 /**
+ * ClearCaches empties what the browser has kept of any site's files, and the caches that the site in a
+ * pane has made itself. The cookies and all else stay, so nobody is signed out.
+ */
+export function ClearCaches(id: number): $CancellablePromise<void> {
+    return $Call.ByID(1809945475, id);
+}
+
+/**
  * ClearConsole forgets it.
  */
 export function ClearConsole(): $CancellablePromise<void> {
@@ -84,7 +100,7 @@ export function ClearConsole(): $CancellablePromise<void> {
 }
 
 /**
- * ClearSite removes all that the site in a pane has stored, in every pane that is on it.
+ * ClearSite removes all that the site in a pane has stored, in every pane that is on it in the same session.
  */
 export function ClearSite(id: number): $CancellablePromise<void> {
     return $Call.ByID(1670042515, id);
@@ -99,10 +115,33 @@ export function CloseTools(): $CancellablePromise<void> {
 }
 
 /**
+ * ColourAt returns the colour that a pane shows at a point, in the pane's pixels, as #rrggbb. It is
+ * read from the page as it is drawn at its own size, and not from the window's smaller picture of it.
+ */
+export function ColourAt(id: number, x: number, y: number): $CancellablePromise<string> {
+    return $Call.ByID(720371842, id, x, y);
+}
+
+/**
+ * Compare takes a picture of the whole page in a pane, and says what differs from one that is kept.
+ */
+export function Compare(id: string, pane: number): $CancellablePromise<$models.Compared> {
+    return $Call.ByID(1871530822, id, pane);
+}
+
+/**
  * Console returns what the pages have said, oldest first.
  */
 export function Console(): $CancellablePromise<$models.Line[] | null> {
     return $Call.ByID(4184064268);
+}
+
+/**
+ * Described returns the structured data of a pane's page, and its manifest with the icons that it names.
+ * The icons are fetched as a stranger would, without the site's cookies.
+ */
+export function Described(id: number): $CancellablePromise<$models.Described> {
+    return $Call.ByID(1231448762, id);
 }
 
 /**
@@ -111,6 +150,20 @@ export function Console(): $CancellablePromise<$models.Line[] | null> {
  */
 export function Drop(id: number, x: number, y: number): $CancellablePromise<void> {
     return $Call.ByID(1837349742, id, x, y);
+}
+
+/**
+ * DropRecording throws the recording away.
+ */
+export function DropRecording(): $CancellablePromise<void> {
+    return $Call.ByID(3267001085);
+}
+
+/**
+ * Earliers returns what is kept, the newest first.
+ */
+export function Earliers(): $CancellablePromise<$models.Earlier[] | null> {
+    return $Call.ByID(1998135878);
 }
 
 /**
@@ -137,6 +190,13 @@ export function Fitting(): $CancellablePromise<$models.Fits[] | null> {
 }
 
 /**
+ * Flashes watches a pane for a few seconds, and says what flashes in it.
+ */
+export function Flashes(id: number): $CancellablePromise<$models.Flashing> {
+    return $Call.ByID(4038701247, id);
+}
+
+/**
  * Focus shows one pane and has the others sleep: they draw nothing, and their pages stop. It is
  * stretched to the size given, in CSS pixels, or keeps its own if that is zero. With no pane at
  * all, which is zero, the others wake, and go where the one went that they follow.
@@ -152,6 +212,14 @@ export function Focus(id: number, width: number, height: number): $CancellablePr
  */
 export function Follow(address: string): $CancellablePromise<$models.Followed> {
     return $Call.ByID(530124410, address);
+}
+
+/**
+ * FollowScrolling has the window be told how far each pane is scrolled, now and whenever that changes.
+ * Nothing is asked of the pages for it: every picture comes with it.
+ */
+export function FollowScrolling(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3468429845, on);
 }
 
 /**
@@ -179,6 +247,36 @@ export function Head(id: number): $CancellablePromise<$models.Head> {
 }
 
 /**
+ * Headers returns the headers that sites are sent, without their values.
+ */
+export function Headers(): $CancellablePromise<$models.Header[] | null> {
+    return $Call.ByID(4229692759);
+}
+
+/**
+ * HeadersOf returns those of a request in one pane. What may be a secret is only named.
+ */
+export function HeadersOf(id: number, pane: number): $CancellablePromise<$models.HeaderLines> {
+    return $Call.ByID(776476138, id, pane);
+}
+
+/**
+ * Heard returns what a screen reader is told about the picked element in a pane. It is the browser's own
+ * answer, and what is made of it is up to each of them.
+ */
+export function Heard(id: number): $CancellablePromise<$models.Heard> {
+    return $Call.ByID(464605437, id);
+}
+
+/**
+ * HoldAs holds what is picked in every pane: as "hover", "focus", "focus-visible", "active" or
+ * "visited", or several of them. None lets go of it, and so does picking something else.
+ */
+export function HoldAs(states: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(3811558634, states);
+}
+
+/**
  * InFront says whether the app's window is the one that is used. While it isn't, the panes take less.
  */
 export function InFront(is: boolean): $CancellablePromise<void> {
@@ -191,6 +289,13 @@ export function InFront(is: boolean): $CancellablePromise<void> {
  */
 export function Input(id: number, events: $models.Event[] | null): $CancellablePromise<void> {
     return $Call.ByID(3950251285, id, events);
+}
+
+/**
+ * KeepEarlier keeps a picture of the whole page in every pane that is awake, to compare it with later.
+ */
+export function KeepEarlier(): $CancellablePromise<$models.Earlier> {
+    return $Call.ByID(1787917230);
 }
 
 /**
@@ -248,6 +353,13 @@ export function Options(): $CancellablePromise<$models.Options> {
 }
 
 /**
+ * Over returns which sheet the element that is picked is on, and what lies over it, in a pane.
+ */
+export function Over(id: number): $CancellablePromise<$models.Covered> {
+    return $Call.ByID(93687821, id);
+}
+
+/**
  * Panes returns the panes, and starts the browser if it isn't running.
  */
 export function Panes(): $CancellablePromise<$models.Pane[] | null> {
@@ -256,7 +368,7 @@ export function Panes(): $CancellablePromise<$models.Pane[] | null> {
 
 /**
  * PassSet saves a set to a file for someone else, where the user says. It says whether it did. The
- * address that is saved with the set stays here.
+ * addresses that are saved with the set stay here, and so do the names of sign-ins.
  */
 export function PassSet(name: string): $CancellablePromise<boolean> {
     return $Call.ByID(4178258842, name);
@@ -286,10 +398,32 @@ export function PointLayer(id: number, layer: number, pick: boolean): $Cancellab
 }
 
 /**
+ * PutAway puts a pane's keyboard away, as its own key for that does. The field is left.
+ */
+export function PutAway(id: number): $CancellablePromise<void> {
+    return $Call.ByID(1130649566, id);
+}
+
+/**
+ * Record starts recording a pane, or every pane that is awake if none is named, which is zero. It goes on
+ * until StopRecording, or for ten minutes.
+ */
+export function Record(id: number): $CancellablePromise<void> {
+    return $Call.ByID(968973758, id);
+}
+
+/**
  * Remove closes a pane. If there was focus on it, the others wake.
  */
 export function Remove(id: number): $CancellablePromise<void> {
     return $Call.ByID(3958338299, id);
+}
+
+/**
+ * RemoveEarlier removes the pictures of one that is kept, or of all of them if none is named.
+ */
+export function RemoveEarlier(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1347498549, id);
 }
 
 /**
@@ -339,6 +473,14 @@ export function Revert(id: number): $CancellablePromise<void> {
 }
 
 /**
+ * Reword gives what is picked other words, in every pane that has it. They are only ever words, and
+ * never made into elements.
+ */
+export function Reword(id: number, text: string): $CancellablePromise<void> {
+    return $Call.ByID(3746180522, id, text);
+}
+
+/**
  * Rules returns the rules of the site's own CSS that have a say in what is picked, as they are in
  * one pane. The one that wins is first.
  */
@@ -371,12 +513,36 @@ export function SavePages(id: number): $CancellablePromise<$models.Saved> {
 }
 
 /**
+ * SaveRecording saves the recording wherever the user wants it. If there is no wish to it returns false,
+ * and the recording is still there to be saved.
+ */
+export function SaveRecording(): $CancellablePromise<boolean> {
+    return $Call.ByID(4063073777);
+}
+
+/**
+ * SaveReport saves what was found on a page, as text, wherever the user wants it. It reports whether it
+ * was saved: nobody has to choose a place.
+ */
+export function SaveReport(address: string, text: string): $CancellablePromise<boolean> {
+    return $Call.ByID(529225080, address, text);
+}
+
+/**
  * SaveSet gives the panes a name, as they are now, and returns every set. One that has the name
  * already is replaced. The layout is "row" or "free", or empty if they are wrapped. The address of the page
  * that is open is only saved with them if that is wanted.
  */
 export function SaveSet(name: string, layout: string, page: boolean): $CancellablePromise<$models.Set[] | null> {
     return $Call.ByID(1746262066, name, layout, page);
+}
+
+/**
+ * SaveShot saves a picture that the window has drawn on, wherever the user wants it. It returns false if
+ * there is no wish to.
+ */
+export function SaveShot(id: number, data: string | null): $CancellablePromise<boolean> {
+    return $Call.ByID(1371611242, id, data);
 }
 
 /**
@@ -389,10 +555,26 @@ export function See(sight: string): $CancellablePromise<void> {
 }
 
 /**
+ * SendHeader has every pane send a header to a site, from its next request on, and returns them all. It takes the place of
+ * one with the same name.
+ */
+export function SendHeader(header: $models.Header, value: string): $CancellablePromise<$models.Header[] | null> {
+    return $Call.ByID(408340356, header, value);
+}
+
+/**
  * Sets returns the sets that were saved, by name.
  */
 export function Sets(): $CancellablePromise<$models.Set[] | null> {
     return $Call.ByID(3602795258);
+}
+
+/**
+ * Shoot takes a picture of what a pane shows, or of all of the element that is picked. It is as sharp as
+ * the screen that the window is on, which has density pixels for each of the page's.
+ */
+export function Shoot(id: number, element: boolean, density: number): $CancellablePromise<$models.Shot> {
+    return $Call.ByID(1488036386, id, element, density);
 }
 
 /**
@@ -412,10 +594,53 @@ export function ShowTools(width: number, height: number, density: number): $Canc
 }
 
 /**
+ * Source returns both for a pane.
+ */
+export function Source(id: number): $CancellablePromise<$models.Source> {
+    return $Call.ByID(994154850, id);
+}
+
+/**
  * Speeds returns that of every pane that is awake, in the order of the panes.
  */
 export function Speeds(): $CancellablePromise<$models.Speed[] | null> {
     return $Call.ByID(2621639843);
+}
+
+/**
+ * Stack returns the sheets of a pane's page that are in sight. Grown says when to ask again.
+ */
+export function Stack(id: number): $CancellablePromise<$models.Stacked> {
+    return $Call.ByID(942263753, id);
+}
+
+/**
+ * StopHeader no longer sends a header to a site, and returns those that are left.
+ */
+export function StopHeader(header: $models.Header): $CancellablePromise<$models.Header[] | null> {
+    return $Call.ByID(869381926, header);
+}
+
+/**
+ * StopRecording ends the recording. It is kept until SaveRecording or DropRecording, or the next one.
+ */
+export function StopRecording(): $CancellablePromise<void> {
+    return $Call.ByID(2123549418);
+}
+
+/**
+ * StopWalk ends the walk through a site. The panes go back to where it began.
+ */
+export function StopWalk(): $CancellablePromise<void> {
+    return $Call.ByID(1542781162);
+}
+
+/**
+ * Store gives something another value, or adds it if the site has nothing of that kind and name. A
+ * cookie that is there keeps all else that it has. A new one goes with the browser.
+ */
+export function Store(id: number, item: $models.Item, value: string): $CancellablePromise<void> {
+    return $Call.ByID(1496255504, id, item, value);
 }
 
 /**
@@ -426,8 +651,37 @@ export function Stored(id: number): $CancellablePromise<$models.Stored> {
 }
 
 /**
+ * StoredValue returns all of a value, also one that is covered.
+ */
+export function StoredValue(id: number, item: $models.Item): $CancellablePromise<string> {
+    return $Call.ByID(238618549, id, item);
+}
+
+/**
+ * Strain tries every page with some of these, or with none. The pages are loaded again if they have to
+ * be, and keep nothing of it once it ends.
+ */
+export function Strain(kinds: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(3442744694, kinds);
+}
+
+/**
+ * Strained returns what the pages are tried with.
+ */
+export function Strained(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(2959108599);
+}
+
+/**
+ * Strictly has text need the stricter contrast, which is 7:1, or 4.5:1 if it is large (WCAG 1.4.6).
+ */
+export function Strictly(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1339673, on);
+}
+
+/**
  * TakeSets asks for a file, and adds the sets in it to those there are. What makes no sense in it is
- * left out, and so are addresses: nobody here chose to open them. A set whose name is taken gets
+ * left out, and so is what toPass leaves out: nobody here chose to open those addresses. A set whose name is taken gets
  * another. Nothing is added if no file was chosen.
  */
 export function TakeSets(): $CancellablePromise<$models.Passed> {
@@ -463,6 +717,13 @@ export function Turn(to: string): $CancellablePromise<string> {
  */
 export function Turns(id: number): $CancellablePromise<$models.Turn[] | null> {
     return $Call.ByID(1869855349, id);
+}
+
+/**
+ * Uncover returns the value of a header that was covered.
+ */
+export function Uncover(id: number, pane: number, sent: boolean, name: string): $CancellablePromise<string> {
+    return $Call.ByID(1368770723, id, pane, sent, name);
 }
 
 /**
@@ -502,6 +763,14 @@ export function UseTools(events: $models.Event[] | null): $CancellablePromise<vo
 }
 
 /**
+ * WalkSite opens one page of a site after the other in every pane that is awake, and looks at each.
+ * Tell.Walked is told of each and of the end. It only goes to addresses, so it never sends a form.
+ */
+export function WalkSite(walk: $models.Walk): $CancellablePromise<void> {
+    return $Call.ByID(1616901873, walk);
+}
+
+/**
  * Watch asks for the folder a site is made in, and loads the panes again whenever something in it
  * changes. If none is chosen, everything stays as it was.
  */
@@ -521,4 +790,11 @@ export function Watched(): $CancellablePromise<$models.Watched> {
  */
 export function Wished(): $CancellablePromise<$models.Wish> {
     return $Call.ByID(1754912129);
+}
+
+/**
+ * Words returns those of what is picked, as they are in one pane.
+ */
+export function Words(id: number): $CancellablePromise<string> {
+    return $Call.ByID(1426655000, id);
 }

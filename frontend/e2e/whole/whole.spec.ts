@@ -111,7 +111,7 @@ test('a page opens in six panes, moves together, and an agent tries CSS in it', 
     await page.getByRole('button', { name: 'Speed', exact: true }).click()
     // The browser stops looking for the largest item once a page is pressed, so this takes a fresh one.
     await page.getByRole('button', { name: 'Reload' }).click()
-    await expect(page.getByRole('region', { name: 'How fast the page was' }).getByRole('row').filter({ hasText: 'Largest item' }).getByRole('cell')).toHaveText(Array(6).fill(/^[\d.]+ m?s$/))
+    await expect(page.getByRole('region', { name: 'How fast the page was' }).getByRole('row').filter({ hasText: 'Largest item' }).getByRole('cell')).toHaveText(Array(6).fill(/^[\d.]+ m?s\s+p\.shelf$/))
 
     // Nothing is stored by this one.
     await page.getByRole('button', { name: 'Stored', exact: true }).click()

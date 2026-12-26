@@ -35,8 +35,13 @@ test('what the pages say is one list, with who said it', async ({ page, open }) 
   await expect(all.nth(2).getByText('shop.js:14')).toHaveAttribute('title', 'http://localhost:5173/js/shop.js:14')
   await all.nth(2).getByRole('button', { name: 'Pick Wide' }).click()
   await expect(page.getByRole('figure').nth(2)).toHaveClass(/picked/)
-  await page.getByRole('button', { name: 'Errors' }).click()
+  await page.getByLabel('Console shows').selectOption('Errors')
   await expect(all).toHaveCount(1)
+  await page.getByLabel('Console shows').selectOption('Everything')
+  await page.getByLabel('Find a line').fill('SHOP.js wide')
+  await expect(all).toHaveText([/the shelf is/])
+  await page.getByLabel('Find a line').fill('rye')
+  await expect(page.getByText('No line is like that.')).toBeVisible()
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(log).toHaveCount(0)
 })
@@ -46,18 +51,18 @@ test('it is asked for again when it changes, and only while it shows', async ({ 
   const backend = await open({ ...answers, 'panes.Console': () => now })
   const asked = () => backend.calls.filter(([name]) => name === 'panes.Console').length
   await expect.poll(asked).toBe(1)
-  await say(page, 'logged', 2)
+  await say(page, 'logged', { lines: 2, panes: { 1: 2, 2: 1 } })
   await expect(page.getByRole('button', { name: 'Debug, 2 errors' })).toBeVisible()
   expect(asked()).toBe(1)
   await page.getByRole('button', { name: /^Debug/ }).click()
   await expect(page.getByText('The pages have said nothing yet.')).toBeVisible()
   now = Array.from({ length: 80 }, (_, i) => line(i + 1, 'log', `line ${i}`, every()))
-  await say(page, 'logged', 0)
+  await say(page, 'logged', { lines: 0, panes: {} })
   // The newest is in sight, unless someone has scrolled up to read.
   await expect(page.getByText('line 79')).toBeInViewport()
   await page.getByRole('log').evaluate((log) => (log.scrollTop = 0))
   now = [...now, line(81, 'log', 'line 80', every())]
-  await say(page, 'logged', 0)
+  await say(page, 'logged', { lines: 0, panes: {} })
   await expect(page.getByText('line 80')).toBeAttached()
   await expect(page.getByText('line 0')).toBeInViewport()
   await expect(page.getByRole('button', { name: 'Debug', exact: true })).toBeVisible()
@@ -71,7 +76,7 @@ test('someone who has just scrolled up stays there, and a bench made smaller sta
   for (let i = 0; i < 4; i++) await page.getByRole('separator', { name: 'Height' }).press('ArrowDown')
   await expect(page.getByText('line 79')).toBeInViewport({ ratio: 1 })
   now = [...now, line(81, 'log', 'line 80', every())]
-  await say(page, 'logged', 0)
+  await say(page, 'logged', { lines: 0, panes: {} })
   await expect(page.getByText('line 80')).toBeInViewport()
   // More can come before the browser has said that it was scrolled.
   await page.getByRole('log').evaluate((log) => {
@@ -79,7 +84,7 @@ test('someone who has just scrolled up stays there, and a bench made smaller sta
     log.scrollTop = 0
   })
   now = [...now, line(82, 'log', 'line 81', every())]
-  await say(page, 'logged', 0)
+  await say(page, 'logged', { lines: 0, panes: {} })
   await expect(page.getByText('line 81')).toBeAttached()
   await expect(page.getByText('line 0')).toBeInViewport()
 })
@@ -104,6 +109,25 @@ test('a script is run in every pane, and the ones before are an arrow away', asy
   await expect(field).toHaveValue('')
   await page.getByRole('button', { name: 'Clear' }).click()
   await expect.poll(() => backend.calls.map(([name]) => name)).toContain('panes.ClearConsole')
+})
+
+test('each pane says how many errors it had, and shows them', async ({ page, open }) => {
+  await open(answers)
+  await expect(page.getByRole('figure').nth(0).getByRole('button', { name: /error/ })).toHaveCount(0)
+  await page.getByRole('button', { name: '1 error in the 1280 by 800 pane' }).click()
+  const all = page.getByRole('log').locator('.line')
+  await expect(page.getByLabel('Lines of')).toHaveValue('2')
+  await expect(all).toHaveText([/three loaves/, /basket is not defined/])
+  await page.getByLabel('Lines of').selectOption('Every pane')
+  await expect(all).toHaveCount(3)
+  await say(page, 'logged', { lines: 120, panes: { 1: 120 } })
+  await expect(page.getByRole('button', { name: '120 errors in the 390 by 844 pane' })).toHaveText('99+')
+  await expect(page.getByRole('button', { name: /in the 1280 by 800 pane/ }).filter({ hasText: /^\d/ })).toHaveCount(0)
+  // A pane that was chosen and has gone leaves every pane's lines.
+  await page.getByLabel('Lines of').selectOption('1')
+  await expect(all).toHaveCount(2)
+  await say(page, 'arranged', panes.slice(1))
+  await expect(all).toHaveCount(3)
 })
 
 test('only one bench is open at a time', async ({ page, open }) => {

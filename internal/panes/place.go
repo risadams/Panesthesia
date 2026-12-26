@@ -141,9 +141,9 @@ func (s *Service) watch(ctx context.Context, p *page) error {
 			p.interrupted()
 			s.withdraw(p, "files", "certificate") // It was the page before that wanted them.
 			s.certificates.undoubted(p)
-			s.forget(p)
+			s.forgetWay(p)
 		},
-		"Page.navigatedWithinDocument": func() { s.forget(p) },
+		"Page.navigatedWithinDocument": func() { s.forgetWay(p) },
 	} {
 		p.On(event, func(params json.RawMessage) {
 			if ofPage(params) {
@@ -271,16 +271,18 @@ func (s *Service) Go(ctx context.Context, where string) error {
 // the panes have been belongs to the tab that was left.
 func (s *Service) Turn(ctx context.Context, to string) (string, error) {
 	s.mu.Lock()
-	for _, page := range s.pages {
-		page.where.turned.Store(true)
+	for _, pane := range s.panes {
+		if page := s.pages[pane.ID]; page != nil && (pane.Own == "" || !pane.Stays) { // One that stays isn't taken along.
+			page.where.turned.Store(true)
+		}
 	}
 	s.mu.Unlock()
 	return s.Open(ctx, to)
 }
 
-// forget drops where a pane has been, if the page that has just come is that of another tab. Before it
+// forgetWay drops where a pane has been, if the page that has just come is that of another tab. Before it
 // has come, the browser would keep the page that is still there. It returns at once.
-func (s *Service) forget(p *page) {
+func (s *Service) forgetWay(p *page) {
 	if !p.where.turned.Swap(false) {
 		return
 	}
