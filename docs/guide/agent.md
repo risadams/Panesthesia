@@ -39,6 +39,10 @@ Describing an element takes a while, and an agent can still guess wrong. So poin
 
 ## Stay in charge
 
+![A card over the panes, asking whether Claude Code may press and type on the kite shop](../img/ask-light.webp#gh-light-mode-only)
+![A card over the panes, asking whether Claude Code may press and type on the kite shop](../img/ask-dark.webp#gh-dark-mode-only)
+
+- **It asks first.** A card over the panes says what it wants to do, and on which site.
 - **What it did** lists everything, as it happens.
 - **Keep** and **Undo** settle each piece of CSS it tries and each pane it changes. It can see your answer. A setting you've changed yourself since then stays as you have it.
 - **Take back** ends what you allowed on a site.

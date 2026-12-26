@@ -19,7 +19,6 @@ const { chromium } = createRequire(path.join(root, 'frontend/package.json'))('@p
 const out = path.join(root, 'docs/img');
 const practice = path.join(root, 'docs/practice');
 const wanted = process.argv.slice(2);
-const port = 4913;
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'panesthesia-pictures-'));
 const app = path.join(scratch, process.platform === 'win32' ? 'app.exe' : 'app');
@@ -54,7 +53,7 @@ async function agent(command) {
   return (name, args = {}) => send('tools/call', { name, arguments: args });
 }
 
-async function take(theme) {
+async function take(theme, port) {
   const data = path.join(scratch, theme);
   const running = spawn(app, {
     env: { ...process.env, LOCALAPPDATA: data, XDG_DATA_HOME: data, WAILS_SERVER_HOST: '127.0.0.1', WAILS_SERVER_PORT: String(port) },
@@ -115,6 +114,15 @@ async function take(theme) {
     const site = await address.inputValue();
     await shot('window', 1200);
 
+    // One of each theme. Nothing else is taken in another than Ink.
+    for (const name of ['Corporate', 'Phosphor', 'High Contrast', 'Ink']) {
+      await press('Look');
+      await page.getByRole('dialog', { name: 'Look' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => document.activeElement?.blur());
+      if (name !== 'Ink') await shot(`theme-${name.toLowerCase().replace(' ', '-')}`, 1200);
+    }
+
     // Three are enough for the rest, and leave them large enough to read.
     for (const name of ['Large phone', 'Small laptop', 'Wide']) await find(`remove ${name}`);
     await rest(800);
@@ -123,9 +131,10 @@ async function take(theme) {
     await shot('add-a-pane');
     await page.keyboard.press('Escape');
 
-    await page.locator('figure').nth(1).locator('summary').click();
-    await shot('pane-settings');
-    await page.keyboard.press('Escape');
+    const settings = page.getByRole('button', { name: 'Settings of the 768 by 1024 pane' });
+    await settings.click();
+    await shot('pane-settings', 1200);
+    await settings.click();
 
     await press('Build');
     await rest(800);
@@ -141,29 +150,33 @@ async function take(theme) {
     await script.fill("matchMedia('(min-width: 600px)').matches");
     await script.press('Enter');
     await shot('console', 900);
-    await page.getByRole('tab', { name: 'Network' }).or(page.getByRole('button', { name: 'Network', exact: true })).first().click();
+    await press('Network');
     await shot('network');
-    await page.getByRole('tab', { name: 'Speed' }).or(page.getByRole('button', { name: 'Speed', exact: true })).first().click();
+    await press('Speed');
     await shot('speed');
-    await press('Debug');
-
     await press('DevTools');
     await shot('devtools', 4500);
-    await press('DevTools');
+    await press('Debug');
 
     await press('Check');
     await rest(1500);
+    await press('Outline');
     await press('Follow them');
     await rest(1500);
-    await press('Faint text');
-    await press('Small targets');
+    await press('Found');
     await shot('check', 1200);
-    await press('Faint text');
-    await press('Small targets');
+    await press('View');
     await page.getByLabel('See the pages').selectOption('green');
     await shot('sight', 1500);
     await page.getByLabel('See the pages').selectOption('');
+    await press('Found');
     await press('Check');
+
+    await press('Compare');
+    await page.getByLabel('Show columns').check();
+    await shot('compare', 1200);
+    await page.getByLabel('Show columns').uncheck();
+    await press('Compare');
 
     await press('Share');
     await shot('share', 1800);
@@ -195,6 +208,11 @@ async function take(theme) {
     await tool('check');
     await tool('restyle', { css: '#wind { overflow-x: auto }', why: 'The table is wider than a phone' });
     await shot('agent', 1800);
+    await press('Agent');
+    // It waits until someone answers, and nobody does.
+    void tool('press', { selector: '.button' }).catch(() => undefined);
+    await page.getByText('May it press and type here?').waitFor();
+    await shot('ask', 1500);
   } finally {
     await browser.close();
     running.kill();
@@ -203,7 +221,8 @@ async function take(theme) {
 }
 
 try {
-  for (const theme of ['light', 'dark']) await take(theme);
+  const ends = await Promise.allSettled([take('light', 4913), take('dark', 4914)]);
+  for (const { reason } of ends) if (reason) throw reason;
 } finally {
   rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }

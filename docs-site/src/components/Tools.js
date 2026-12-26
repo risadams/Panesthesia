@@ -49,7 +49,7 @@ const tools = [
     name: 'Share',
     says: 'How a link to your page looks in eight places, and the tags it still needs.',
     page: 'share',
-    alt: 'Previews of a link beside the title and description of the page',
+    alt: 'Previews of a link under the title and description of the page',
     light: require('@site/../docs/img/share-light.webp').default,
     dark: require('@site/../docs/img/share-dark.webp').default,
   },

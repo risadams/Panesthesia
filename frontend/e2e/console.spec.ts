@@ -226,3 +226,44 @@ test('each tool opens where it was pinned, and at the bottom if there is no room
   await rail.getByRole('button', { name: 'Compare' }).click()
   await expect(tall).toBeVisible()
 })
+
+for (const tool of ['Debug', 'Build', 'Check', 'Compare', 'Share']) test(`${tool} can be closed however wide its panel is, in every theme`, async ({ page, open }) => {
+  await open(answers)
+  const rail = page.getByRole('navigation', { name: 'Tools' })
+  const lost: string[] = []
+  await rail.getByRole('button', { name: new RegExp(`^${tool}`) }).click()
+  const down = page.getByRole('button', { name: 'Pin to the bottom' })
+  await expect(page.getByRole('separator', { name: /^How/ })).toBeVisible()
+  if (await down.isVisible()) await down.click()
+  const parts = page.locator('header .parts button')
+  for (let at = 0; at < (await parts.count()); at++) {
+    await parts.nth(at).click()
+    await expect(parts.nth(at)).toHaveAttribute('aria-pressed', 'true')
+    const found = await parts.nth(at).evaluate((button) => {
+      const [header, root] = [button.closest('header')!, document.documentElement]
+      const panel = header.parentElement!
+      const before = root.dataset.uiTheme
+      const lost: string[] = []
+      for (const look of ['ink', 'corporate', 'phosphor', 'contrast']) {
+        root.dataset.uiTheme = look
+        for (const width of [480, 560, 720, 960, 1040, 1080, 1090, 1120, 1160, 1208, 1280]) {
+          panel.style.width = `${width}px`
+          const over = header.querySelector('[aria-label="Close"]')!.getBoundingClientRect().right - panel.getBoundingClientRect().right
+          if (over > 0) lost.push(`${button.textContent} in ${look} at ${width}: ${Math.round(over)} over`)
+          const ends = header.querySelector('.ends')!.getBoundingClientRect()
+          const under = [...header.querySelectorAll('.parts > *, .controls > *')].some((one) => {
+            const box = one.getBoundingClientRect()
+            return box.right > ends.left + 1 && box.left < ends.right && box.bottom > ends.top + 1 && box.top < ends.bottom - 1
+          })
+          if (under) lost.push(`${button.textContent} in ${look} at ${width}: under the buttons at the end`)
+        }
+      }
+      if (before) root.dataset.uiTheme = before
+      else delete root.dataset.uiTheme
+      panel.style.width = ''
+      return lost
+    })
+    lost.push(...found)
+  }
+  expect(lost).toEqual([])
+})

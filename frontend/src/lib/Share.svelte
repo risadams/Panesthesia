@@ -53,6 +53,9 @@
   const tabs = $derived<Tabs>({ tool: 'Share', label: 'Share shows', names: Object.values(PARTS).map(({ name }) => name), on: PARTS[part].name, turn: (to) => turn((Object.keys(PARTS) as Part[]).find((one) => PARTS[one].name === to) ?? 'link') })
 
   const id = $derived(pane?.id)
+  // With less room than this, what is written and what comes of it are under each other, and the tags last.
+  const NARROW = 760
+  let width = $state(0)
   let head = $state.raw<Head>()
   let found = $state.raw<Found>()
   // What was typed in place of the page's own words, until another page comes.
@@ -125,6 +128,23 @@
   </div>
 {/snippet}
 
+{#snippet tagged(head: Head)}
+  <table>
+    <thead><tr><th scope="col">Tag</th><th scope="col">On the page</th></tr></thead>
+    <tbody>
+      {#each rows(head, found) as { tag, value, note, wrong } (tag)}
+        <tr>
+          <th scope="row">{tag}</th>
+          <td>
+            {#if value}<span class="value" title={value}>{value}</span>{:else if tag !== 'robots'}<span class="missing">Not there</span>{/if}
+            {#if note}<span class="note" class:wrong>{note}</span>{/if}
+          </td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+{/snippet}
+
 <Bench title="Share" about={PARTS[part].about} {tabs} controls={part === 'link' ? previews : undefined} {close}>
   {#if !head}
     <p class="empty">{loading ? 'The page is loading.' : 'No page is open in this pane.'}</p>
@@ -133,7 +153,7 @@
   {:else if part === 'pictures' && pane}
     <Pictures {pane} {element} {aiming} {aim} {picturing} {picture} copy={copyShot} {mark} {recording} {record} />
   {:else}
-    <div class="sides">
+    <div class="sides" class:narrow={width <= NARROW} bind:clientWidth={width}>
       <section class="page" aria-label="What the page says">
         <label>
           <span>Title <small class:over={shown.title.length > ROOM.title}>{room(shown.title, ROOM.title)}</small></span>
@@ -151,20 +171,7 @@
             <span>There are none to add.</span>
           {/if}
         </div>
-        <table>
-          <thead><tr><th scope="col">Tag</th><th scope="col">On the page</th></tr></thead>
-          <tbody>
-            {#each rows(head, found) as { tag, value, note, wrong } (tag)}
-              <tr>
-                <th scope="row">{tag}</th>
-                <td>
-                  {#if value}<span class="value" title={value}>{value}</span>{:else if tag !== 'robots'}<span class="missing">Not there</span>{/if}
-                  {#if note}<span class="note" class:wrong>{note}</span>{/if}
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
+        {#if width > NARROW}{@render tagged(head)}{/if}
       </section>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div class="wall" class:night tabindex="0" role="region" aria-label="Previews of a link">
@@ -185,6 +192,7 @@
           </article>
         {/each}
       </div>
+      {#if width <= NARROW}<section class="page" aria-label="The tags">{@render tagged(head)}</section>{/if}
     </div>
   {/if}
 </Bench>
@@ -414,15 +422,13 @@
     font: 400 13px/18px system-ui, sans-serif;
   }
 
-  @container bench (max-width: 760px) {
-    .sides {
-      display: block;
-      overflow: auto;
-    }
+  .sides.narrow {
+    display: block;
+    overflow: auto;
+  }
 
-    .page {
-      border-block-end: 1px solid var(--line);
-      border-inline-end: 0;
-    }
+  .narrow .page {
+    border-block-end: 1px solid var(--line);
+    border-inline-end: 0;
   }
 </style>

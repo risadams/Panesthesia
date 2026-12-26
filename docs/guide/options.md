@@ -23,6 +23,15 @@ Press **Look** at the bottom of the rail for how the window itself looks. The pa
 
 Each is light, dark, or as your computer has it.
 
+![The window in Corporate](../img/theme-corporate-light.webp#gh-light-mode-only)
+![The window in Corporate](../img/theme-corporate-dark.webp#gh-dark-mode-only)
+
+![The window in Phosphor](../img/theme-phosphor-light.webp#gh-light-mode-only)
+![The window in Phosphor](../img/theme-phosphor-dark.webp#gh-dark-mode-only)
+
+![The window in High Contrast](../img/theme-high-contrast-light.webp#gh-light-mode-only)
+![The window in High Contrast](../img/theme-high-contrast-dark.webp#gh-dark-mode-only)
+
 ### Size
 
 **Size**, in Look, draws the app's text and buttons from 80% to 200%. <kbd>Ctrl</kbd> with plus and minus does too, and <kbd>Ctrl</kbd>+<kbd>0</kbd> goes back to 100%.

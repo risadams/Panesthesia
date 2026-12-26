@@ -123,3 +123,16 @@ test('structured data and the manifest say what they lack', async ({ page, open,
   await page.getByRole('group', { name: 'Share shows' }).getByRole('button', { name: 'Link' }).click()
   await expect(card(page, 'Google')).toBeVisible()
 })
+
+test('the previews are in sight of what is written, however wide the panel is', async ({ page, open }) => {
+  await open(answers)
+  await show(page)
+  const top = async (one: ReturnType<typeof card>) => (await one.boundingBox())!
+  const [field, first, tags] = [page.getByRole('textbox', { name: 'Description' }), card(page, 'Google'), page.getByRole('table')]
+  await expect(first).toBeInViewport({ ratio: 1 })
+  expect((await top(first)).y).toBeGreaterThan((await top(field)).y)
+  expect((await top(tags)).y).toBeGreaterThan((await top(first)).y)
+  await page.getByRole('button', { name: 'Pin to the bottom' }).click()
+  await expect.poll(async () => (await top(first)).x > (await top(field)).x + (await top(field)).width).toBe(true)
+  await expect(tags).toHaveCount(1)
+})

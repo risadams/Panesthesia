@@ -3,7 +3,7 @@
 The kite shop scrolls sideways on a phone. You'll find what makes it do that.
 
 1. Open the [practice site](README.md). Two panes get a dashed outline and the words **Scrolls sideways**.
-2. Press **Check** in the rail. The first line under **What needs a look** says:
+2. Press **Check** in the rail. The first line under **Found** says:
 
    > The page scrolls sideways. This is 560 wide, and there is room for 390.
 
@@ -19,6 +19,6 @@ That's the first fault. The list has others, and each one is real:
 - **The picture says nothing to a screen reader.** The box kite has no `alt`.
 - **Two links are too small for a finger.** They're both in the footer.
 
-Now press **Follow them**, under **Links**. The page's links are asked for once each, and one of them, Spring kites, leads nowhere. It goes to the top of the list.
+Now press **Outline** at the top of the panel, and then **Follow them**. The page's links are asked for once each, and one of them, Spring kites, leads nowhere. It goes to the top of the list in **Found**.
 
 Next, [mend the table](try-a-change.md) without touching the file.
