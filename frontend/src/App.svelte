@@ -3,17 +3,20 @@
   import { tick, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Keyboard, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Scrolled, type Set as Saved, type Shot, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
+  import { NAMED } from './lib/named'
+  import { strayed } from './lib/own'
   import { reason } from './lib/reason'
   import AddMenu from './lib/AddMenu.svelte'
   import Agent from './lib/Agent.svelte'
   import { MARKS, SIGHTS, STRAINS } from './lib/check'
   import Check from './lib/Check.svelte'
+  import Compare from './lib/Compare.svelte'
   import Console from './lib/Console.svelte'
   import Depth from './lib/Depth.svelte'
-  import { DEVICES, nameOf, ownSize, type Wanted } from './lib/devices'
+  import { DEVICES, nameOf, NETWORKS, ownSize, type Wanted } from './lib/devices'
   import type { Tool } from './lib/find'
   import FindTool from './lib/FindTool.svelte'
   import OptionsDialog from './lib/Options.svelte'
@@ -21,15 +24,18 @@
   import Icon from './lib/Icon.svelte'
   import { newestOnly } from './lib/input'
   import Inspector from './lib/Inspector.svelte'
+  import Marker from './lib/Marker.svelte'
+  import { copyPicture, takeShot } from './lib/marking'
   import Network from './lib/Network.svelte'
   import Sets from './lib/Sets.svelte'
-  import Share from './lib/Share.svelte'
+  import Share, { type Part } from './lib/Share.svelte'
   import Speed from './lib/Speed.svelte'
   import Stored from './lib/Stored.svelte'
   import Tools from './lib/Tools.svelte'
   import Tree from './lib/Tree.svelte'
   import { atRight, pin, tray, type Tabs } from './lib/Bench.svelte'
   import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
+  import { isNothing, nothing, usualGrid, type Laid } from './lib/overlay'
   import Recent from './lib/Recent.svelte'
   import { matching, recall as recallRecent, remember as rememberRecent, withNewest } from './lib/recent'
   import { recall as recallLeft, remember, type Bench } from './lib/left'
@@ -52,7 +58,13 @@
   // Where the panes are, and which of them was used last. The address is that one's.
   let places = $state<Record<number, Place>>({})
   let used = $state<number>()
-  const place = $derived<Place | undefined>(places[used ?? 0] ?? places[panes.find(({ id }) => places[id])?.id ?? 0])
+  // One with a site of its own doesn't say where the others are.
+  const place = $derived.by<Place | undefined>(() => {
+    if (focus && places[focus]) return places[focus]
+    const known = panes.filter(({ id }) => places[id])
+    const common = known.some(({ own }) => !own) ? known.filter(({ own }) => !own) : known
+    return places[(common.find(({ id }) => id === used) ?? common[0])?.id ?? 0]
+  })
   let field = $state<HTMLInputElement>()
   // Nothing takes away what is being typed. Once it is asked for, it stays until the pane goes there.
   let entry = $state<'none' | 'typing' | 'asked'>('none')
@@ -92,12 +104,14 @@
   let wide = $state<Record<number, number>>({})
   $effect(() => Events.On('fitted', ({ data }) => void (wide[data.pane] = data.wide)))
 
+  /** The keyboards that are up. */
+  let keyboards = $state.raw<Record<number, Keyboard>>({})
+  $effect(() => Events.On('raised', ({ data }) => void (keyboards = { ...keyboards, [data.pane]: data })))
+
   /** Where a pane is, if that isn't where the address says. */
   function elsewhere(id: number) {
-    const page = (address: string) => address.split('#')[0]
-    const own = places[id]?.address
-    if (!own || !place?.address || page(own) === page(place.address)) return ''
-    return own.replace(/^https?:\/\//, '')
+    const pane = panes.find((pane) => pane.id === id)
+    return pane && !(place && panes.find((pane) => pane.id === place.pane)?.own) ? strayed(pane, places[id]?.address, place?.address) : ''
   }
 
   let stopped = $state(false)
@@ -450,6 +464,7 @@
   // Debug opens the one that was open last.
   const DEBUG = ['Console', 'Network', 'Speed', 'Stored'] as const
   let debug = $state<(typeof DEBUG)[number]>('Console')
+  let sharing = $state<Part>('link')
   const debugs = $derived(DEBUG.some((name) => name === bench))
   const tabs: Tabs = {
     label: 'Debug shows',
@@ -657,6 +672,24 @@
     strict = on
     localStorage.setItem(STRICT, on ? 'on' : 'off')
   }
+  // What the window lays over the panes to compare them with. It stays when the bench is closed.
+  let laid = $state.raw<Record<number, Laid>>({})
+  /** Whether Compare shows the page beside how it was, and not under a design. */
+  let earlier = $state(false)
+  let scrolled = $state.raw<Record<number, Scrolled>>({})
+  const lays = $derived(panes.some(({ id }) => laid[id]))
+  function lay(id: number, what: Laid | undefined) {
+    const next = { ...laid }
+    if (what && !isNothing(what)) next[id] = what
+    else delete next[id]
+    laid = next
+  }
+  $effect(() => Events.On('scrolled', ({ data }) => void (scrolled = { ...scrolled, [data.pane]: data })))
+  $effect(() => {
+    if (!lays || browser !== 'ready') return
+    void Panes.FollowScrolling(true)
+    return () => void Panes.FollowScrolling(false)
+  })
 
   // What the pages say in the console. Only how many errors there are is told, and the rest is asked
   // for while it shows.
@@ -677,6 +710,63 @@
     problem = ''
     work.catch((error: unknown) => (problem = reason(error)))
   }
+
+  /** What the picked element is called, if it shows in a pane. */
+  const pickedIn = (id?: number) => (picked?.shapes?.some((shape) => shape.pane === id && !shape.problem) ? picked.name : undefined)
+  const shoot = (id: number, element: boolean) => Panes.Shoot(id, element, devicePixelRatio)
+  async function copyShot(id: number, element: boolean) {
+    await copyPicture(shoot(id, element).then(({ number }) => takeShot(number)))
+    say('Copied the picture.')
+  }
+  let marking = $state.raw<{ pane: number; shot: Shot }>()
+  async function markShot(id: number, element: boolean) {
+    marking = { pane: id, shot: await shoot(id, element) }
+  }
+
+  // What is being recorded, or was and isn't saved yet.
+  let recording = $state<{ seconds: number; over: boolean }>()
+  /** Whether it's being ended, or the user is being asked where it goes. */
+  let keeping = $state(false)
+  async function record(id = 0) {
+    if (recording) return
+    await Panes.Record(id)
+    recording = { seconds: 0, over: false }
+    said = ''
+  }
+  async function endRecording() {
+    if (!recording || recording.over) return
+    recording.over = keeping = true
+    try {
+      await Panes.StopRecording()
+    } catch (error) {
+      recording = undefined
+      keeping = false
+      throw error
+    }
+    await saveRecording()
+  }
+  async function saveRecording() {
+    keeping = true
+    try {
+      if (!(await Panes.SaveRecording())) return
+      recording = undefined
+      say('Saved the recording.')
+    } finally {
+      keeping = false
+    }
+  }
+  async function dropRecording() {
+    await Panes.DropRecording()
+    recording = undefined
+  }
+  $effect(() => Events.On('ended', () => attempt(endRecording())))
+  const films = $derived(recording?.over === false)
+  $effect(() => {
+    if (!films) return
+    const from = Date.now()
+    const clock = setInterval(() => recording && (recording.seconds = Math.floor((Date.now() - from) / 1000)), 200)
+    return () => clearInterval(clock)
+  })
 
   /** Saves a picture of a pane's whole page, or of every pane's if none is given. */
   let picturing = $state(false)
@@ -745,7 +835,7 @@
     const does = shortcut(event, mac, event.target instanceof Element && event.target.closest('[data-page]') !== null)
     if (!does || does === 'system') return
     event.preventDefault()
-    if (optioning) return
+    if (optioning || marking) return
     if (does === 'find') return void (finding = true)
     if (finding) return // What is behind it waits.
     if (does === 'options') return void (optioning = options !== undefined)
@@ -757,6 +847,8 @@
     const at = stops.indexOf(document.activeElement as HTMLElement)
     stops.at((at + (event.shiftKey ? -1 : 1)) % stops.length)?.focus()
   }
+
+  const sessions = $derived([...new Set(panes.map(({ session }) => session ?? ''))].filter(Boolean).sort())
 
   /** What the settings of every pane become at once. */
   function everyPane(part: Partial<Pane>) {
@@ -792,6 +884,7 @@
       for (const { width } of turns) all.push({ name: `Add a pane from ${width}`, at: 'where the site changes', words: 'breakpoint new', go: () => void add(ownSize(width, 900)) })
       for (const { group, all: devices } of DEVICES)
         for (const { name, pane } of devices) all.push({ name: `Add ${name}`, at: `${pane.width} × ${pane.height}`, words: `${group} new pane device`, go: () => void add(pane) })
+      for (const { name, words, pane } of NAMED) all.push({ name: `Add ${name}`, at: `${pane.width} × ${pane.height}`, words: `${words} new pane device`, go: () => void add(pane) })
       for (const { name, panes: those } of sets) all.push({ name: `Use the set ${name}`, at: (those ?? []).map(({ width }) => width).join(', '), words: 'saved workspace panes', go: () => void useSet(name) })
       all.push({ name: folder ? `Stop watching ${folder}` : 'Watch a folder', at: folder ? '' : 'reload when files change', words: 'live hot reload refresh files save', go: () => attempt(watch()) })
       if (!focus) all.push({ name: 'Save or change sets of panes', words: 'workspace name rename remove keep', go: () => (choosing = true) })
@@ -804,8 +897,10 @@
         all.push({ name: 'More contrast in every pane', words: 'high prefers accessibility', go: () => everyPane({ contrast: 'more' }) })
         all.push({ name: 'Less contrast in every pane', words: 'low prefers accessibility', go: () => everyPane({ contrast: 'less' }) })
         all.push({ name: 'Contrast as the system has it in every pane', words: 'prefers accessibility', go: () => everyPane({ contrast: '' }) })
+        for (const [network, name] of Object.entries({ '': "this computer's network", ...NETWORKS })) all.push({ name: `Every pane ${network === 'none' ? 'without a network' : `on ${name}`}`, words: 'slow throttle offline connection speed mobile', go: () => everyPane({ network }) })
+        for (const slowed of [0, 4]) all.push({ name: slowed ? `Every pane ${slowed} times slower` : "Every pane at this computer's speed", words: 'slow cpu processor throttle', go: () => everyPane({ slowed }) })
         // Each is turned on until every pane has it.
-        const wish = (key: 'forced' | 'opaque' | 'saving' | 'print' | 'rtl', on: string, off: string, words: string) => {
+        const wish = (key: 'forced' | 'opaque' | 'saving' | 'print' | 'rtl' | 'keys', on: string, off: string, words: string) => {
           const had = panes.every((pane) => pane[key])
           all.push({ name: `${had ? off : on} in every pane`, words, go: () => everyPane({ [key]: !had }) })
         }
@@ -813,6 +908,7 @@
         wish('opaque', 'Nothing seen through', 'Things seen through again', 'transparency reduced glass blur')
         wish('saving', 'Less data', 'As much data as usual', 'save saver reduced slow')
         wish('rtl', 'Lay the page out from right to left', 'Lay the page out its own way', 'rtl direction arabic hebrew bidi mirror')
+        wish('keys', 'A keyboard comes up for fields', 'No keyboard comes up', 'phone virtual screen touch typing soft')
         wish('print', 'Lay the page out for print', 'Lay the page out for a screen', 'paper media printer pdf')
       }
       if (!focus) {
@@ -856,9 +952,31 @@
         if (strength > STEP) all.push({ name: `${name}, but weaker`, at: `${strength}%`, words: 'sight vision less better', go: () => strengthen(strength - 2 * STEP) })
       }
     }
+    all.push({ name: `${bench === 'compare' && !earlier ? 'Hide' : 'Show'} what lies over the panes`, words: 'compare design overlay mockup picture pixel perfect difference guides rulers', go: () => (bench === 'compare' && !earlier ? (bench = undefined) : ([bench, earlier] = ['compare', false])) })
+    all.push({ name: 'Compare the page with how it was', words: 'before after visual regression difference snapshot baseline screenshot slider', go: () => ((bench = 'compare'), (earlier = true)) })
+    if (panes.length > 0) {
+      const has = shown.every(({ id }) => laid[id]?.grid)
+      const grid = () => {
+        for (const { id, width } of shown) lay(id, { ...(laid[id] ?? nothing()), grid: has ? undefined : usualGrid(width) })
+        if (!has) [bench, earlier] = ['compare', false]
+      }
+      all.push({ name: `${has ? 'Hide' : 'Show'} a grid of columns over the panes`, words: 'compare design overlay layout twelve gutter', go: grid })
+    }
     all.push({ name: `${bench === 'share' ? 'Hide' : 'Show'} how a link looks`, words: 'share social preview card og open graph twitter title description tags seo robots', go: () => flip('share') })
+    all.push({ name: 'Show structured data and the manifest', words: 'share json-ld microdata schema.org rich results search google install pwa icons webmanifest home screen splash installed app', go: () => ((bench = 'share'), (sharing = 'data')) })
     if (place?.address && usual) {
       const { id } = usual
+      if (films) all.push({ name: 'Stop recording', words: 'film video screencast capture end', go: () => attempt(endRecording()) })
+      else if (!recording) {
+        all.push({ name: 'Record this pane', at: String(usual.width), words: 'film video screencast capture movie', go: () => attempt(record(id)) })
+        if (shown.length > 1) all.push({ name: 'Record every pane', words: 'film video screencast capture movie all', go: () => attempt(record()) })
+      }
+      all.push({ name: 'Copy a picture of what is in sight', at: String(usual.width), words: 'screenshot capture clipboard png', go: () => attempt(copyShot(id, false)) })
+      all.push({ name: 'Mark a picture of what is in sight', at: String(usual.width), words: 'screenshot capture annotate draw arrow box text blur', go: () => attempt(markShot(id, false)) })
+      if (pickedIn(id)) {
+        all.push({ name: 'Copy a picture of the picked element', at: pickedIn(id), words: 'screenshot capture clipboard png', go: () => attempt(copyShot(id, true)) })
+        all.push({ name: 'Mark a picture of the picked element', at: pickedIn(id), words: 'screenshot capture annotate draw arrow box text blur', go: () => attempt(markShot(id, true)) })
+      }
       all.push({ name: 'Save a picture of the whole page', at: String(usual.width), words: 'screenshot capture full png export', go: () => attempt(picture(id)) })
       if (shown.length > 1) all.push({ name: 'Save a picture of every whole page', words: 'screenshot capture full png export all panes', go: () => attempt(picture()) })
     }
@@ -867,6 +985,7 @@
       all.push({ name: bench === 'agent' ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => flip('agent') })
       if (agent.on) all.push({ name: 'Stop the agent', words: 'claude mcp', go: () => attempt(AgentService.Stop()) })
     }
+    if (options) all.push({ name: 'Headers for a site', words: 'request key token staging send', go: () => (optioning = true) })
     if (options) all.push({ name: 'Options', at: `${command},`, words: 'settings preferences start browser chrome edge devices sizes', go: () => (optioning = true) })
     all.push({ name: isDark() ? 'Light window' : 'Dark window', words: 'theme night', go: flipTheme })
     return all
@@ -969,6 +1088,7 @@
     </button>
     <button aria-pressed={bench === 'devtools'} disabled={browser !== 'ready'} onclick={devtools}><Icon name="devtools" size={24} />DevTools</button>
     <button aria-pressed={checks} onclick={() => (bench = checks ? undefined : 'check')}><Icon name="check" size={24} />Check</button>
+    <button aria-pressed={bench === 'compare'} onclick={() => flip('compare')}><Icon name="compare" size={24} />Compare</button>
     <button aria-pressed={bench === 'share'} onclick={() => flip('share')}><Icon name="share" size={24} />Share</button>
     {#if agent}
       <button aria-pressed={bench === 'agent'} onclick={() => flip('agent')}>
@@ -1036,7 +1156,8 @@
     <button class="icon" aria-label="Options" title="Options" aria-haspopup="dialog" disabled={!options} onclick={() => (optioning = true)}><Icon name="settings" size={20} /></button>
   </header>
 
-  {#if optioning && options}<OptionsDialog {options} {sets} changed={(now) => (options = now)} close={() => (optioning = false)} />{/if}
+  {#if optioning && options}<OptionsDialog {options} {sets} {address} changed={(now) => (options = now)} close={() => (optioning = false)} />{/if}
+  {#if marking}<Marker {...marking} {say} close={() => (marking = undefined)} />{/if}
   {#if finding}<FindTool {tools} close={() => (finding = false)} />{/if}
 
   <div class="notices">
@@ -1192,12 +1313,14 @@
                 look={() => void look()}
                 {pictures}
                 {together}
+                {sessions}
                 alone={focus === pane.id}
                 note={notes[pane.id]}
                 ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
                 elsewhere={elsewhere(pane.id)}
                 crashed={places[pane.id]?.crashed ?? false}
                 wide={wide[pane.id] ?? 0}
+                keyboard={keyboards[pane.id]}
                 use={() => (used = pane.id)}
                 picked={used === pane.id}
                 answered={() => (ask = undefined)}
@@ -1210,6 +1333,8 @@
                 shape={picked?.shapes?.find((shape) => shape.pane === pane.id)}
                 marks={marks[pane.id]}
                 sight={SIGHTS[sight].drawn ? { kind: sight, strength: strength / 100 } : undefined}
+                laid={laid[pane.id]}
+                scrolled={scrolled[pane.id]}
                 focus={() => focusOn(pane.id)}
                 remove={() => void remove(pane.id)}
                 bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
@@ -1257,8 +1382,10 @@
     />
   {:else if bench === 'Depth'}
     <Depth pane={usual} at={usual ? `${places[usual.id]?.address} ${places[usual.id]?.loading}` : ''} tabs={checkTabs} show={showIn} close={() => (bench = undefined)} />
+  {:else if bench === 'compare'}
+    <Compare panes={shown} pane={usual} {pick} {earlier} turn={(to) => (earlier = to)} {laid} {lay} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'share'}
-    <Share pane={usual} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} {attempt} close={() => (bench = undefined)} />
+    <Share pane={usual} part={sharing} turn={(part) => (sharing = part)} element={pickedIn(usual?.id)} copy={(element) => usual && attempt(copyShot(usual.id, element))} mark={(element) => usual && attempt(markShot(usual.id, element))} recording={recording !== undefined} record={(id) => attempt(record(id))} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} visit={(where) => void arrive(() => Panes.Open(where), false)} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'devtools' && browser === 'ready'}
     <Tools
       panes={shown}
@@ -1275,6 +1402,12 @@
   {/if}
 
   <footer>
+    {#if recording?.over}
+      <button disabled={keeping} onclick={() => attempt(saveRecording())}>Save the recording</button>
+      <button disabled={keeping} onclick={() => attempt(dropRecording())}>Throw it away</button>
+    {:else if recording}
+      <button class="wrong" onclick={() => attempt(endRecording())}>Recording, {Math.floor(recording.seconds / 60)}:{String(recording.seconds % 60).padStart(2, '0')}. Stop</button>
+    {/if}
     {#if agent?.on}
       <button onclick={() => (bench = 'agent')}>Agent: {agent.agent || 'waiting'}</button>
       {#if bench !== 'agent'}<button onclick={() => attempt(AgentService.Stop())}>Stop the agent</button>{/if}
@@ -1282,6 +1415,7 @@
     {#if sight}<button onclick={() => attempt(see(''))}>Seen {SIGHTS[sight].name.toLowerCase()}. Go back</button>{/if}
     {#if drawn.length > 0}<button onclick={() => draw()}>Drawn on. Clear the pages</button>{/if}
     {#if strained.length > 0}<button onclick={() => attempt(strain())}>Strained. Put it all back</button>{/if}
+    {#if lays}<button onclick={() => (laid = {})}>Laid over. Clear the panes</button>{/if}
     {#if crashed.length > 0}
       <button class="wrong" onclick={() => pick(crashed[0].id)}>{crashed.length === 1 ? 'A page crashed' : `${crashed.length} pages crashed`}</button>
     {/if}
