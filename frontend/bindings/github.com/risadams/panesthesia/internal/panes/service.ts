@@ -497,6 +497,14 @@ export function Run(script: string): $CancellablePromise<void> {
 }
 
 /**
+ * Running asks the usual ports of this computer which of them show a page, and returns those by port.
+ * It asks no other computer, and starts and stops nothing.
+ */
+export function Running(): $CancellablePromise<$models.Local[] | null> {
+    return $Call.ByID(183239590);
+}
+
+/**
  * SavePages saves a picture of a pane's whole page, from top to bottom, wherever the user wants it. With
  * no pane, which is zero, it saves one of every pane that is awake. The pages are left as they were.
  */

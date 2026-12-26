@@ -47,6 +47,7 @@ export type {
     Line,
     Link,
     Linked,
+    Local,
     Manifest,
     Mark,
     Marks,

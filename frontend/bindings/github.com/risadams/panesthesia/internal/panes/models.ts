@@ -946,6 +946,18 @@ export interface Linked {
 }
 
 /**
+ * Local is a site that answers on this computer.
+ */
+export interface Local {
+    "address": string;
+
+    /**
+     * What its page says it is, if it does.
+     */
+    "title": string;
+}
+
+/**
  * Manifest is what makes a site one that can be installed.
  */
 export interface Manifest {

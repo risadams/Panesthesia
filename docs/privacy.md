@@ -18,6 +18,8 @@ Panesthesia is a desktop browser for people who make websites, made by Ris Adams
 
 Those requests are between you and the sites, under their policies.
 
+When you open the list under the address, the app also asks the usual ports of your own computer which of them show a page. That never leaves the computer.
+
 **The browser it drives.** The panes are drawn by the Chrome or Edge you already have, in a profile of its own. We turn off what we know it does by itself: signing in, syncing, reporting which pages you open, updating its parts, and downloading machine learning models, even if a page asks for one. It's still Google's or Microsoft's program, and a newer version may do something we haven't seen yet. If you find that it does, [please tell us](https://github.com/risadams/Panesthesia/issues).
 
 **The window itself** is drawn by your system's web view, which is WebView2 on Windows. It comes with the system and follows the system's settings. It only ever shows the app's own page, and none of the sites you open.

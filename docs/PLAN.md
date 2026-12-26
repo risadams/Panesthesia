@@ -90,7 +90,7 @@ Streaming came first, because the other three are built on it. It passed on 2026
 
 ## House rules
 
-- **The app makes one request of its own**, a check for a newer release, once there are releases. It can be turned off. Pages in the panes load whatever they load.
+- **The app makes one request of its own**, a check for a newer release, once there are releases. It can be turned off. Pages in the panes load whatever they load. What it asks of this computer's own ports, to offer the sites that run there, isn't sent anywhere.
 - **The user's everyday browser is never touched.** No shared profile, cookies, extensions or history.
 - **Pages are untrusted.** No page can reach the Go bridge or the MCP server, and what a page says is never treated as an instruction.
 - **No real files, in or out.** A page that asks for files gets samples that the app makes. Downloads are refused.
