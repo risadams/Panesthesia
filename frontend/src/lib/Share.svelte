@@ -1,4 +1,13 @@
 <!-- How a link to the page looks where it is shared, and what the page says for that. -->
+<script module lang="ts">
+  const PARTS = {
+    link: { name: 'Link', about: 'How a link to this page looks, as far as is known. Each place decides for itself' },
+    data: { name: 'Search and install', about: 'What search engines read, and what installs the site as an app' },
+    pictures: { name: 'Pictures', about: 'To show somebody what you see' },
+  }
+  export type Part = keyof typeof PARTS
+</script>
+
 <script lang="ts">
   import { Clipboard } from '@wailsio/runtime'
   import { untrack } from 'svelte'
@@ -6,15 +15,21 @@
   import Bench from './Bench.svelte'
   import Described from './Described.svelte'
   import { newestOnly } from './input'
+  import Pictures from './Pictures.svelte'
   import { own, PLACES, ROOM, rows, toAdd, wordsIn } from './share'
   import { isDark } from './theme.svelte'
 
   interface Props {
     /** The pane whose page it is, if there is one. */
     pane?: Pane
-    /** Whether it's what search engines read that is shown, and not the link. */
-    data: boolean
-    turn: (data: boolean) => void
+    /** Which part of it shows. */
+    part: Part
+    turn: (part: Part) => void
+    /** What is picked, if it shows in that pane. */
+    element?: string
+    /** Copies what is in sight, or the picked element, or opens it to be drawn on. */
+    copy: (element: boolean) => void
+    mark: (element: boolean) => void
     /** Where that is. */
     at: string
     loading: boolean
@@ -26,7 +41,7 @@
     close: () => void
   }
 
-  const { pane, data, turn, at, loading, picturing, picture, attempt, close }: Props = $props()
+  const { pane, part, turn, element, copy: copyShot, mark, at, loading, picturing, picture, attempt, close }: Props = $props()
 
   const id = $derived(pane?.id)
   let head = $state.raw<Head>()
@@ -77,7 +92,7 @@
   })
   const rest = $derived(head?.rest)
   $effect(() => {
-    if (!data || !id || rest === undefined || !address || loading) return
+    if (part !== 'data' || !id || rest === undefined || !address || loading) return
     described = undefined
     describe(id)
   })
@@ -94,18 +109,12 @@
   const room = (text: string, most: number) => `${text.length} of about ${most}`
 </script>
 
-<Bench title="Share" about={data ? 'What search engines read, and what installs the site as an app' : 'How a link to this page looks, as far as is known. Each place decides for itself'} {close}>
+<Bench title="Share" about={PARTS[part].about} {close}>
   {#snippet controls()}
     <div class="group" role="group" aria-label="Share shows">
-      <button aria-pressed={!data} onclick={() => turn(false)}>Link</button>
-      <button aria-pressed={data} onclick={() => turn(true)}>Search and install</button>
+      {#each Object.entries(PARTS) as [one, { name }] (one)}<button aria-pressed={part === one} onclick={() => turn(one as Part)}>{name}</button>{/each}
     </div>
-    <span id="whole">Save the whole page</span>
-    <div class="group" role="group" aria-labelledby="whole">
-      <button disabled={!head || picturing} onclick={() => picture(id)}>{pane?.width ?? 'One pane'}</button>
-      <button disabled={!head || picturing} onclick={() => picture()}>Every pane</button>
-    </div>
-    {#if !data}
+    {#if part === 'link'}
       <div class="group" role="group" aria-label="Previews">
         <button aria-pressed={!night} onclick={() => (night = false)}>Light</button>
         <button aria-pressed={night} onclick={() => (night = true)}>Dark</button>
@@ -114,8 +123,10 @@
   {/snippet}
   {#if !head}
     <p class="empty">{loading ? 'The page is loading.' : 'No page is open in this pane.'}</p>
-  {:else if data}
+  {:else if part === 'data'}
     <Described {described} />
+  {:else if part === 'pictures' && pane}
+    <Pictures {pane} {element} {picturing} {picture} copy={copyShot} {mark} />
   {:else}
     <div class="sides">
       <section class="page" aria-label="What the page says">

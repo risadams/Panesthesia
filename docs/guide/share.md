@@ -26,8 +26,20 @@ Each place decides for itself how a link looks, and can change that at any time.
 
 What each kind needs comes from what Google writes about its own results. Having all of it doesn't promise that a page is shown that way.
 
+## Pictures to show somebody
+
+**Pictures**, at the top of the panel, copies what a pane shows to your clipboard, or all of the element that you picked in Build. It's as sharp as your screen.
+
+**Mark it first** opens the picture for you to draw on. Then you copy or save it.
+
+- **Arrow** and **Box** point something out.
+- **Words** say what's wrong with it.
+- **Blur** covers what others shouldn't read. What was there can't be had back from the picture.
+
+You can do all of it from the keyboard: Enter adds one in the middle, the arrows move it, and Shift with the arrows sizes it.
+
 ## Pictures of whole pages
 
-**Save the whole page** saves a PNG of the page from top to bottom, for one pane or for all of them. The pages stay where they are.
+**Save the whole page**, under **Pictures**, saves a PNG of the page from top to bottom, for one pane or for all of them. The pages stay where they are.
 
-These are the only files the app writes where you choose. A very long page is cut off, and the app tells you when it is.
+Pictures are the only files the app writes where you choose. A very long page is cut off, and the app tells you when it is.

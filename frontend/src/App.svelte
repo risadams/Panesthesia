@@ -3,7 +3,7 @@
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Shot, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
   import { reason } from './lib/reason'
@@ -20,9 +20,11 @@
   import Icon from './lib/Icon.svelte'
   import { newestOnly } from './lib/input'
   import Inspector from './lib/Inspector.svelte'
+  import Marker from './lib/Marker.svelte'
+  import { copyPicture, takeShot } from './lib/marking'
   import Network from './lib/Network.svelte'
   import Sets from './lib/Sets.svelte'
-  import Share from './lib/Share.svelte'
+  import Share, { type Part } from './lib/Share.svelte'
   import Speed from './lib/Speed.svelte'
   import Stored from './lib/Stored.svelte'
   import Tools from './lib/Tools.svelte'
@@ -447,8 +449,7 @@
   // Debug opens the one that was open last.
   const DEBUG = ['Console', 'Network', 'Speed', 'Stored'] as const
   let debug = $state<(typeof DEBUG)[number]>('Console')
-  /** Whether Share shows what search engines read, and not the link. */
-  let sharesData = $state(false)
+  let sharing = $state<Part>('link')
   const debugs = $derived(DEBUG.some((name) => name === bench))
   const tabs: Tabs = {
     names: [...DEBUG],
@@ -627,6 +628,18 @@
     work.catch((error: unknown) => (problem = reason(error)))
   }
 
+  /** What the picked element is called, if it shows in a pane. */
+  const pickedIn = (id?: number) => (picked?.shapes?.some((shape) => shape.pane === id && !shape.problem) ? picked.name : undefined)
+  const shoot = (id: number, element: boolean) => Panes.Shoot(id, element, devicePixelRatio)
+  async function copyShot(id: number, element: boolean) {
+    await copyPicture(shoot(id, element).then(({ number }) => takeShot(number)))
+    say('Copied the picture.')
+  }
+  let marking = $state.raw<{ pane: number; shot: Shot }>()
+  async function markShot(id: number, element: boolean) {
+    marking = { pane: id, shot: await shoot(id, element) }
+  }
+
   /** Saves a picture of a pane's whole page, or of every pane's if none is given. */
   let picturing = $state(false)
   async function picture(id = 0) {
@@ -694,7 +707,7 @@
     const does = shortcut(event, mac, event.target instanceof Element && event.target.closest('[data-page]') !== null)
     if (!does || does === 'system') return
     event.preventDefault()
-    if (optioning) return
+    if (optioning || marking) return
     if (does === 'find') return void (finding = true)
     if (finding) return // What is behind it waits.
     if (does === 'options') return void (optioning = options !== undefined)
@@ -793,9 +806,15 @@
       }
     }
     all.push({ name: `${bench === 'share' ? 'Hide' : 'Show'} how a link looks`, words: 'share social preview card og open graph twitter title description tags seo robots', go: () => flip('share') })
-    all.push({ name: 'Show structured data and the manifest', words: 'share json-ld microdata schema.org rich results search google install pwa icons webmanifest', go: () => ((bench = 'share'), (sharesData = true)) })
+    all.push({ name: 'Show structured data and the manifest', words: 'share json-ld microdata schema.org rich results search google install pwa icons webmanifest', go: () => ((bench = 'share'), (sharing = 'data')) })
     if (place?.address && usual) {
       const { id } = usual
+      all.push({ name: 'Copy a picture of what is in sight', at: String(usual.width), words: 'screenshot capture clipboard png', go: () => attempt(copyShot(id, false)) })
+      all.push({ name: 'Mark a picture of what is in sight', at: String(usual.width), words: 'screenshot capture annotate draw arrow box text blur', go: () => attempt(markShot(id, false)) })
+      if (pickedIn(id)) {
+        all.push({ name: 'Copy a picture of the picked element', at: pickedIn(id), words: 'screenshot capture clipboard png', go: () => attempt(copyShot(id, true)) })
+        all.push({ name: 'Mark a picture of the picked element', at: pickedIn(id), words: 'screenshot capture annotate draw arrow box text blur', go: () => attempt(markShot(id, true)) })
+      }
       all.push({ name: 'Save a picture of the whole page', at: String(usual.width), words: 'screenshot capture full png export', go: () => attempt(picture(id)) })
       if (shown.length > 1) all.push({ name: 'Save a picture of every whole page', words: 'screenshot capture full png export all panes', go: () => attempt(picture()) })
     }
@@ -974,6 +993,7 @@
   </header>
 
   {#if optioning && options}<OptionsDialog {options} {sets} changed={(now) => (options = now)} close={() => (optioning = false)} />{/if}
+  {#if marking}<Marker {...marking} {say} close={() => (marking = undefined)} />{/if}
   {#if finding}<FindTool {tools} close={() => (finding = false)} />{/if}
 
   <div class="notices">
@@ -1184,7 +1204,7 @@
       close={() => (bench = undefined)}
     />
   {:else if bench === 'share'}
-    <Share pane={usual} data={sharesData} turn={(data) => (sharesData = data)} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} {attempt} close={() => (bench = undefined)} />
+    <Share pane={usual} part={sharing} turn={(part) => (sharing = part)} element={pickedIn(usual?.id)} copy={(element) => usual && attempt(copyShot(usual.id, element))} mark={(element) => usual && attempt(markShot(usual.id, element))} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'devtools' && browser === 'ready'}
     <Tools
       panes={shown}

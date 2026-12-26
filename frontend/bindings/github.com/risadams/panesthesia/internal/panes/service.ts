@@ -363,6 +363,14 @@ export function SaveSet(name: string, row: boolean, page: boolean): $Cancellable
 }
 
 /**
+ * SaveShot saves a picture that the window has drawn on, wherever the user wants it. It returns false if
+ * there is no wish to.
+ */
+export function SaveShot(id: number, data: string | null): $CancellablePromise<boolean> {
+    return $Call.ByID(1371611242, id, data);
+}
+
+/**
  * See has every pane show its page as someone else would see it: without red, green, blue or any
  * colour, out of focus, or in bright sun. The pages aren't changed and don't know. Empty is as
  * they are.
@@ -376,6 +384,14 @@ export function See(sight: string): $CancellablePromise<void> {
  */
 export function Sets(): $CancellablePromise<$models.Set[] | null> {
     return $Call.ByID(3602795258);
+}
+
+/**
+ * Shoot takes a picture of what a pane shows, or of all of the element that is picked. It is as sharp as
+ * the screen that the window is on, which has density pixels for each of the page's.
+ */
+export function Shoot(id: number, element: boolean, density: number): $CancellablePromise<$models.Shot> {
+    return $Call.ByID(1488036386, id, element, density);
 }
 
 /**

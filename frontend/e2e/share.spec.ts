@@ -56,6 +56,7 @@ test('the tags say what is wrong with them', async ({ page, open }) => {
 test('pictures of whole pages are saved, and what came of it is said', async ({ page, open }) => {
   const backend = await open({ ...answers, 'panes.SavePages': (id: number) => (id ? { files: 1, cut: false, left: 0 } : { files: 5, cut: true, left: 1 }) })
   await show(page)
+  await page.getByRole('button', { name: 'Pictures' }).click()
   const group = page.getByRole('group', { name: 'Save the whole page' })
   await group.getByRole('button', { name: '390' }).click()
   await expect(page.getByRole('status').last()).toHaveText('Saved the picture')

@@ -1,6 +1,7 @@
 package panes
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -49,8 +50,10 @@ type Linked struct {
 	Size    int    `json:"size"` // In bytes, as it was fetched.
 }
 
-// card is the newest of those copies.
+// card is the newest picture of a kind that the window asks for by its number.
 type card struct {
+	kind string // Its media type, or empty for a JPEG.
+
 	mu     sync.Mutex
 	number uint64
 	data   []byte
@@ -72,7 +75,7 @@ func (c *card) serve(w http.ResponseWriter, number string) {
 		http.Error(w, "there is a newer one", http.StatusNotFound)
 		return
 	}
-	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Content-Type", cmp.Or(c.kind, "image/jpeg"))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(data)
