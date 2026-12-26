@@ -1,6 +1,6 @@
 # Check: what needs a look
 
-Press **Check** in the rail. It looks at every pane and lists what it finds, worst first, with the panes it's in.
+Press **Check** in the rail. It looks at every pane and lists what it finds under **Found**, worst first, with the panes it's in.
 
 ![Check, with the faults of a page, the panes each is in, and the page's headings](../img/check-light.webp#gh-light-mode-only)
 ![Check, with the faults of a page, the panes each is in, and the page's headings](../img/check-dark.webp#gh-dark-mode-only)
@@ -21,7 +21,7 @@ Press **Check** in the rail. It looks at every pane and lists what it finds, wor
 
 Press **Show** to outline one in every pane, and again for the next like it. The list keeps up as the page changes.
 
-**Text needs 7:1** asks for the stricter contrast, which is 4.5:1 for large text. It stays on until you clear it.
+**Text needs 7:1**, under **View**, asks for the stricter contrast, which is 4.5:1 for large text. It stays on until you clear it.
 
 An empty list doesn't mean nothing is wrong. No tool can tell whether an `alt` is true or a heading makes sense.
 
@@ -33,7 +33,7 @@ What follows a `?` in an address is left out, because it can hold a password or 
 
 ## Draw on the pages
 
-These buttons draw over every pane: boxes round every element, faint text, small targets, headings, the order that Tab goes in, and what has a `z-index` or makes a stacking context, with its number. A `z-index` that does nothing is marked as wrong. Nothing is put into the page itself. **Drawn on**, in the strip, clears them.
+These, under **View**, draw over every pane: boxes round every element, faint text, small targets, headings, the order that Tab goes in, and what has a `z-index` or makes a stacking context, with its number. A `z-index` that does nothing is marked as wrong. Nothing is put into the page itself. The line above the panes says what's drawn, and stops it.
 
 ## See what lies over what
 
@@ -45,7 +45,7 @@ When you pick an element, [the inspector](inspector.md) says which sheet it's on
 
 ## Look at a whole site
 
-Press **Many pages** at the top of the tray to have every page of a site looked at, one after the other, at every width. Say which:
+Press **Site** at the top of the panel to have every page of a site looked at, one after the other, at every width. Say which:
 
 - **Follow links** begins at the page that's open and goes where it leads, on the same site.
 - **Its sitemap** takes the pages that the site lists for search engines.
@@ -57,7 +57,7 @@ Pages are opened one at a time, with a second's rest between them, or longer if 
 
 ## See what flashes
 
-What flashes more than three times in a second can cause a seizure. Bring what moves into sight, press **Flashing** at the top of the tray, then **Watch for 5 seconds**.
+What flashes more than three times in a second can cause a seizure. Bring what moves into sight, press **Flashing** at the top of the panel, then **Watch for 5 seconds**.
 
 The list says what flashed, how often in its worst second, how large and where. What's too often comes first (WCAG 2.3.1): a flash that is dark and light, or a strong red, over a large enough part of the page. Press one to show it in the panes.
 
@@ -65,9 +65,9 @@ It says what it can't be sure of too. It sees only what's in sight in those seco
 
 ## Strain the layout
 
-A layout that holds with the words it was made with may break with others. These buttons try every page at once, and what they add up to is one page under all of them:
+A layout that holds with the words it was made with may break with others. These, under **View** too, try every page at once, and what they add up to is one page under all of them:
 
-| Press | The pages get |
+| Choose | The pages get |
 |---|---|
 | **Longer words** | Text a third longer, as a translation is |
 | **Words run together** | Up to 30 letters without a space |
@@ -75,11 +75,11 @@ A layout that holds with the words it was made with may break with others. These
 | **Larger letters** | Letters twice as large, as someone can set in their browser. If nothing grows, the page sets its letters in pixels, and that setting does nothing for anyone who needs it |
 | **No scripts**, **No styles**, **No pictures** | What's left when those don't come. Styles written right on an element, or inside a component, stay |
 
-The list says what breaks, as it always does. **Put it all back** ends it, here or above the panes. The pages are loaded again where that's needed, and keep nothing of it.
+**Found** says what breaks, as it always does. The line above the panes ends each, and **Put it all back** ends them all. The pages are loaded again where that's needed, and keep nothing of it.
 
 ## See it as others do
 
-**See the pages** shows them without red, green, blue or any colour, blurred, or as in bright sun. Four more are drawn over the panes: with cataracts, through a tunnel, without the middle, and on a dim screen.
+**See the pages**, under **View**, shows them without red, green, blue or any colour, blurred, or as in bright sun. Four more are drawn over the panes: with cataracts, through a tunnel, without the middle, and on a dim screen.
 
 ![The kite shop as someone who doesn't see green sees it, in every pane](../img/sight-light.webp#gh-light-mode-only)
 ![The kite shop as someone who doesn't see green sees it, in every pane](../img/sight-dark.webp#gh-dark-mode-only)

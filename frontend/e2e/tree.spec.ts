@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { say } from './backend'
 import { expect, test } from './support'
 
@@ -8,6 +9,11 @@ const panes = [
 ]
 const shape = (pane: number) => ({ pane, problem: '', box: { x: 20, y: 40, width: 300, height: 72 }, margin: [0, 0, 0, 0], border: [0, 0, 0, 0], padding: [0, 0, 0, 0], scale: 1, styles: [] })
 const row = (id: number, depth: number, tag: string, more = {}) => ({ id, depth, tag, name: '', text: '', kids: false, open: false, picked: false, hidden: false, ...more })
+
+const layers = async (page: Page) => {
+  await page.getByRole('button', { name: 'Build' }).click()
+  await page.getByRole('button', { name: 'Layers', exact: true }).click()
+}
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/frames?*', () => undefined) // Left waiting, as Go leaves it.
@@ -43,7 +49,7 @@ function site() {
 
 test('the elements are a tree, which shows and picks what is in it', async ({ page, open }) => {
   const backend = await open(site())
-  await page.getByRole('button', { name: 'Build' }).click()
+  await layers(page)
   const items = page.getByRole('tree').getByRole('treeitem')
   await expect(items).toHaveCount(4)
   await items.nth(2).locator('.turn').click()
@@ -54,14 +60,15 @@ test('the elements are a tree, which shows and picks what is in it', async ({ pa
   expect(backend.calls.filter(([name]) => name === 'panes.PointLayer').at(-1)).toEqual(['panes.PointLayer', 1, 6, false])
   await items.nth(5).click()
   await expect(items.nth(5)).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByRole('complementary', { name: 'Inspector' }).getByRole('heading', { name: 'footer' })).toBeVisible()
   await page.mouse.move(700, 500)
   await expect(page.locator('main .outline b')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Element', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Element', exact: true }).getByRole('heading', { name: 'footer' })).toBeVisible()
 })
 
 test('what is picked in a pane is picked in the tree', async ({ page, open }) => {
   await open(site())
-  await page.getByRole('button', { name: 'Build' }).click()
+  await layers(page)
   await expect(page.getByRole('treeitem')).toHaveCount(4)
   await page.locator('main canvas').first().click()
   await expect(page.getByRole('treeitem', { selected: true })).toHaveText(/li\s*Rye/)
@@ -69,7 +76,7 @@ test('what is picked in a pane is picked in the tree', async ({ page, open }) =>
 
 test('the keys go through it as in any tree', async ({ page, open }) => {
   await open(site())
-  await page.getByRole('button', { name: 'Build' }).click()
+  await layers(page)
   const at = (name: string) => expect(page.getByRole('treeitem', { name })).toBeFocused()
   await page.getByRole('treeitem', { name: 'html' }).focus()
   await page.keyboard.press('ArrowDown')
@@ -94,7 +101,7 @@ test('the keys go through it as in any tree', async ({ page, open }) => {
 test('it is asked for again when the page says so, and not when the element moves', async ({ page, open }) => {
   const backend = await open(site())
   const asked = () => backend.calls.filter(([name]) => name === 'panes.Layers').length
-  await page.getByRole('button', { name: 'Build' }).click()
+  await layers(page)
   await page.locator('main canvas').first().click()
   await expect(page.getByRole('treeitem', { selected: true })).toHaveCount(1)
   const before = asked()
@@ -104,13 +111,10 @@ test('it is asked for again when the page says so, and not when the element move
   await expect.poll(asked).toBe(before + 1)
 })
 
-test('it stays closed once it was closed', async ({ page, open }) => {
+test('Build opens at the part that it was left at', async ({ page, open }) => {
   await open(site())
+  await layers(page)
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('button', { name: 'Build' }).click()
-  await page.getByRole('button', { name: 'Close the layers' }).click()
-  await page.reload()
-  await page.getByRole('button', { name: 'Build' }).click()
-  await expect(page.getByRole('tree')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Layers', exact: true }).click()
   await expect(page.getByRole('tree')).toBeVisible()
 })

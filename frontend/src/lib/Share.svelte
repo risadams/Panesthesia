@@ -12,7 +12,7 @@
   import { Clipboard } from '@wailsio/runtime'
   import { untrack } from 'svelte'
   import { Service as Panes, type Described as Told, type Found, type Head, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
-  import Bench from './Bench.svelte'
+  import Bench, { type Tabs } from './Bench.svelte'
   import Described from './Described.svelte'
   import { newestOnly } from './input'
   import Pictures from './Pictures.svelte'
@@ -27,6 +27,9 @@
     turn: (part: Part) => void
     /** What is picked, if it shows in that pane. */
     element?: string
+    /** Whether the next press in a pane picks. */
+    aiming: boolean
+    aim: (on: boolean) => void
     /** Copies what is in sight, or the picked element, or opens it to be drawn on. */
     copy: (element: boolean) => void
     mark: (element: boolean) => void
@@ -45,7 +48,9 @@
     close: () => void
   }
 
-  const { pane, part, turn, element, copy: copyShot, mark, recording, record, at, loading, picturing, picture, visit, attempt, close }: Props = $props()
+  const { pane, part, turn, element, aiming, aim, copy: copyShot, mark, recording, record, at, loading, picturing, picture, visit, attempt, close }: Props = $props()
+
+  const tabs = $derived<Tabs>({ tool: 'Share', label: 'Share shows', names: Object.values(PARTS).map(({ name }) => name), on: PARTS[part].name, turn: (to) => turn((Object.keys(PARTS) as Part[]).find((one) => PARTS[one].name === to) ?? 'link') })
 
   const id = $derived(pane?.id)
   let head = $state.raw<Head>()
@@ -113,24 +118,20 @@
   const room = (text: string, most: number) => `${text.length} of about ${most}`
 </script>
 
-<Bench title="Share" about={PARTS[part].about} {close}>
-  {#snippet controls()}
-    <div class="group" role="group" aria-label="Share shows">
-      {#each Object.entries(PARTS) as [one, { name }] (one)}<button aria-pressed={part === one} onclick={() => turn(one as Part)}>{name}</button>{/each}
-    </div>
-    {#if part === 'link'}
-      <div class="group" role="group" aria-label="Previews">
-        <button aria-pressed={!night} onclick={() => (night = false)}>Light</button>
-        <button aria-pressed={night} onclick={() => (night = true)}>Dark</button>
-      </div>
-    {/if}
-  {/snippet}
+{#snippet previews()}
+  <div class="group" role="group" aria-label="Previews">
+    <button aria-pressed={!night} onclick={() => (night = false)}>Light</button>
+    <button aria-pressed={night} onclick={() => (night = true)}>Dark</button>
+  </div>
+{/snippet}
+
+<Bench title="Share" about={PARTS[part].about} {tabs} controls={part === 'link' ? previews : undefined} {close}>
   {#if !head}
     <p class="empty">{loading ? 'The page is loading.' : 'No page is open in this pane.'}</p>
   {:else if part === 'data'}
     <Described {described} title={head.title} {visit} />
   {:else if part === 'pictures' && pane}
-    <Pictures {pane} {element} {picturing} {picture} copy={copyShot} {mark} {recording} {record} />
+    <Pictures {pane} {element} {aiming} {aim} {picturing} {picture} copy={copyShot} {mark} {recording} {record} />
   {:else}
     <div class="sides">
       <section class="page" aria-label="What the page says">

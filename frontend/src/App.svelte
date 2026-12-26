@@ -11,6 +11,7 @@
   import { strayed } from './lib/own'
   import { reason } from './lib/reason'
   import AddMenu from './lib/AddMenu.svelte'
+  import Build, { BUILD, type Building } from './lib/Build.svelte'
   import Agent from './lib/Agent.svelte'
   import { MARKS, SIGHTS, STRAINS } from './lib/check'
   import Check from './lib/Check.svelte'
@@ -29,7 +30,6 @@
   import Icon from './lib/Icon.svelte'
   import { newestOnly } from './lib/input'
   import { countOf, POSES } from './lib/inspect'
-  import Inspector from './lib/Inspector.svelte'
   import LookMenu from './lib/Look.svelte'
   import Marker from './lib/Marker.svelte'
   import { copyPicture, takeShot } from './lib/marking'
@@ -40,13 +40,12 @@
   import Source from './lib/Source.svelte'
   import Stored from './lib/Stored.svelte'
   import Tools from './lib/Tools.svelte'
-  import Tree from './lib/Tree.svelte'
-  import { atRight, pin, tray, type Tabs } from './lib/Bench.svelte'
+  import { atRight, cramped, pin, type Tabs } from './lib/Bench.svelte'
   import { drawn as drawnAt, EDGE, FARTHEST, fit, fitting, focused, LEAST, lie, MOST, pack, reach, spread, step, written, type Spot } from './lib/layout'
   import { isNothing, nothing, usualGrid, type Laid } from './lib/overlay'
   import Recent from './lib/Recent.svelte'
   import { answers, matching, recall as recallRecent, type Offer, remember as rememberRecent, withNewest } from './lib/recent'
-  import { recall as recallLeft, remember, type Bench } from './lib/left'
+  import { BENCHES, recall as recallLeft, remember, type Bench } from './lib/left'
   import PaneList from './lib/PaneList.svelte'
   import PanesMenu, { type Part as MenuPart } from './lib/PanesMenu.svelte'
   import PaneView from './lib/PaneView.svelte'
@@ -171,7 +170,7 @@
 
   // The window comes back as it was left, but for what was changed in the pages.
   let resumed = $state(false)
-  /** Puts it as it was left, the first time, and returns what the tray showed. */
+  /** Puts it as it was left, the first time, and returns what the panel showed. */
   function resume() {
     if (resumed) return
     // The panes of a set aren't those that it was left with.
@@ -195,7 +194,7 @@
   $effect(() => {
     if (!resumed || browser !== 'ready') return
     const at = (id: number) => panes.findIndex((pane) => pane.id === id)
-    remember({ row, free, zoom: chosen, focus: focus && at(focus), alone: [...alone].map(at), together, bench })
+    remember({ row, free, zoom: chosen, focus: focus && at(focus), alone: [...alone].map(at), together, bench: BENCHES.find((name) => name === bench) })
   })
 
   /** Starts the browser, and goes where the panes were if it had stopped. */
@@ -217,7 +216,7 @@
       void recall()
       await Promise.all([choices(), Panes.Sets().then((all) => (sets = all ?? []), () => undefined)]) // Whoever saves or uses a set is told why not.
       await Panes.Focus(0, 0, 0) // Until it is known below which pane had it, if any.
-      const tray = resume()
+      const left = resume()
       browser = 'ready'
       void locate()
       for (const fits of (await Panes.Fitting()) ?? []) wide[fits.pane] ??= fits.wide
@@ -234,7 +233,7 @@
         }
       }
       // The browser's own tools are for a page that is there.
-      if (tray === 'DevTools' && !bench) tabs.turn('DevTools')
+      if (left === 'DevTools' && !bench) tabs.turn('DevTools')
     } catch (error) {
       if (browser === 'ready') problem = reason(error)
       else browser = { failed: reason(error) }
@@ -590,7 +589,7 @@
 
   // A tool that is opened brings the rest back.
   $effect(() => {
-    void [bench, inspects, menu]
+    void [bench, menu]
     untrack(() => (bare = false))
   })
 
@@ -628,8 +627,8 @@
   )
 
   let agent = $state.raw<State>()
-  /** What the bench shows, if it is open. It is at the bottom or at the right. */
-  let bench = $state<Bench>()
+  /** What the panel shows, if it is open. */
+  let bench = $state<Bench | Building>()
   const flip = (which: typeof bench) => (bench = bench === which ? undefined : which)
   // Debug opens the one that was open last.
   const DEBUG = ['Console', 'Network', 'Speed', 'Stored', 'Source', 'DevTools'] as const
@@ -637,6 +636,7 @@
   let sharing = $state<Part>('link')
   const debugs = $derived(DEBUG.some((name) => name === bench))
   const tabs: Tabs = {
+    tool: 'Debug',
     label: 'Debug shows',
     names: [...DEBUG],
     turn: (to) => {
@@ -651,7 +651,8 @@
   })
 
   // The inspector. While it aims, the panes show what the pointer is on, and a press picks that.
-  let inspects = $state(false)
+  let building = $state<Building>('Element')
+  const inspects = $derived(BUILD.some((name) => name === bench))
   let aiming = $state(false)
   let pointed = $state.raw<{ pane: number; element: Element }>()
   let picked = $state.raw<Element>()
@@ -684,14 +685,27 @@
     }
   }
 
-  function inspect(on: boolean) {
-    inspects = on
-    if (on) return aim(!picked)
-    aim(false)
-    picked = undefined
-    posed = []
-    void Panes.Unpick()
+  function build(part: Building) {
+    bench = building = part
   }
+  function inspect() {
+    build(building)
+    aim(!picked)
+  }
+  // Another tool may be about what is picked, which stays until the panel is closed.
+  const opens = $derived(bench !== undefined)
+  $effect(() => {
+    if (!opens) return
+    return () => {
+      picked = undefined
+      posed = []
+      void Panes.Unpick()
+    }
+  })
+  // Pictures picks what it is to be of, as Build does. No other tool does, and a sample can be dropped with any.
+  $effect(() => {
+    if (!inspects && bench !== 'share') untrack(() => dropping || aim(false))
+  })
   function aim(on: boolean) {
     aiming = on
     dropping = false
@@ -709,7 +723,7 @@
   // Which of the two colours the next press in a pane takes, if it takes one.
   let taking = $state<number>()
   function take(which: number | undefined) {
-    inspects = true
+    build('Colours')
     aim(which !== undefined)
     taking = which
   }
@@ -741,14 +755,6 @@
     untrack(() => unsay(filled))
   })
 
-  // The tree of the page's elements goes with the inspector, unless it was closed.
-  const LAYERS = 'layers'
-  let layered = $state(localStorage.getItem(LAYERS) !== 'closed')
-  function layer(on: boolean) {
-    layered = on
-    localStorage.setItem(LAYERS, on ? 'open' : 'closed')
-  }
-
   const usual = $derived(shown.find(({ id }) => id === used) ?? shown[0])
 
   // The browser's own tools stay with their pane while others are used.
@@ -766,6 +772,7 @@
     picked = element
     posed = []
     picks++
+    if (element.name && (bench === 'Colours' || bench === 'Changes')) build('Element') // They say nothing of it.
     if (!element.name) aim(true) // There is nothing to be had of it, so another can be tried.
   }
   /** Picks what a note is about. */
@@ -808,15 +815,18 @@
     pointing(latest)
   }
 
-  // What a check shows is outlined for as long as the bench is open, or the inspector is. So is what
-  // the speed of a page is about.
-  const CHECKS = ['check', 'Depth', 'Flashing', 'Many pages'] as const
+  const CHECKS = ['Found', 'View', 'Outline', 'Site', 'Depth', 'Flashing'] as const
+  let checking = $state<(typeof CHECKS)[number]>('Found')
   const checks = $derived(CHECKS.some((name) => name === bench))
   const checkTabs: Tabs = {
+    tool: 'Check',
     label: 'Check shows',
-    names: ['Check', ...CHECKS.slice(1)],
-    turn: (to) => (bench = CHECKS.find((name) => name === to) ?? 'check'),
+    names: [...CHECKS],
+    turn: (to) => (bench = checking = CHECKS.find((name) => name === to) ?? 'Found'),
   }
+  /** The tool whose panel is open, as the rail has it. */
+  const tooling = $derived(!bench ? '' : inspects ? 'Build' : debugs ? 'Debug' : checks ? 'Check' : bench === 'compare' ? 'Compare' : bench === 'share' ? 'Share' : 'Agent')
+  const turnOver = (which: (typeof CHECKS)[number]) => (bench === which ? (bench = undefined) : checkTabs.turn(which))
   /** Shows an element that a check or the speed is about in every pane. */
   function showIn(id: number, layer: number) {
     pick(id)
@@ -825,21 +835,10 @@
   let check = $state<Check>()
   /** Has Check do something with what it found, opened first if it isn't. */
   async function withCheck(does: 'copyAll' | 'save') {
-    bench = 'check'
+    checkTabs.turn('Found')
     await tick()
     await check?.[does]()
   }
-  const outlines = $derived(checks || bench === 'Speed')
-  $effect(() => {
-    if (!outlines) return
-    return () => {
-      if (untrack(() => inspects)) return
-      picked = undefined
-      posed = []
-      void Panes.Unpick()
-    }
-  })
-
   // How the pages are seen, which stays when the bench is closed.
   let sight = $state('')
   // Those that are drawn over the panes can be weaker or stronger, each on its own.
@@ -1034,9 +1033,6 @@
     if (panes.length > 0) void Panes.Together(panes.map(({ id }) => id).filter((id) => together && !alone.has(id)))
   })
 
-  // What is pinned to the right leaves the panes room beside these.
-  $effect.pre(() => void (tray.beside = (inspects ? 340 : 0) + (inspects && layered && usual ? 264 : 0)))
-
   /** What the list says of a pane. */
   function standing({ id, width }: Pane) {
     if (focus && focus !== id) return 'asleep'
@@ -1088,7 +1084,7 @@
     if (does === 'usual') return usualSize()
     if (does === 'tools') return event.repeat ? undefined : void (bare = !bare)
     if (does === 'address') return void toAddress()
-    if (does === 'inspect') return browser === 'ready' ? (inspects ? aim(!aiming) : inspect(true)) : undefined
+    if (does === 'inspect') return browser === 'ready' ? (inspects || (bench === 'share' && sharing === 'pictures') ? aim(!aiming) : inspect()) : undefined
     if (does !== 'parts') return event.repeat ? undefined : void go(does)
     const stops = [...document.querySelectorAll<HTMLElement>('[data-stop]')].filter((stop) => stop.checkVisibility())
     const at = stops.indexOf(document.activeElement as HTMLElement)
@@ -1184,9 +1180,12 @@
       for (const pane of panes) all.push({ name: `Remove ${nameOf(pane)}`, at: String(pane.width), words: 'close delete', go: () => void remove(pane.id) })
     }
     all.push({ name: together ? 'Stop moving together' : 'Move together', words: 'sync scroll', go: () => (together = !together) })
-    all.push(atRight() ? { name: 'Pin the tray to the bottom', words: 'dock devtools console tools side panel layout', go: () => pin('bottom') } : { name: 'Pin the tray to the right', words: 'dock devtools console tools side panel layout', go: () => pin('right') })
+    if (tooling && !cramped()) {
+      const right = atRight(tooling)
+      all.push({ name: `Pin ${tooling} to the ${right ? 'bottom' : 'right'}`, words: 'dock panel tray side layout', go: () => pin(tooling, right ? 'bottom' : 'right') })
+    }
     all.push({ name: 'List the panes', words: 'show open now awake asleep', go: () => (menu = 'panes') })
-    if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect(true)) })
+    if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect()) })
     if (browser === 'ready') all.push({ name: 'Pick a colour', words: 'color eyedropper hex rgb hsl oklch contrast build', go: () => take(0) })
     if (inspects && picked?.name) for (const [as, name] of Object.entries(POSES)) all.push({ name: `${posed.includes(as) ? 'Stop holding' : 'Hold'} it as ${name.toLowerCase()}`, at: picked.name, words: 'hover focus active visited state pseudo force element', go: () => attempt(pose(as)) })
     if (place?.address && usual) {
@@ -1204,11 +1203,13 @@
       const { id } = usual
       all.push({ name: 'Clear the caches, and keep the cookies', words: 'debug stored cache storage empty refresh', go: () => attempt(Panes.ClearCaches(id).then(() => say('The caches are empty. The cookies are still there.'))) })
     }
-    all.push({ name: `${bench === 'check' ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => flip('check') })
-    if (browser === 'ready') all.push({ name: bench === 'Depth' ? 'Put the page together again' : 'Pull the page apart', words: 'depth layers 3d stacking context z-index over behind exploded', go: () => flip('Depth') })
-    if (browser === 'ready') all.push({ name: `${bench === 'Many pages' ? 'Hide' : 'Look at'} many pages of the site`, words: 'check crawl whole site sitemap audit links all pages', go: () => flip('Many pages') })
+    all.push({ name: `${bench === 'Found' ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => turnOver('Found') })
+    all.push({ name: `${bench === 'View' ? 'Hide' : 'Show'} how the pages can be seen`, words: 'check view sight draw strain marks accessibility colour blind', go: () => turnOver('View') })
+    all.push({ name: `${bench === 'Outline' ? 'Hide' : 'Show'} the outline of the page`, words: 'check headings h1 links follow broken', go: () => turnOver('Outline') })
+    if (browser === 'ready') all.push({ name: bench === 'Depth' ? 'Put the page together again' : 'Pull the page apart', words: 'depth layers 3d stacking context z-index over behind exploded', go: () => turnOver('Depth') })
+    if (browser === 'ready') all.push({ name: `${bench === 'Site' ? 'Hide' : 'Look at'} many pages of the site`, words: 'check crawl whole site sitemap audit links all pages', go: () => turnOver('Site') })
     if (walk.going) all.push({ name: 'Stop looking at the site', words: 'crawl many pages', go: () => attempt(Panes.StopWalk()) })
-    if (browser === 'ready') all.push({ name: `${bench === 'Flashing' ? 'Hide' : 'Show'} what flashes`, words: 'flashing blink strobe seizure epilepsy photosensitive wcag 2.3.1 animation video', go: () => flip('Flashing') })
+    if (browser === 'ready') all.push({ name: `${bench === 'Flashing' ? 'Hide' : 'Show'} what flashes`, words: 'flashing blink strobe seizure epilepsy photosensitive wcag 2.3.1 animation video', go: () => turnOver('Flashing') })
     if (place?.address) {
       all.push({ name: 'Copy what needs a look', at: 'as Markdown', words: 'check findings faults issue export clipboard', go: () => attempt(withCheck('copyAll')) })
       all.push({ name: 'Save a report of what needs a look', at: 'as Markdown', words: 'check findings faults export file audit', go: () => attempt(withCheck('save')) })
@@ -1402,13 +1403,13 @@
         <circle cx="456" cy="512" r="168" fill="#e24a8a" />
       </g>
     </svg>
-    <button aria-pressed={inspects} aria-label={changes.length > 0 ? `Build, ${countOf(changes)}` : 'Build'} disabled={browser !== 'ready'} onclick={() => inspect(!inspects)}>
+    <button aria-pressed={inspects} aria-label={changes.length > 0 ? `Build, ${countOf(changes)}` : 'Build'} disabled={browser !== 'ready'} onclick={() => (inspects ? (bench = undefined) : inspect())}>
       <Icon name="build" size={24} />Build{#if changes.length > 0}<b class="count">{changes.length}</b>{/if}
     </button>
     <button aria-pressed={debugs} aria-label={errors.lines > 0 ? `Debug, ${errors.lines === 1 ? '1 error' : `${errors.lines} errors`}` : 'Debug'} onclick={() => (bench = debugs ? undefined : debug)}>
       <Icon name="debug" size={24} />Debug{#if errors.lines > 0}<b class="count">{errors.lines > 99 ? '99+' : errors.lines}</b>{/if}
     </button>
-    <button aria-pressed={checks} onclick={() => (bench = checks ? undefined : 'check')}><Icon name="check" size={24} />Check</button>
+    <button aria-pressed={checks} onclick={() => (bench = checks ? undefined : checking)}><Icon name="check" size={24} />Check</button>
     <button aria-pressed={bench === 'compare'} onclick={() => flip('compare')}><Icon name="compare" size={24} />Compare</button>
     <button aria-pressed={bench === 'share'} onclick={() => flip('share')}><Icon name="share" size={24} />Share</button>
     {#if agent}
@@ -1549,196 +1550,214 @@
     {/if}
   </div>
 
-  <div class="middle">
-    {#if inspects && layered && usual}
-      <Tree pane={usual} {picks} point={(layer) => point(usual.id, layer ? { layer, pick: false } : undefined)} pick={(layer) => point(usual.id, { layer, pick: true })} close={() => layer(false)} />
+  <div class="stage" style:--below="{below}px">
+    {#if opened.all.length > 1}
+      <div class="tabs" role="navigation" aria-label="Tabs">
+        {#each opened.all as one, at (at)}
+          <span class:on={at === opened.at} {@attach (tab) => { if (at === opened.at) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}>
+            <button aria-current={at === opened.at ? 'page' : undefined} title={one} onclick={() => at !== opened.at && void turnTo({ all: opened.all, at })}>{called(one, opened.all)}</button>
+            <button class="icon small" aria-label="Close {called(one, opened.all)}" title="Close" onclick={() => closeTab(at)}><Icon name="close" size={14} /></button>
+          </span>
+        {/each}
+      </div>
     {/if}
-    <div class="stage" style:--below="{below}px">
-      {#if opened.all.length > 1}
-        <div class="tabs" role="navigation" aria-label="Tabs">
-          {#each opened.all as one, at (at)}
-            <span class:on={at === opened.at} {@attach (tab) => { if (at === opened.at) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}>
-              <button aria-current={at === opened.at ? 'page' : undefined} title={one} onclick={() => at !== opened.at && void turnTo({ all: opened.all, at })}>{called(one, opened.all)}</button>
-              <button class="icon small" aria-label="Close {called(one, opened.all)}" title="Close" onclick={() => closeTab(at)}><Icon name="close" size={14} /></button>
-            </span>
+    {#if over.length > 0}
+      <div class="over" role="group" aria-label="What changes how the pages look">
+        <span>Shown with</span>
+        {#each over as { name, stop } (name)}<button aria-label="Stop showing: {name}" title="Stop" onclick={stop}>{name}<Icon name="close" size={12} /></button>{/each}
+        {#if over.length > 1}<button class="all" onclick={asTheyAre}>Put it all back</button>{/if}
+      </div>
+    {/if}
+    <!-- What scrolls has to be within reach of the keys. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <main
+      class:focused={focus}
+      class:free={free && !focus}
+      class:panning
+      onwheelcapture={pinch}
+      data-stop={free && !focus ? '' : undefined}
+      tabindex={free && !focus ? 0 : undefined}
+      aria-label={free && !focus ? 'Canvas' : undefined}
+      onpointerdown={pan}
+      onpointermove={({ currentTarget, clientX, clientY }) => panning && currentTarget.scrollTo(panning.x - clientX, panning.y - clientY)}
+      onpointerup={() => (panning = undefined)}
+      onlostpointercapture={() => (panning = undefined)}
+      bind:offsetWidth={() => canvas.width, (width) => (canvas.width = width)} bind:offsetHeight={() => canvas.height, (height) => (canvas.height = height)} bind:clientWidth={inside}>
+      {#if browser === 'starting'}
+        <p class="none">Starting the browser…</p>
+      {:else if browser !== 'ready'}
+        <section class="none">
+          <p role="alert">{browser.failed}</p>
+          <button onclick={start}>Try again</button>
+        </section>
+      {:else if panes.length === 0}
+        <section class="none">
+          <h2>No panes</h2>
+          <p>Add as many as you need.</p>
+        </section>
+      {:else}
+        <div
+          class="panes"
+          class:row
+          class:free={free && !focus}
+          style:width={focus ? undefined : `${packed.width + 1}px`}
+          style:height={free && !focus ? `${packed.height}px` : undefined}
+          style:margin-inline-start={focus ? `${Math.max(0, Math.floor((canvas.width - (alight?.width ?? 0) * zoom) / 8) * 4)}px` : `${margin}px`}
+          {@attach follow}
+        >
+          {#each shown as pane, i (pane.id)}
+            <PaneView
+              at={free && !focus ? drawnAt(spots[i], zoom) : undefined}
+              put={(by, how) => put(pane.id, by, how)}
+              pane={alight ? { ...pane, width: alight.width, height: alight.height } : pane}
+              {zoom}
+              lies={held?.id === pane.id ? held.width : pane.width}
+              {turns}
+              resize={(width) => resize(pane.id, width)}
+              widen={(by) => resize(pane.id, (going?.id === pane.id ? going : pane).width + by)}
+              hold={(on) => (held = on ? { ...pane } : undefined)}
+              add={(width) => void add(ownSize(width, 900))}
+              look={() => void look()}
+              {pictures}
+              {together}
+              {sessions}
+              alone={focus === pane.id}
+              note={notes[pane.id]}
+              ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
+              elsewhere={elsewhere(pane.id)}
+              crashed={places[pane.id]?.crashed ?? false}
+              errors={wrongIn(pane.id)}
+              hear={() => hear(pane.id)}
+              wide={wide[pane.id] ?? 0}
+              keyboard={keyboards[pane.id]}
+              use={() => (used = pane.id)}
+              picked={used === pane.id}
+              answered={() => (ask = undefined)}
+              tip={tip?.pane === pane.id ? tip.text : ''}
+              change={(part) => change(pane.id, part)}
+              {aiming}
+              point={(at) => point(pane.id, at)}
+              pointed={pointed?.element.shapes?.find((shape) => shape.pane === pane.id)}
+              pointedName={pointed?.pane === pane.id ? pointed.element.name : undefined}
+              shape={picked?.shapes?.find((shape) => shape.pane === pane.id)}
+              marks={marks[pane.id]}
+              sight={SIGHTS[sight].drawn ? { kind: sight, strength: strength / 100 } : undefined}
+              laid={laid[pane.id]}
+              scrolled={scrolled[pane.id]}
+              focus={() => focusOn(pane.id)}
+              remove={() => void remove(pane.id)}
+              bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
+            />
           {/each}
         </div>
       {/if}
-      {#if over.length > 0}
-        <div class="over" role="group" aria-label="What changes how the pages look">
-          <span>Shown with</span>
-          {#each over as { name, stop } (name)}<button aria-label="Stop showing: {name}" title="Stop" onclick={stop}>{name}<Icon name="close" size={12} /></button>{/each}
-          {#if over.length > 1}<button class="all" onclick={asTheyAre}>Put it all back</button>{/if}
-        </div>
-      {/if}
-      <!-- What scrolls has to be within reach of the keys. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <main
-        class:focused={focus}
-        class:free={free && !focus}
-        class:panning
-        onwheelcapture={pinch}
-        data-stop={free && !focus ? '' : undefined}
-        tabindex={free && !focus ? 0 : undefined}
-        aria-label={free && !focus ? 'Canvas' : undefined}
-        onpointerdown={pan}
-        onpointermove={({ currentTarget, clientX, clientY }) => panning && currentTarget.scrollTo(panning.x - clientX, panning.y - clientY)}
-        onpointerup={() => (panning = undefined)}
-        onlostpointercapture={() => (panning = undefined)}
-        bind:offsetWidth={() => canvas.width, (width) => (canvas.width = width)} bind:offsetHeight={() => canvas.height, (height) => (canvas.height = height)} bind:clientWidth={inside}>
-        {#if browser === 'starting'}
-          <p class="none">Starting the browser…</p>
-        {:else if browser !== 'ready'}
-          <section class="none">
-            <p role="alert">{browser.failed}</p>
-            <button onclick={start}>Try again</button>
-          </section>
-        {:else if panes.length === 0}
-          <section class="none">
-            <h2>No panes</h2>
-            <p>Add as many as you need.</p>
-          </section>
-        {:else}
-          <div
-            class="panes"
-            class:row
-            class:free={free && !focus}
-            style:width={focus ? undefined : `${packed.width + 1}px`}
-            style:height={free && !focus ? `${packed.height}px` : undefined}
-            style:margin-inline-start={focus ? `${Math.max(0, Math.floor((canvas.width - (alight?.width ?? 0) * zoom) / 8) * 4)}px` : `${margin}px`}
-            {@attach follow}
-          >
-            {#each shown as pane, i (pane.id)}
-              <PaneView
-                at={free && !focus ? drawnAt(spots[i], zoom) : undefined}
-                put={(by, how) => put(pane.id, by, how)}
-                pane={alight ? { ...pane, width: alight.width, height: alight.height } : pane}
-                {zoom}
-                lies={held?.id === pane.id ? held.width : pane.width}
-                {turns}
-                resize={(width) => resize(pane.id, width)}
-                widen={(by) => resize(pane.id, (going?.id === pane.id ? going : pane).width + by)}
-                hold={(on) => (held = on ? { ...pane } : undefined)}
-                add={(width) => void add(ownSize(width, 900))}
-                look={() => void look()}
-                {pictures}
-                {together}
-                {sessions}
-                alone={focus === pane.id}
-                note={notes[pane.id]}
-                ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
-                elsewhere={elsewhere(pane.id)}
-                crashed={places[pane.id]?.crashed ?? false}
-                errors={wrongIn(pane.id)}
-                hear={() => hear(pane.id)}
-                wide={wide[pane.id] ?? 0}
-                keyboard={keyboards[pane.id]}
-                use={() => (used = pane.id)}
-                picked={used === pane.id}
-                answered={() => (ask = undefined)}
-                tip={tip?.pane === pane.id ? tip.text : ''}
-                change={(part) => change(pane.id, part)}
-                {aiming}
-                point={(at) => point(pane.id, at)}
-                pointed={pointed?.element.shapes?.find((shape) => shape.pane === pane.id)}
-                pointedName={pointed?.pane === pane.id ? pointed.element.name : undefined}
-                shape={picked?.shapes?.find((shape) => shape.pane === pane.id)}
-                marks={marks[pane.id]}
-                sight={SIGHTS[sight].drawn ? { kind: sight, strength: strength / 100 } : undefined}
-                laid={laid[pane.id]}
-                scrolled={scrolled[pane.id]}
-                focus={() => focusOn(pane.id)}
-                remove={() => void remove(pane.id)}
-                bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
-              />
+    </main>
+    <div class="docked" class:still={focus}>
+      <div class="dock" role="toolbar" aria-label="Canvas" bind:offsetHeight={dock}>
+        <button data-panes aria-expanded={menu !== undefined && menu !== 'add'} disabled={browser !== 'ready'} title="The panes there are, and sets of them" onclick={() => show('panes')}><Icon name="panes" size={16} /><span>Panes</span><span class="number" aria-hidden="true">{panes.length}</span></button>
+        {#if focus}
+          <button class="main" onclick={() => (focus = undefined)}>{panes.length === 1 ? 'Back to the canvas' : `Show all ${panes.length} panes`}</button>
+          <div class="group chips" role="group" aria-label="Focus on">
+            {#each panes as pane (pane.id)}
+              <button aria-pressed={pane.id === focus} onclick={() => focusOn(pane.id)}>{nameOf(pane)}</button>
             {/each}
           </div>
-        {/if}
-      </main>
-      <div class="docked" class:still={focus}>
-        <div class="dock" role="toolbar" aria-label="Canvas" bind:offsetHeight={dock}>
-          <button data-panes aria-expanded={menu !== undefined && menu !== 'add'} disabled={browser !== 'ready'} title="The panes there are, and sets of them" onclick={() => show('panes')}><Icon name="panes" size={16} /><span>Panes</span><span class="number" aria-hidden="true">{panes.length}</span></button>
-          {#if focus}
-            <button class="main" onclick={() => (focus = undefined)}>{panes.length === 1 ? 'Back to the canvas' : `Show all ${panes.length} panes`}</button>
-            <div class="group chips" role="group" aria-label="Focus on">
-              {#each panes as pane (pane.id)}
-                <button aria-pressed={pane.id === focus} onclick={() => focusOn(pane.id)}>{nameOf(pane)}</button>
-              {/each}
-            </div>
-            <div class="group" role="group" aria-label="Its size">
-              <button aria-pressed={!keeps} onclick={() => (keeps = false)}>Fill</button>
-              <button aria-pressed={keeps} onclick={() => (keeps = true)}>Its own width</button>
-            </div>
-            {#if alight}<span class="number">{alight.width} × {alight.height}</span>{/if}
-          {:else}
-            <button class="icon" data-panes aria-label="Add a pane" title="Add a pane" aria-expanded={menu === 'add'} disabled={browser !== 'ready'} onclick={() => show('add')}><Icon name="plus" /></button>
-            <i></i>
-            <div class="group" role="group" aria-label="Layout">
-              <button aria-label="Wrap" title="Beside and under each other" aria-pressed={!layout} onclick={() => (layout = '')}><Icon name="wrap" size={16} /><span>Wrap</span></button>
-              <button aria-label="Row" title="All in one row" aria-pressed={row} onclick={() => (layout = 'row')}><Icon name="row" size={16} /><span>Row</span></button>
-              <button aria-label="Free" title="Each pane is wherever you put it" aria-pressed={free} onclick={loosen}><Icon name="free" size={16} /><span>Free</span></button>
-            </div>
-            {#if free}<button title="Puts them beside and under each other again" onclick={tidy}>Tidy up</button>{/if}
-            <i></i>
-            <div class="zoom" role="group" aria-label="Zoom">
-              <button class="icon" aria-label="Smaller" title="Smaller" disabled={zoom <= LEAST} onclick={() => (chosen = step(zoom, false))}><Icon name="minus" size={16} /></button>
-              <output class="number">{Math.round(zoom * 100)}%</output>
-              <button class="icon" aria-label="Larger" title="Larger" disabled={zoom >= MOST} onclick={() => (chosen = step(zoom, true))}><Icon name="plus" size={16} /></button>
-              <button aria-pressed={!chosen} title="As large as shows them all" onclick={() => (chosen = undefined)}>Fit</button>
-            </div>
-          {/if}
+          <div class="group" role="group" aria-label="Its size">
+            <button aria-pressed={!keeps} onclick={() => (keeps = false)}>Fill</button>
+            <button aria-pressed={keeps} onclick={() => (keeps = true)}>Its own width</button>
+          </div>
+          {#if alight}<span class="number">{alight.width} × {alight.height}</span>{/if}
+        {:else}
+          <button class="icon" data-panes aria-label="Add a pane" title="Add a pane" aria-expanded={menu === 'add'} disabled={browser !== 'ready'} onclick={() => show('add')}><Icon name="plus" /></button>
           <i></i>
-          <label title="What you do in one pane is done in all of them"><input type="checkbox" aria-label="Move together" bind:checked={together} /> <span>Move together</span></label>
-        </div>
+          <div class="group" role="group" aria-label="Layout">
+            <button aria-label="Wrap" title="Beside and under each other" aria-pressed={!layout} onclick={() => (layout = '')}><Icon name="wrap" size={16} /><span>Wrap</span></button>
+            <button aria-label="Row" title="All in one row" aria-pressed={row} onclick={() => (layout = 'row')}><Icon name="row" size={16} /><span>Row</span></button>
+            <button aria-label="Free" title="Each pane is wherever you put it" aria-pressed={free} onclick={loosen}><Icon name="free" size={16} /><span>Free</span></button>
+          </div>
+          {#if free}<button title="Puts them beside and under each other again" onclick={tidy}>Tidy up</button>{/if}
+          <i></i>
+          <div class="zoom" role="group" aria-label="Zoom">
+            <button class="icon" aria-label="Smaller" title="Smaller" disabled={zoom <= LEAST} onclick={() => (chosen = step(zoom, false))}><Icon name="minus" size={16} /></button>
+            <output class="number">{Math.round(zoom * 100)}%</output>
+            <button class="icon" aria-label="Larger" title="Larger" disabled={zoom >= MOST} onclick={() => (chosen = step(zoom, true))}><Icon name="plus" size={16} /></button>
+            <button aria-pressed={!chosen} title="As large as shows them all" onclick={() => (chosen = undefined)}>Fit</button>
+          </div>
+        {/if}
+        <i></i>
+        <label title="What you do in one pane is done in all of them"><input type="checkbox" aria-label="Move together" bind:checked={together} /> <span>Move together</span></label>
       </div>
-      {#if menu}
-        <PanesMenu
-          part={focus ? 'panes' : menu}
-          turn={focus ? undefined : (to) => {
-            menu = to
-            if (to === 'add') void look()
-          }}
-          close={() => (menu = undefined)}
-        >
-          {#if menu === 'panes' || focus}
-            <PaneList {panes} {used} {focus} state={standing} {pick} {focusOn} remove={(id) => void remove(id)} />
-          {:else if menu === 'add'}
-            <AddMenu
-              add={(wanted) => void add(wanted)}
-              turns={turns.map(({ width }) => width)}
-              open={settled !== '' || turns.length > 0}
-              keepOne={used && panes.length > 1 ? keepOne : undefined}
-            />
-          {:else}
-            <Sets
-              {sets}
-              changed={(all) => {
-                sets = all
-                void choices() // One of them may be what the app starts with.
-              }}
-              last={lastSet}
-              {layout}
-              at={place?.address ?? ''}
-              count={panes.length}
-              use={(name) => void useSet(name)}
-              pass={passSet}
-              bring={takeSets}
-              saved={(name) => {
-                lastSet = name.trim()
-                menu = undefined
-                say(`Saved as ${name.trim()}.`)
-              }}
-            />
-          {/if}
-        </PanesMenu>
-      {/if}
     </div>
-    {#if inspects}
-      <Inspector panes={shown} {used} element={picked} {picks} held={posed} hold={(as) => attempt(pose(as))} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {taking} {take} {pick} show={(id, layer) => point(id, { layer, pick: true })} apart={() => (bench = 'Depth')} at={place?.address ?? ''} {showNoted} {visit} close={() => inspect(false)} />
+    {#if menu}
+      <PanesMenu
+        part={focus ? 'panes' : menu}
+        turn={focus ? undefined : (to) => {
+          menu = to
+          if (to === 'add') void look()
+        }}
+        close={() => (menu = undefined)}
+      >
+        {#if menu === 'panes' || focus}
+          <PaneList {panes} {used} {focus} state={standing} {pick} {focusOn} remove={(id) => void remove(id)} />
+        {:else if menu === 'add'}
+          <AddMenu
+            add={(wanted) => void add(wanted)}
+            turns={turns.map(({ width }) => width)}
+            open={settled !== '' || turns.length > 0}
+            keepOne={used && panes.length > 1 ? keepOne : undefined}
+          />
+        {:else}
+          <Sets
+            {sets}
+            changed={(all) => {
+              sets = all
+              void choices() // One of them may be what the app starts with.
+            }}
+            last={lastSet}
+            {layout}
+            at={place?.address ?? ''}
+            count={panes.length}
+            use={(name) => void useSet(name)}
+            pass={passSet}
+            bring={takeSets}
+            saved={(name) => {
+              lastSet = name.trim()
+              menu = undefined
+              say(`Saved as ${name.trim()}.`)
+            }}
+          />
+        {/if}
+      </PanesMenu>
     {/if}
   </div>
 
-  {#if bench === 'Console'}
+  {#if inspects}
+    <Build
+      part={building}
+      turn={build}
+      panes={shown}
+      {used}
+      element={picked}
+      {picks}
+      held={posed}
+      hold={(as) => attempt(pose(as))}
+      {changes}
+      {saves}
+      {attempt}
+      {aiming}
+      {aim}
+      {taking}
+      {take}
+      {pick}
+      show={(id, layer) => point(id, { layer, pick: true })}
+      point={(id, layer) => point(id, layer ? { layer, pick: false } : undefined)}
+      apart={() => checkTabs.turn('Depth')}
+      at={place?.address ?? ''}
+      {showNoted}
+      {visit}
+      close={() => (bench = undefined)}
+    />
+  {:else if bench === 'Console'}
     <Console {panes} {focus} {lines} bind:only={heard} {tabs} {pick} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'Network'}
     <Network {panes} {tabs} {pick} close={() => (bench = undefined)} />
@@ -1748,9 +1767,10 @@
     <Stored pane={usual} {tabs} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'Source'}
     <Source pane={usual} at="{places[usual?.id ?? 0]?.address} {places[usual?.id ?? 0]?.loading}" {tabs} close={() => (bench = undefined)} />
-  {:else if bench === 'check'}
+  {:else if bench === 'Found' || bench === 'View' || bench === 'Outline'}
     <Check
       bind:this={check}
+      part={bench}
       panes={shown}
       pane={usual}
       at={shown.map(({ id }) => `${places[id]?.address} ${places[id]?.loading}`).join(' ')}
@@ -1775,13 +1795,13 @@
     <Depth pane={usual} at={usual ? `${places[usual.id]?.address} ${places[usual.id]?.loading}` : ''} tabs={checkTabs} show={showIn} close={() => (bench = undefined)} />
   {:else if bench === 'Flashing'}
     <Flashing pane={usual} at={usual ? (places[usual.id]?.address ?? '') : ''} tabs={checkTabs} show={showIn} {attempt} close={() => (bench = undefined)} />
-  {:else if bench === 'Many pages'}
+  {:else if bench === 'Site'}
     <Site
       panes={shown}
       address={usual ? (places[usual.id]?.address ?? '') : ''}
       tabs={checkTabs}
       open={(address) => {
-        bench = 'check'
+        checkTabs.turn('Found')
         attempt(Panes.Open(address))
       }}
       {say}
@@ -1791,7 +1811,7 @@
   {:else if bench === 'compare'}
     <Compare panes={shown} pane={usual} {pick} {earlier} turn={(to) => (earlier = to)} {laid} {lay} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'share'}
-    <Share pane={usual} part={sharing} turn={(part) => (sharing = part)} element={pickedIn(usual?.id)} copy={(element) => usual && attempt(copyShot(usual.id, element))} mark={(element) => usual && attempt(markShot(usual.id, element))} recording={recording !== undefined} record={(id) => attempt(record(id))} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} visit={(where) => void arrive(() => Panes.Open(where), false)} {attempt} close={() => (bench = undefined)} />
+    <Share pane={usual} part={sharing} turn={(part) => (sharing = part)} element={pickedIn(usual?.id)} {aiming} {aim} copy={(element) => usual && attempt(copyShot(usual.id, element))} mark={(element) => usual && attempt(markShot(usual.id, element))} recording={recording !== undefined} record={(id) => attempt(record(id))} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} visit={(where) => void arrive(() => Panes.Open(where), false)} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'DevTools' && browser === 'ready'}
     <Tools
       panes={shown}
@@ -1848,8 +1868,7 @@
     grid-template: 0 auto minmax(0, 1fr) 0 0 / 0 minmax(0, 1fr) 0;
   }
 
-  .bare > :global(:not(.middle, .notices, .back, dialog)),
-  .bare .middle > :global(:not(.stage)),
+  .bare > :global(:not(.stage, .notices, .back, dialog)),
   .bare .stage > :global(:not(main)) {
     display: none;
   }
@@ -2093,20 +2112,14 @@
     margin-inline-start: auto;
   }
 
-  .middle {
-    display: flex;
-    grid-column: 2;
-    grid-row: 3;
-    min-width: 0;
-    min-height: 0;
-  }
-
   .stage {
     position: relative;
     display: flex;
-    flex: 1;
+    grid-column: 2;
+    grid-row: 3;
     flex-direction: column;
     min-width: 0;
+    min-height: 0;
   }
 
   .tabs {

@@ -10,11 +10,11 @@ export interface Left {
   focus?: number
   alone: number[]
   together: boolean
-  /** What the tray showed. */
+  /** What the panel showed. */
   bench?: Bench
 }
 
-export const BENCHES = ['Console', 'Network', 'Speed', 'Stored', 'Source', 'agent', 'DevTools', 'share', 'check', 'compare', 'Depth', 'Flashing', 'Many pages'] as const
+export const BENCHES = ['Console', 'Network', 'Speed', 'Stored', 'Source', 'agent', 'DevTools', 'share', 'Found', 'View', 'Outline', 'Site', 'Depth', 'Flashing', 'compare'] as const
 export type Bench = (typeof BENCHES)[number]
 
 const KEPT = 'left'

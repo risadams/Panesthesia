@@ -8,6 +8,9 @@
     pane: Pane
     /** What is picked, if it shows in that pane. */
     element?: string
+    /** Whether the next press in a pane picks another. */
+    aiming: boolean
+    aim: (on: boolean) => void
     /** Whether a picture is being taken. */
     picturing: boolean
     /** Saves a picture of a pane's whole page, or of every pane's. */
@@ -20,7 +23,7 @@
     record: (id?: number) => void
   }
 
-  const { pane, element, picturing, picture, copy, mark, recording, record }: Props = $props()
+  const { pane, element, aiming, aim, picturing, picture, copy, mark, recording, record }: Props = $props()
 </script>
 
 <div class="all">
@@ -34,8 +37,9 @@
   </section>
   <section aria-labelledby="element">
     <h3 id="element">The picked element</h3>
-    <p>{#if element}<code>{element}</code>, all of it.{:else}Pick one in Build, and it can be copied by itself.{/if}</p>
+    <p>{#if element}<code>{element}</code>, all of it.{:else if aiming}Press anything in a pane.{:else}Any part of the page, by itself.{/if}</p>
     <div class="does">
+      <button aria-pressed={aiming} onclick={() => aim(!aiming)}>{element ? 'Pick another' : 'Pick one'}</button>
       <button disabled={picturing || !element} onclick={() => copy(true)}>Copy</button>
       <button disabled={picturing || !element} onclick={() => mark(true)}>Mark it first</button>
     </div>

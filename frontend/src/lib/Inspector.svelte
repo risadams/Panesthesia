@@ -1,14 +1,10 @@
 <script lang="ts">
-  import { Clipboard } from '@wailsio/runtime'
   import { Service as Panes, type Changed, type Element, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import { untrack } from 'svelte'
-  import Colours from './Colours.svelte'
   import { nameOf } from './devices'
   import Heard from './Heard.svelte'
-  import Icon from './Icon.svelte'
   import OwnRule from './OwnRule.svelte'
-  import Notes from './Notes.svelte'
-  import { countOf, cssOf, differences, POSES, telling } from './inspect'
+  import { differences, POSES, telling } from './inspect'
   import Over from './Over.svelte'
   import Rules from './Rules.svelte'
 
@@ -30,29 +26,16 @@
     saves: number
     /** Does something, and says so if it fails. */
     attempt: (work: Promise<unknown>) => void
-    /** Whether the page's elements are shown as a tree. */
-    layered: boolean
-    layer: (on: boolean) => void
     /** Whether the next press in a pane picks. */
     aiming: boolean
-    aim: (on: boolean) => void
-    /** Which colour the next press takes, if it takes one. */
-    taking: number | undefined
-    take: (which: number | undefined) => void
     pick: (id: number) => void
     /** Picks an element of a pane by its number. */
     show: (id: number, layer: number) => void
     /** Shows the pane's page pulled apart. */
     apart: () => void
-    /** The address of the page that is open. */
-    at: string
-    /** Picks what a note is about. */
-    showNoted: (note: number) => Promise<unknown>
-    visit: (address: string) => void
-    close: () => void
   }
 
-  const { panes, used, element, picks, held, hold, changes, saves, attempt, layered, layer, aiming, aim, taking, take, pick, show, apart, at, showNoted, visit, close }: Props = $props()
+  const { panes, used, element, picks, held, hold, changes, saves, attempt, aiming, pick, show, apart }: Props = $props()
 
   const PROBLEMS: Record<string, string> = {
     missing: 'Not in this pane',
@@ -81,18 +64,6 @@
   // How it looks says when its rules may be others. Where it is doesn't.
   const stamp = $derived(`${element?.name} ${element?.path?.join()} ${shape?.styles?.map(({ value }) => value).join()}`)
 
-  const css = $derived(cssOf(changes))
-  let copied = $state('')
-  async function copy() {
-    await Clipboard.SetText(css)
-    copied = css
-  }
-  // They are put back on other panes too, and the rules here are read again.
-  let undone = $state(0)
-  async function revert(id: number) {
-    await Panes.Revert(id)
-    undone++
-  }
   // The words of what is picked, unless it has none of its own. What it says is changed once the field is
   // left, in every pane.
   let words = $state<string>()
@@ -120,32 +91,9 @@
   const inner = (whole: number, scale: number, from: number, to: number) => round(whole / scale - from - to)
 </script>
 
-<aside aria-label="Inspector">
-  <header>
-    <h2>Inspector</h2>
-    <button aria-pressed={aiming && taking === undefined} onclick={() => aim(!aiming || taking !== undefined)}><Icon name="pick" size={16} />Pick an element</button>
-    {#if !layered}<button onclick={() => layer(true)}>Layers</button>{/if}
-    <button class="icon" aria-label="Close the inspector" title="Close" onclick={close}><Icon name="close" /></button>
-  </header>
-  {#if changes.length > 0}
-    <section aria-label="Changes">
-      <h3>{countOf(changes)}</h3>
-      <p>In the panes only, until you undo it. No file is changed.</p>
-      {#each changes as { id, kind, file, line, selector, missing, to, around } (id)}
-        <div class="change">
-          <code title={kind === 'words' ? `The words of ${selector}` : kind === 'own' ? [...(around ?? []), 'A rule of yours'].join(', ') : `${file}${line ? `:${line}` : ''}`}>{kind === 'words' ? `“${to}”` : selector}</code>
-          {#if missing?.length}<span class="wrong">{missing.length === panes.length ? "This page doesn't have it" : `Not in ${missing.map((pane) => paneOf(pane)?.width).join(', ')}`}</span>{/if}
-          <button aria-label="Undo the change to {selector}" onclick={() => attempt(revert(id))}>Undo</button>
-        </div>
-      {/each}
-      <div class="all">
-        <button onclick={() => attempt(copy())}>{copied === css ? 'Copied' : 'Copy the CSS'}</button>
-        {#if changes.length > 1}<button onclick={() => attempt(revert(0))}>Undo all</button>{/if}
-      </div>
-    </section>
-  {/if}
+<div class="all">
   {#if !element?.name}
-    <p>{aiming && taking === undefined ? 'Press anything in a pane, and it is found in the others too.' : 'Nothing is picked.'}</p>
+    <p>{aiming ? 'Press anything in a pane, and it is found in the others too.' : 'Nothing is picked.'}</p>
     {#if element && shapes[0]?.problem}<p class="wrong">{PROBLEMS[shapes[0].problem]}, so it can't be picked.</p>{/if}
   {:else}
     <section>
@@ -195,13 +143,13 @@
     {#if shape}
       {@const { pane, box } = shape}
       <Over {pane} stamp="{stamp} {box.x} {box.y} {box.width} {box.height}" show={(layer) => show(pane, layer)} {apart} />
-      <Heard {pane} stamp="{stamp} {undone} {saves}" />
+      <Heard {pane} stamp="{stamp} {saves}" />
     {/if}
 
     {#if shape}
       <section aria-label="Its CSS">
         <h3>Its CSS <span class="number">{paneOf(shape.pane)?.width}</span></h3>
-        <Rules pane={shape.pane} stamp="{stamp} {held.join()} {undone} {saves} {ruled}" {attempt} />
+        <Rules pane={shape.pane} stamp="{stamp} {held.join()} {saves} {ruled}" {attempt} />
       </section>
     {/if}
 
@@ -248,53 +196,17 @@
     {/if}
   {/if}
   {#if panes.length > 0}<OwnRule pane={shape?.pane ?? (panes.find(({ id }) => id === used) ?? panes[0]).id} name={element?.name ?? ''} {attempt} added={() => ruled++} />{/if}
-  <Notes pane={shape?.pane} name={element?.name ?? ''} {at} show={showNoted} {visit} {attempt} />
-  <Colours {taking} {take} {attempt} />
-</aside>
+</div>
 
 <style>
-  aside {
-    flex: none;
-    box-sizing: border-box;
-    width: 340px;
+  .all {
+    flex: 1;
+    min-height: 0;
     overflow: auto;
-    border-inline-start: 1px solid var(--line);
-    background: var(--warm);
     user-select: text;
   }
 
-  header {
-    position: sticky;
-    z-index: 1;
-    inset-block-start: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 48px;
-    padding-inline: 16px 8px;
-    border-block-end: 1px solid var(--line);
-    background: var(--warm);
-  }
-
-  h2 {
-    flex: 1;
-    font-size: 18px;
-    line-height: 24px;
-  }
-
-  header button:not(.icon) {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding-inline: 10px;
-  }
-
-  header [aria-pressed='true'] {
-    background: var(--ink);
-    color: var(--paper);
-  }
-
-  aside > p {
+  .all > p {
     padding: 12px 16px 0;
   }
 
@@ -311,27 +223,6 @@
     margin: 0;
     font: 500 15px/22px var(--code);
     overflow-wrap: anywhere;
-  }
-
-  .change,
-  .all {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    margin-block-start: 6px;
-  }
-
-  .change code {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .change .wrong {
-    font-size: var(--small);
   }
 
   .path {

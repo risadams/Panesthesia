@@ -28,8 +28,8 @@
   }
 </script>
 
-<section aria-label="Colours">
-  <h3>Colours</h3>
+<section>
+  <p>Take a colour from a pane, or two for their contrast.</p>
   {#each NAMES as name, which (which)}
     {@const colour = all[which]}
     <div class="one">
@@ -52,12 +52,7 @@
 
 <style>
   section {
-    padding: 12px 16px;
-    border-block-end: 1px solid var(--line);
-  }
-
-  h3 {
-    margin-block-end: 6px;
+    padding: 12px 20px;
   }
 
   .one {
@@ -109,7 +104,7 @@
     font: 400 12px/20px var(--code);
   }
 
-  p {
+  .one ~ p {
     margin-block-start: 8px;
   }
 

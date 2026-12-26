@@ -152,16 +152,16 @@ test('the bench is as tall as it was dragged, and leaves room for the panes', as
   await expect.poll(tall).toBe(before - 100)
   await edge.press('ArrowUp')
   await expect.poll(tall).toBe(before - 80)
-  // The other one is as tall, and so is either after a reload.
+  // So are its other parts, after a reload too.
   await page.reload()
-  await page.getByRole('button', { name: 'Agent', exact: true }).click()
-  expect((await page.getByRole('region', { name: 'Agent' }).boundingBox())!.height).toBe(before - 80)
+  await page.getByRole('button', { name: 'Network', exact: true }).click()
+  expect((await page.getByRole('region', { name: 'Network' }).boundingBox())!.height).toBe(before - 80)
   for (let i = 0; i < 40; i++) await edge.press('ArrowUp')
   expect((await page.locator('main').boundingBox())!.height).toBeGreaterThan(100)
   await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 1 })
 })
 
-test('the tray is pinned to the right, is as wide as it was dragged, and stays there', async ({ page, open }) => {
+test('the panel is pinned to the right, is as wide as it was dragged, and stays there', async ({ page, open }) => {
   await open(answers)
   await page.getByRole('button', { name: /^Debug/ }).click()
   const bench = page.getByRole('region', { name: 'Console' })
@@ -187,18 +187,42 @@ test('the tray is pinned to the right, is as wide as it was dragged, and stays t
   await edge.press('ArrowLeft')
   await expect.poll(async () => (await box()).width).toBe(before - 40)
 
-  // So are the others, and all of them after a reload.
+  // So is each of its parts, and after a reload.
   await page.reload()
-  await page.getByRole('button', { name: 'Agent', exact: true }).click()
-  expect((await page.getByRole('region', { name: 'Agent' }).boundingBox())!.width).toBe(before - 40)
+  await page.getByRole('button', { name: 'Network', exact: true }).click()
+  expect((await page.getByRole('region', { name: 'Network' }).boundingBox())!.width).toBe(before - 40)
   for (let i = 0; i < 60; i++) await edge.press('ArrowLeft')
   expect((await canvas()).width).toBeGreaterThan(300)
   await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 1 })
 
   // At the bottom it is as tall as before.
   await page.keyboard.press('Control+k')
-  await page.keyboard.type('pin the tray')
+  await page.keyboard.type('pin debug')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('separator', { name: 'Height' })).toBeVisible()
-  expect((await page.getByRole('region', { name: 'Agent' }).boundingBox())!.height).toBe(tall)
+  expect((await page.getByRole('region', { name: 'Network' }).boundingBox())!.height).toBe(tall)
+})
+
+test('each tool opens where it was pinned, and at the bottom if there is no room beside the panes', async ({ page, open }) => {
+  await open(answers)
+  const [wide, tall] = ['Width', 'Height'].map((name) => page.getByRole('separator', { name }))
+  const rail = page.getByRole('navigation', { name: 'Tools' })
+  await rail.getByRole('button', { name: /^Debug/ }).click()
+  await expect(tall).toBeVisible()
+  await rail.getByRole('button', { name: 'Compare' }).click()
+  await expect(wide).toBeVisible()
+  await page.getByRole('button', { name: 'Pin to the bottom' }).click()
+  await expect(tall).toBeVisible()
+  await rail.getByRole('button', { name: 'Share' }).click()
+  await expect(wide).toBeVisible()
+
+  const before = page.viewportSize()!
+  await page.setViewportSize({ width: 720, height: 700 })
+  await expect(tall).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Pin to/ })).toHaveCount(0)
+  await page.setViewportSize(before)
+  await expect(wide).toBeVisible()
+  await page.reload()
+  await rail.getByRole('button', { name: 'Compare' }).click()
+  await expect(tall).toBeVisible()
 })

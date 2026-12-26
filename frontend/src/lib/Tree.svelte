@@ -2,8 +2,6 @@
   import { Events } from '@wailsio/runtime'
   import { tick, untrack } from 'svelte'
   import { Service as Panes, type Layer, type Layers, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
-  import { nameOf } from './devices'
-  import Icon from './Icon.svelte'
   import { newestOnly } from './input'
 
   interface Props {
@@ -14,10 +12,9 @@
     /** Shows where an element is, or nothing. */
     point: (layer: number | undefined) => void
     pick: (layer: number) => void
-    close: () => void
   }
 
-  const { pane, picks, point, pick, close }: Props = $props()
+  const { pane, picks, point, pick }: Props = $props()
 
   let layers = $state.raw<Layers>({ rows: [], left: 0 })
   const rows = $derived(layers.rows ?? [])
@@ -85,82 +82,46 @@
   }
 </script>
 
-<aside aria-label="Layers">
-  <header>
-    <h2>Layers</h2>
-    <span class="number" title={nameOf(pane)}>{pane.width}</span>
-    <button class="icon small" aria-label="Close the layers" title="Close" onclick={close}><Icon name="close" size={14} /></button>
-  </header>
-  <div role="tree" aria-label="The elements of the page" tabindex="-1" bind:this={list} onpointerleave={() => point(undefined)}>
-    {#each rows as row, at (row.id)}
-      <div
-        class="row"
-        class:hidden={row.hidden}
-        role="treeitem"
-        aria-level={row.depth + 1}
-        aria-expanded={row.kids ? row.open : undefined}
-        aria-selected={row.picked}
-        tabindex={row.id === stop ? 0 : -1}
-        style:padding-inline-start="{8 + Math.min(row.depth, 14) * 12}px"
-        title={row.hidden ? 'Not shown on the page' : undefined}
-        onclick={() => {
-          on = row.id
-          pick(row.id)
+<div role="tree" aria-label="The elements of the page" tabindex="-1" bind:this={list} onpointerleave={() => point(undefined)}>
+  {#each rows as row, at (row.id)}
+    <div
+      class="row"
+      class:hidden={row.hidden}
+      role="treeitem"
+      aria-level={row.depth + 1}
+      aria-expanded={row.kids ? row.open : undefined}
+      aria-selected={row.picked}
+      tabindex={row.id === stop ? 0 : -1}
+      style:padding-inline-start="{8 + Math.min(row.depth, 14) * 12}px"
+      title={row.hidden ? 'Not shown on the page' : undefined}
+      onclick={() => {
+        on = row.id
+        pick(row.id)
+      }}
+      ondblclick={() => row.kids && void flip(row)}
+      onpointerenter={() => point(row.id)}
+      onkeydown={(event) => keys(event, row, at)}
+    >
+      <!-- The keys open it with an arrow. -->
+      <span
+        class="turn"
+        class:open={row.open}
+        aria-hidden="true"
+        onclick={(event) => {
+          event.stopPropagation()
+          if (row.kids) void flip(row)
         }}
-        ondblclick={() => row.kids && void flip(row)}
-        onpointerenter={() => point(row.id)}
-        onkeydown={(event) => keys(event, row, at)}
-      >
-        <!-- The keys open it with an arrow. -->
-        <span
-          class="turn"
-          class:open={row.open}
-          aria-hidden="true"
-          onclick={(event) => {
-            event.stopPropagation()
-            if (row.kids) void flip(row)
-          }}
-          ondblclick={(event) => event.stopPropagation()}>{row.kids ? '›' : ''}</span
-        ><b>{row.tag}</b><i>{row.name}</i>
-        <span class="text">{row.text}</span>
-      </div>
-    {:else}
-      <p>No page is open.</p>
-    {/each}
-    {#if layers.left > 0}<p>{layers.left} more. Close a part to see them.</p>{/if}
-  </div>
-</aside>
+        ondblclick={(event) => event.stopPropagation()}>{row.kids ? '›' : ''}</span
+      ><b>{row.tag}</b><i>{row.name}</i>
+      <span class="text">{row.text}</span>
+    </div>
+  {:else}
+    <p>No page is open.</p>
+  {/each}
+  {#if layers.left > 0}<p>{layers.left} more. Close a part to see them.</p>{/if}
+</div>
 
 <style>
-  aside {
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    box-sizing: border-box;
-    width: 264px;
-    border-inline-end: 1px solid var(--line);
-    background: var(--warm);
-  }
-
-  header {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 8px;
-    height: 48px;
-    padding-inline: 16px 8px;
-    border-block-end: 1px solid var(--line);
-  }
-
-  h2 {
-    font-size: 18px;
-    line-height: 24px;
-  }
-
-  header button {
-    margin-inline-start: auto;
-  }
-
   [role='tree'] {
     flex: 1;
     min-height: 0;

@@ -16,7 +16,7 @@ Press **Build** in the rail, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>, a
 - **In every pane:** how large it is at each width, or why it isn't there.
 - **What differs:** the styles that aren't the same in all of them, and which panes have which. This is often all you need.
 
-**Layers**, on the left, is the page as a tree. Use it for what you can't reach with the pointer, such as something behind something else. Arrow keys open and close its parts.
+**Layers**, beside **Element** at the top of the panel, is the page as a tree. Use it for what you can't reach with the pointer, such as something behind something else. Arrow keys open and close its parts.
 
 ## Hold a state
 
@@ -34,7 +34,7 @@ Everything here happens in every pane at once:
 
 Two more things to try:
 
-- **A rule of your own**, at the end of the inspector, takes a selector, the widths it holds between if you give any, and its lines. It counts after your site's own rules.
+- **A rule of your own**, at the end of Element, takes a selector, the widths it holds between if you give any, and its lines. It counts after your site's own rules.
 - **Its words**, under the element's name, changes what the element says, in every pane that has it. See what a long German word or a longer name does to the layout. An element with other elements between its words has no field, so pick the words themselves.
 
 A line that's struck out is overruled by another. One marked as wrong is something the browser doesn't understand.
@@ -57,6 +57,6 @@ The colour is what the pane shows at that spot. The edges of letters are softene
 
 ## Keep it
 
-No file is changed. **Copy the CSS** gives you all your changes, each with its media query, to paste into your source. Changed words are in it as a comment, since they belong in the page. **Undo** takes one back.
+No file is changed. **Changes**, at the top of the panel, lists them with their number. **Copy the CSS** gives you all of them, each with its media query, to paste into your source. Changed words are in it as a comment, since they belong in the page. **Undo** takes one back.
 
 Your changes survive a reload, and the next launch. If you change a rule in your own file, the file wins, and the change is no longer applied.

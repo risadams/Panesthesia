@@ -1,34 +1,50 @@
+<!-- The one panel that every tool opens in, at the right or at the bottom. -->
 <script module lang="ts">
-  /** Other benches that take the place of this one. */
+  import { innerHeight, innerWidth } from 'svelte/reactivity/window'
+
+  /** The parts of a tool, which take the place of each other. */
   export interface Tabs {
+    tool: string
     label: string
     names: string[]
+    /** The one that shows, if the title isn't its name. */
+    on?: string
+    /** How many of something each has, if it's worth saying. */
+    counts?: Record<string, number>
     turn: (to: string) => void
   }
 
   // The least of it that is of use, and what the rest of the window needs: above it, or beside it.
-  const TALL = { least: 160, rest: 300, kept: 'bench' }
-  const WIDE = { least: 352, rest: 72 + 360, kept: 'bench-width' }
-  const SIDE = 'bench-side'
+  const TALL = { least: 160, rest: 300 }
+  const WIDE = { least: 352, rest: 72 + 360 }
+  // Its lists are wide.
+  const LOW = 'Debug'
 
-  // It is where it was left and as large as it was left there, whatever it shows.
-  let side = $state(localStorage.getItem(SIDE) === 'right' ? 'right' : 'bottom')
-  const wanted = $state({ bottom: Number(localStorage.getItem(TALL.kept)) || 0, right: Number(localStorage.getItem(WIDE.kept)) || 0 })
-
-  export const tray = $state({
-    /** How much of the window's width the panels beside the panes take. */
-    beside: 0,
-  })
-  export const atRight = () => side === 'right'
-  export function pin(to: 'bottom' | 'right') {
-    side = to
-    localStorage.setItem(SIDE, to)
+  type Side = 'bottom' | 'right'
+  /** Where each tool was left, and as large as it was left there. */
+  type Kept = Record<string, { side?: Side; bottom?: number; right?: number }>
+  const KEPT = 'panel'
+  function read(): Kept {
+    try {
+      return Object(JSON.parse(localStorage.getItem(KEPT) ?? '{}'))
+    } catch {
+      return {} // It is as good as none.
+    }
   }
+  const kept = $state(read())
+  function keep(tool: string, what: Kept[string]) {
+    kept[tool] = { ...kept[tool], ...what }
+    localStorage.setItem(KEPT, JSON.stringify(kept))
+  }
+
+  /** Whether there is no room for it beside the panes, wherever it was pinned. */
+  export const cramped = () => (innerWidth.current ?? Infinity) < WIDE.least + WIDE.rest
+  export const atRight = (tool: string) => !cramped() && (kept[tool]?.side ?? (tool === LOW ? 'bottom' : 'right')) === 'right'
+  export const pin = (tool: string, side: Side) => keep(tool, { side })
 </script>
 
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { innerHeight, innerWidth } from 'svelte/reactivity/window'
   import Icon from './Icon.svelte'
 
   interface Props {
@@ -38,22 +54,24 @@
     tabs?: Tabs
     /** What can be done to it, at the other end. */
     controls?: Snippet
+    /** The one thing it is mostly for, beside its name. */
+    lead?: Snippet
     children: Snippet
     close: () => void
   }
 
-  const { title, about, tabs, controls, children, close }: Props = $props()
+  const { title, about, tabs, controls, lead, children, close }: Props = $props()
 
-  const right = $derived(atRight())
+  const tool = $derived(tabs?.tool ?? title)
+  const right = $derived(atRight(tool))
   const limits = $derived(right ? WIDE : TALL)
   const span = $derived((right ? innerWidth.current : innerHeight.current) ?? 0)
-  const most = $derived(Math.max(limits.least, span - limits.rest - (right ? tray.beside : 0)))
-  const size = $derived(Math.min(most, wanted[right ? 'right' : 'bottom'] || (right ? Math.min(640, span * 0.4) : Math.min(380, span * 0.45))))
+  const most = $derived(Math.max(limits.least, span - limits.rest))
+  const usual = $derived(right ? (tool === LOW ? Math.min(640, span * 0.4) : 400) : Math.min(380, span * 0.45))
+  const size = $derived(Math.min(most, Number(kept[tool]?.[right ? 'right' : 'bottom']) || usual))
 
   function resize(to: number) {
-    const now = Math.round(Math.min(most, Math.max(limits.least, to)))
-    wanted[right ? 'right' : 'bottom'] = now
-    localStorage.setItem(limits.kept, String(now))
+    keep(tool, { [right ? 'right' : 'bottom']: Math.round(Math.min(most, Math.max(limits.least, to))) })
   }
 
   const place = (event: PointerEvent) => (right ? event.clientX : event.clientY)
@@ -91,21 +109,24 @@
     onkeydown={keys}
   ></div>
   <header>
+    <h2 title={about}>{tool}</h2>
     {#if tabs}
-      <h2 class="spoken">{title}</h2>
-      <div class="group" role="group" aria-label={tabs.label}>
-        {#each tabs.names as name (name)}<button aria-pressed={name === title} onclick={() => tabs.turn(name)}>{name}</button>{/each}
+      <div class="parts" role="group" aria-label={tabs.label}>
+        {#each tabs.names as name (name)}
+          <button aria-pressed={name === (tabs.on ?? title)} onclick={() => tabs.turn(name)}>{name}{#if tabs.counts?.[name]}<span class="number" aria-hidden="true">{tabs.counts[name]}</span>{/if}</button>
+        {/each}
       </div>
-    {:else}
-      <h2>{title}</h2>
     {/if}
-    <span title={about}>{about}</span>
+    <span class="about" title={about}>{about}</span>
     {#if controls}<div class="controls">{@render controls()}</div>{/if}
     <div class="ends">
-      <button class="icon" aria-label={right ? 'Pin to the bottom' : 'Pin to the right'} title={right ? 'Pin to the bottom' : 'Pin to the right'} onclick={() => pin(right ? 'bottom' : 'right')}
-        ><Icon name={right ? 'bottom' : 'right'} /></button
-      >
-      <button class="icon close" aria-label="Close" title="Close" onclick={close}><Icon name="fold" /></button>
+      {@render lead?.()}
+      {#if !cramped()}
+        <button class="icon" aria-label={right ? 'Pin to the bottom' : 'Pin to the right'} title={right ? 'Pin to the bottom' : 'Pin to the right'} onclick={() => pin(tool, right ? 'bottom' : 'right')}
+          ><Icon name={right ? 'bottom' : 'right'} /></button
+        >
+      {/if}
+      <button class="icon" aria-label="Close" title="Close" onclick={close}><Icon name="close" /></button>
     </div>
   </header>
   {@render children()}
@@ -121,7 +142,7 @@
     flex-direction: column;
     min-height: 0;
     border-block-start: 1px solid var(--edge);
-    background: var(--warm);
+    background: var(--paper);
     /* What is in it goes by how wide it is, and not by the window. */
     container: bench / inline-size;
   }
@@ -141,20 +162,48 @@
     height: 48px;
     padding-inline: 20px 12px;
     border-block-end: 1px solid var(--line);
+    background: var(--warm);
     white-space: nowrap;
   }
 
-  .spoken {
-    position: absolute;
-    clip-path: inset(50%);
+  h2 {
+    flex: none;
   }
 
-  span {
+  .about {
     flex: 1 1 0;
     min-width: 0;
     overflow: hidden;
     color: var(--quiet);
     text-overflow: ellipsis;
+  }
+
+  .parts {
+    display: flex;
+    flex: none;
+    gap: 16px;
+    align-self: stretch;
+  }
+
+  .parts button {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--quiet);
+  }
+
+  .parts button:hover {
+    color: var(--ink);
+  }
+
+  .parts [aria-pressed='true'] {
+    box-shadow: inset 0 -3px var(--accent);
+    color: var(--ink);
   }
 
   .edge {
@@ -191,34 +240,59 @@
 
   .ends {
     display: flex;
+    gap: 4px;
+    align-items: center;
     flex: none;
     margin-inline-start: auto;
-  }
-
-  .right .close :global(svg) {
-    rotate: -90deg;
   }
 
   .controls :global(input[type='search']) {
     width: 160px;
   }
 
+  /* With less room, the parts have a line of their own, and so has what can be done. */
   @container bench (max-width: 1020px) {
     header {
-      flex-wrap: wrap;
-      gap: 6px 16px;
-      height: auto;
       box-sizing: border-box;
+      flex-wrap: wrap;
+      gap: 0 16px;
+      height: auto;
       min-height: 48px;
-      padding-block: 6px;
+      padding-block-start: 6px;
+    }
+
+    .ends {
+      min-height: 36px;
+    }
+
+    .parts {
+      flex: 1 0 100%;
+      order: 1;
+      min-height: 36px;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
 
     .controls {
       flex: 1 0 100%;
       flex-wrap: wrap;
-      order: 1;
+      order: 2;
       gap: 8px 12px;
-      padding-inline-end: 8px;
+      padding-block: 6px 8px;
+    }
+
+    .parts ~ .controls {
+      margin-inline: -20px -12px;
+      padding-inline: 20px 12px;
+      border-block-start: 1px solid var(--line);
+    }
+  }
+
+  /* What it is about is still read out, and there where the pointer rests on its name. */
+  @container bench (max-width: 560px) {
+    .about {
+      position: absolute;
+      clip-path: inset(50%);
     }
   }
 </style>

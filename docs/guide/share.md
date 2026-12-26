@@ -4,7 +4,7 @@ Press **Share** in the rail.
 
 ## How a link looks
 
-On the right is a link to the open page as eight places would show it: Google, X, Facebook, LinkedIn, Slack, Discord, WhatsApp and Bluesky. **Light** and **Dark** switch between their themes.
+Under the tags, or beside them if the panel is wide, is a link to the open page as eight places would show it: Google, X, Facebook, LinkedIn, Slack, Discord, WhatsApp and Bluesky. **Light** and **Dark** switch between their themes.
 
 ![Share, with the page's tags on the left and previews of a link on the right](../img/share-light.webp#gh-light-mode-only)
 ![Share, with the page's tags on the left and previews of a link on the right](../img/share-dark.webp#gh-dark-mode-only)
@@ -30,7 +30,7 @@ What each kind needs comes from what Google writes about its own results. Having
 
 ## Pictures to show somebody
 
-**Pictures**, at the top of the panel, copies what a pane shows to your clipboard, or all of the element that you picked in Build. It's as sharp as your screen.
+**Pictures**, at the top of the panel, copies what a pane shows to your clipboard, or all of one element. Press **Pick one**, then the element. It's as sharp as your screen.
 
 **Mark it first** opens the picture for you to draw on. Then you copy or save it.
 
