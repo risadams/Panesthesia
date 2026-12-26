@@ -20,7 +20,7 @@
   import { mine } from './lib/mine.svelte'
   import Icon from './lib/Icon.svelte'
   import { newestOnly } from './lib/input'
-  import { POSES } from './lib/inspect'
+  import { countOf, POSES } from './lib/inspect'
   import Inspector from './lib/Inspector.svelte'
   import Network from './lib/Network.svelte'
   import Sets from './lib/Sets.svelte'
@@ -925,7 +925,7 @@
       </g>
     </svg>
     <button aria-pressed={lists} onclick={() => (lists = !lists)}><Icon name="panes" size={24} />Panes</button>
-    <button aria-pressed={inspects} aria-label={changes.length > 0 ? `Build, ${changes.length === 1 ? '1 rule' : `${changes.length} rules`} changed` : 'Build'} disabled={browser !== 'ready'} onclick={() => inspect(!inspects)}>
+    <button aria-pressed={inspects} aria-label={changes.length > 0 ? `Build, ${countOf(changes)}` : 'Build'} disabled={browser !== 'ready'} onclick={() => inspect(!inspects)}>
       <Icon name="build" size={24} />Build{#if changes.length > 0}<b class="count">{changes.length}</b>{/if}
     </button>
     <button aria-pressed={debugs} aria-label={errors.lines > 0 ? `Debug, ${errors.lines === 1 ? '1 error' : `${errors.lines} errors`}` : 'Debug'} onclick={() => (bench = debugs ? undefined : debug)}>
@@ -1185,7 +1185,7 @@
       </main>
     </div>
     {#if inspects}
-      <Inspector panes={shown} {used} element={picked} held={posed} hold={(as) => attempt(pose(as))} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {pick} close={() => inspect(false)} />
+      <Inspector panes={shown} {used} element={picked} {picks} held={posed} hold={(as) => attempt(pose(as))} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {pick} close={() => inspect(false)} />
     {/if}
   </div>
 

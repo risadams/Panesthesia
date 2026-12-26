@@ -99,6 +99,7 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 			Refused  bool            `json:"refused"` // The page wants a name and a password.
 			Grown    bool            `json:"grown"`   // The tree of its elements is another.
 			Styled   bool            `json:"styled"`  // The page has its stylesheets.
+			Worded   []int           `json:"worded"`  // Which changed words it has, if those are others than before.
 		}
 		if json.Unmarshal(params, &call) != nil || json.Unmarshal([]byte(call.Payload), &report) != nil {
 			return
@@ -124,6 +125,10 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 				s.reedit(ctx, p)
 				s.repose(ctx, p)
 			}()
+		}
+		if report.Worded != nil {
+			s.edits.has(p.id, report.Worded, false)
+			s.changed()
 		}
 		if report.Refused {
 			s.signIn(p)
@@ -151,11 +156,17 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		}
 		p.arrived()
 		p.printed()
-		if s.styles.has(p.id) {
+		tried, adorned := s.styles.has(p.id), s.edits.adorned()
+		if tried || adorned {
 			go func() {
 				ctx, cancel := context.WithTimeout(context.Background(), describing)
 				defer cancel()
-				_, _ = s.dress(ctx, p, 0)
+				if adorned {
+					s.adorn(ctx, p)
+				}
+				if tried {
+					_, _ = s.dress(ctx, p, 0)
+				}
 			}()
 		}
 		s.asked(p, Ask{}) // What an earlier page asked for is gone with it.

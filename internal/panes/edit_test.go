@@ -103,8 +103,8 @@ func TestARuleIsChangedInEveryPane(t *testing.T) {
 	}
 	// It is told as it would be written in the file.
 	want := []Changed{
-		{1, "shop.css", 1, []string{}, ".shelf", []string{"color: blue", "gap: 3px"}, []string{"color: red", "margin: 4px"}, []int{}},
-		{2, "shop.css", 5, []string{"@media (min-width: 1000px)"}, ".shelf", []string{"font-size: 30px !important"}, []string{"font-size: 20px"}, []int{}},
+		{1, "shop.css", 1, []string{}, ".shelf", []string{"color: blue", "gap: 3px"}, []string{"color: red", "margin: 4px"}, []int{}, "", "", ""},
+		{2, "shop.css", 5, []string{"@media (min-width: 1000px)"}, ".shelf", []string{"font-size: 30px !important"}, []string{"font-size: 20px"}, []int{}, "", "", ""},
 	}
 	if got := s.Changes(); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v", got)

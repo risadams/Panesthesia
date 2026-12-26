@@ -91,6 +91,9 @@ export const test = base.extend<Fixtures>({
         'panes.Console': [],
         'panes.Unpick': null,
         'panes.HoldAs': null,
+        'panes.Words': () => {
+          throw new Error('it has no words of its own')
+        },
         'panes.See': null,
         'panes.Sets': [],
         'panes.Watched': { folder: '', changed: [], more: 0, styles: false, problem: '' },
