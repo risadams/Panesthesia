@@ -2,8 +2,10 @@
   import { Clipboard } from '@wailsio/runtime'
   import { Service as Panes, type Changed, type Element, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import { nameOf } from './devices'
+  import Heard from './Heard.svelte'
   import Icon from './Icon.svelte'
   import { cssOf, differences, telling } from './inspect'
+  import Over from './Over.svelte'
   import Rules from './Rules.svelte'
 
   interface Props {
@@ -26,10 +28,14 @@
     aiming: boolean
     aim: (on: boolean) => void
     pick: (id: number) => void
+    /** Picks an element of a pane by its number. */
+    show: (id: number, layer: number) => void
+    /** Shows the pane's page pulled apart. */
+    apart: () => void
     close: () => void
   }
 
-  const { panes, used, element, changes, saves, attempt, layered, layer, aiming, aim, pick, close }: Props = $props()
+  const { panes, used, element, changes, saves, attempt, layered, layer, aiming, aim, pick, show, apart, close }: Props = $props()
 
   const PROBLEMS: Record<string, string> = {
     missing: 'Not in this pane',
@@ -123,6 +129,12 @@
           </div>
         </div>
       </section>
+    {/if}
+
+    {#if shape}
+      {@const { pane, box } = shape}
+      <Over {pane} stamp="{stamp} {box.x} {box.y} {box.width} {box.height}" show={(layer) => show(pane, layer)} {apart} />
+      <Heard {pane} stamp="{stamp} {undone} {saves}" />
     {/if}
 
     {#if shape}

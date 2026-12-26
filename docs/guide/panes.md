@@ -8,6 +8,7 @@ Press **Add a pane** and choose from:
 
 - **Where the site changes.** One pane for each width at which the open page's CSS changes, so you see both sides of every breakpoint.
 - **Phones, tablets and desktops,** from 360 to 1920 wide.
+- **By name.** Phones, tablets and foldables, from iPhone to Galaxy. Type a word to find one. It brings its size, density, notch, browser bars and browser name.
 - **Your own,** the sizes you've named in [Options](options.md#your-own-sizes).
 - **Your own size.** Type a width and a height from 200 to 4000.
 

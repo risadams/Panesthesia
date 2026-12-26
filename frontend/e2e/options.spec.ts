@@ -89,3 +89,32 @@ test('a set that the app starts with brings its layout', async ({ page, open }) 
   await open({ ...answers, 'panes.Options': { ...options, start: 'set', set: 'Phones' } })
   await expect(page.getByRole('button', { name: 'Row', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('a header is sent to a site until it is stopped, and its value is not shown', async ({ page, open }) => {
+  let headers: object[] = []
+  const backend = await open({
+    ...answers,
+    'panes.SendHeader': (header: { name: string }, value: string) => {
+      if (header.name === 'Cookie') throw new Error('the browser sets Cookie itself')
+      return value && (headers = [...headers, { ...header, site: `https://${(header as { site?: string }).site}` }])
+    },
+    'panes.StopHeader': () => (headers = []),
+  })
+  await page.getByRole('button', { name: 'Options' }).click()
+  const part = page.getByRole('region', { name: 'Headers for a site' })
+  await part.getByLabel('Site').fill('staging.example.com')
+  await part.getByLabel('Header').fill('Cookie')
+  await part.getByLabel('Value').fill('a secret')
+  await expect(part.getByLabel('Value')).toHaveAttribute('type', 'password')
+  await part.getByRole('button', { name: 'Send it' }).click()
+  await expect(part.getByRole('alert')).toContainText('the browser sets Cookie itself')
+
+  await part.getByLabel('Header').fill('X-Key')
+  await part.getByLabel('Keep after closing').check()
+  await part.getByRole('button', { name: 'Send it' }).click()
+  await expect(part.getByRole('listitem')).toHaveText(/X-Key\s*staging\.example\.com, kept/)
+  await expect(part.getByLabel('Value')).toHaveValue('')
+  expect(backend.calls.filter(([name]) => name === 'panes.SendHeader').at(-1)).toEqual(['panes.SendHeader', { site: 'staging.example.com', name: 'X-Key', keep: true }, 'a secret'])
+  await part.getByRole('button', { name: 'Stop sending X-Key' }).click()
+  await expect(part.getByRole('listitem')).toHaveCount(0)
+})
