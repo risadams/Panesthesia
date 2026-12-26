@@ -19,19 +19,26 @@
   const LEAST = 200
   const MOST = 4000
 
-  async function set(event: Event, key: 'width' | 'height' | 'density' | 'touch' | 'scheme' | 'motion' | 'agent') {
+  async function set(event: Event, key: Exclude<keyof Pane, 'id'>) {
     const field = event.currentTarget as HTMLInputElement
     if (!field.checkValidity()) return void field.reportValidity()
     const value = { checkbox: field.checked, number: field.valueAsNumber }[field.type] ?? (key === 'density' ? Number(field.value) : field.value)
     await change({ [key]: value })
     // If it couldn't be changed, the field says what still is.
     if (field.type === 'checkbox') field.checked = Boolean(pane[key])
-    else field.value = String(key === 'density' ? density : pane[key])
+    else field.value = String(key === 'density' ? density : (pane[key] ?? ''))
   }
 
   // Zero is what a pane had that was kept from before they had one.
   const density = $derived(pane.density || 1)
   const DENSITIES = [1, 1.5, 2, 3, 4]
+
+  const WISHES = [
+    { key: 'forced', name: 'As with a contrast theme' },
+    { key: 'opaque', name: 'Nothing seen through' },
+    { key: 'saving', name: 'Less data' },
+    { key: 'print', name: 'Laid out for print' },
+  ] as const
 
   // It lies over the window rather than in the canvas, where an edge would cut it off.
   let place = $state({ x: 0, y: 0 })
@@ -83,6 +90,7 @@
       <input type="checkbox" checked={pane.touch} onchange={(event) => set(event, 'touch')} />
       Touch screen
     </label>
+    <h3>What the visitor asks for</h3>
     <label>
       Colours
       <select value={pane.scheme} onchange={(event) => set(event, 'scheme')}>
@@ -100,6 +108,21 @@
       </select>
     </label>
     <label>
+      Contrast
+      <select value={pane.contrast ?? ''} onchange={(event) => set(event, 'contrast')}>
+        <option value="">As this computer</option>
+        <option value="more">More</option>
+        <option value="less">Less</option>
+      </select>
+    </label>
+    {#each WISHES as { key, name } (key)}
+      <label class="check">
+        <input type="checkbox" checked={pane[key] ?? false} onchange={(event) => set(event, key)} />
+        {name}
+      </label>
+    {/each}
+    <h3>The browser</h3>
+    <label>
       Says it is
       <select value={pane.agent} onchange={(event) => set(event, 'agent')}>
         <option value="">Chrome or Edge, as installed</option>
@@ -112,7 +135,7 @@
       <input type="checkbox" bind:checked={synced} disabled={!together} aria-label="Move the {name} pane with the others" />
       Moves with the others
     </label>
-    <p>Changing the density, the touch screen or the browser loads the page again. Every pane is drawn by Chromium, whatever it says it is.</p>
+    <p>Changing the density, the touch screen, the data or the browser loads the page again. Every pane is drawn by Chromium, whatever it says it is.</p>
   </div>
 </details>
 
@@ -173,6 +196,11 @@
   input[type='number'],
   select {
     min-width: 0;
+  }
+
+  h3 {
+    margin-block-start: 4px;
+    color: var(--teal);
   }
 
   p {

@@ -15,12 +15,19 @@ Press the sliders in a pane's caption.
 | Touch screen | Whether the page is told it has one. It loads again |
 | Colours | Light, dark, or as your computer has it. It's what `prefers-color-scheme` answers |
 | Motion | Reduced or not, for `prefers-reduced-motion` |
+| Contrast | More, less or as your computer has it, for `prefers-contrast` |
+| As with a contrast theme | The browser puts a few colours of its own in place of the page's, as it does for a contrast theme in Windows. It's what `forced-colors` answers |
+| Nothing seen through | For `prefers-reduced-transparency` |
+| Less data | The page and the server are told to save data, by `navigator.connection.saveData` and the `Save-Data` header. It loads again |
+| Laid out for print | The page as its print styles have it, at the pane's width. Paper has pages, and this doesn't |
 | Says it is | The browser name the page is given: Chrome or Edge as installed, Safari on an iPhone, an iPad or a Mac, or Chrome on Android. It loads again |
 | Moves with the others | Whether it [follows the other panes](moving-together.md) |
 
 The moon in a wide pane's caption turns its page dark in one press. To change them all at once, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> and type "every pane".
 
 ## What it can't tell you
+
+Chrome doesn't answer `prefers-reduced-data` yet, whatever is asked for.
 
 The pane is still drawn for your own screen, so a page at density 3 looks no sharper than that. What changes is what the page asks for.
 

@@ -149,6 +149,7 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 			return
 		}
 		p.arrived()
+		p.printed()
 		if s.styles.has(p.id) {
 			go func() {
 				ctx, cancel := context.WithTimeout(context.Background(), describing)

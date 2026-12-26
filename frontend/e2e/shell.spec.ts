@@ -102,6 +102,7 @@ test('a pane on its own comes back on its own, at its own page', async ({ page, 
   await page.getByLabel('Settings of the 1280 by 800 pane').click()
   await page.getByLabel('Move the 1280 by 800 pane with the others').uncheck()
   await expect.poll(together).toEqual([1, 3])
+  await page.keyboard.press('Escape')
   await page.getByLabel('Remove the 1280 by 800 pane').click()
   await expect(canvases(page)).toHaveCount(2)
   await page.keyboard.press('Control+Shift+T')

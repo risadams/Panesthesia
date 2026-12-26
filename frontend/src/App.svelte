@@ -748,6 +748,18 @@
         all.push({ name: 'Every pane as the system is', words: 'dark light theme colour color scheme', go: () => everyPane({ scheme: '' }) })
         all.push({ name: 'Less motion in every pane', words: 'reduced animation', go: () => everyPane({ motion: 'reduce' }) })
         all.push({ name: 'Motion as the system has it in every pane', words: 'reduced animation', go: () => everyPane({ motion: '' }) })
+        all.push({ name: 'More contrast in every pane', words: 'high prefers accessibility', go: () => everyPane({ contrast: 'more' }) })
+        all.push({ name: 'Less contrast in every pane', words: 'low prefers accessibility', go: () => everyPane({ contrast: 'less' }) })
+        all.push({ name: 'Contrast as the system has it in every pane', words: 'prefers accessibility', go: () => everyPane({ contrast: '' }) })
+        // Each is turned on until every pane has it.
+        const wish = (key: 'forced' | 'opaque' | 'saving' | 'print', on: string, off: string, words: string) => {
+          const had = panes.every((pane) => pane[key])
+          all.push({ name: `${had ? off : on} in every pane`, words, go: () => everyPane({ [key]: !had }) })
+        }
+        wish('forced', 'As with a contrast theme', "The page's own colours", 'forced colors high contrast windows accessibility')
+        wish('opaque', 'Nothing seen through', 'Things seen through again', 'transparency reduced glass blur')
+        wish('saving', 'Less data', 'As much data as usual', 'save saver reduced slow')
+        wish('print', 'Lay the page out for print', 'Lay the page out for a screen', 'paper media printer pdf')
       }
       if (!focus) {
         all.push(row ? { name: 'Wrap the panes', words: 'layout', go: () => (row = false) } : { name: 'Panes in a row', words: 'layout', go: () => (row = true) })

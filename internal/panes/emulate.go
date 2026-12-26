@@ -135,6 +135,11 @@ func (p Pane) check() error {
 	default:
 		return fmt.Errorf("there is no motion setting called %q", p.Motion)
 	}
+	switch p.Contrast {
+	case "", "more", "less":
+	default:
+		return fmt.Errorf("there is no contrast called %q", p.Contrast)
+	}
 	switch p.Agent {
 	case "", "iphone", "safari", "android":
 	default:
@@ -157,12 +162,28 @@ func (p Pane) settings(own *chromium.Browser) ([]setting, error) {
 	if who.hints != nil {
 		agent["userAgentMetadata"] = who.hints
 	}
+	when := func(is bool, value string) string {
+		if is {
+			return value
+		}
+		return ""
+	}
+	saving, headers := map[string]any{}, map[string]string{} // Without a word for it, it is whatever the system says.
+	if p.Saving {
+		saving["dataSaverEnabled"] = true
+		headers["Save-Data"] = "on" // The browser only tells the page.
+	}
 	return []setting{
 		// Empty is whatever the system says.
-		{"Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{
+		{"Emulation.setEmulatedMedia", map[string]any{"media": when(p.Print, "print"), "features": []map[string]string{
 			{"name": "prefers-color-scheme", "value": p.Scheme},
 			{"name": "prefers-reduced-motion", "value": p.Motion},
+			{"name": "prefers-contrast", "value": p.Contrast},
+			{"name": "forced-colors", "value": when(p.Forced, "active")},
+			{"name": "prefers-reduced-transparency", "value": when(p.Opaque, "reduce")},
 		}}},
+		{"Emulation.setDataSaverOverride", saving},
+		{"Network.setExtraHTTPHeaders", map[string]any{"headers": headers}},
 		{"Emulation.setUserAgentOverride", agent},
 	}, nil
 }
@@ -203,6 +224,18 @@ func (p Pane) density() float64 {
 		return 1
 	}
 	return p.Density
+}
+
+// printed has a page that has just come be laid out for print, if the pane's are. The browser forgets
+// that with each page. This only sends, because it is called for what the browser says.
+func (p *page) printed() {
+	p.told.mu.Lock()
+	defer p.told.mu.Unlock()
+	for _, setting := range p.told.settings {
+		if setting.params["media"] == "print" {
+			_ = p.Send(setting.method, setting.params)
+		}
+	}
 }
 
 // size has the page be laid out for a pane of that size.
@@ -324,7 +357,7 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 	s.mu.Unlock()
 	s.keep()
 	// A picture that has come isn't exchanged for a smaller one, so density counts too.
-	if pane.Touch != before.Touch || pane.Agent != before.Agent || pane.density() != before.density() {
+	if pane.Touch != before.Touch || pane.Agent != before.Agent || pane.density() != before.density() || pane.Saving != before.Saving {
 		return page.reload(ctx, false)
 	}
 	return nil

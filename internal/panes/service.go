@@ -33,6 +33,12 @@ type Pane struct {
 	// How many of its screen's pixels make one of the page's, from 1 to 4. Zero is one. Only the page is
 	// told so: the pictures of it are as large as they would be anyway.
 	Density float64 `json:"density,omitempty"`
+	// What else its visitor asks for. Empty is whatever the system says.
+	Contrast string `json:"contrast,omitempty"` // "more" or "less".
+	Forced   bool   `json:"forced,omitempty"`   // Whether it has a few colours of its own in place of the page's.
+	Opaque   bool   `json:"opaque,omitempty"`   // Whether nothing should be seen through.
+	Saving   bool   `json:"saving,omitempty"`   // Whether it saves data.
+	Print    bool   `json:"print,omitempty"`    // Whether the page is laid out as it would be printed.
 }
 
 // reference is the panes that the first launch begins with. Their sizes are those the performance targets are set for
