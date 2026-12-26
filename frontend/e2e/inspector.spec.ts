@@ -131,3 +131,31 @@ test('what is picked is held as hovered until something else is', async ({ page,
   await page.locator('main canvas').first().click()
   await expect(states.getByRole('button', { name: 'Pressed' })).toHaveAttribute('aria-pressed', 'false')
 })
+
+test('two colours are picked, copied and compared', async ({ page, open }) => {
+  const taken = ['#c81040', '#ffffff']
+  const backend = await open({ ...answers, 'panes.ColourAt': () => taken.shift() })
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('pick a colour')
+  await page.keyboard.press('Enter')
+  const own = inspector(page).getByRole('region', { name: 'Colours' })
+  await expect(own.getByRole('button', { name: 'Colour, from a pane' })).toHaveAttribute('aria-pressed', 'true')
+  const canvas = page.locator('main canvas').nth(1)
+  await canvas.hover()
+  await expect(outlines(page)).toHaveCount(0)
+  await canvas.click()
+  await expect(own.getByLabel('Colour', { exact: true })).toHaveValue('#c81040')
+  await expect(own.getByRole('group', { name: 'Copy colour as' }).getByRole('button')).toHaveText(['#c81040', 'rgb(200 16 64)', 'hsl(344 85% 42%)', /^oklch\(/])
+  const [, pane, x, y] = backend.calls.find(([name]) => name === 'panes.ColourAt')! as [string, number, number, number]
+  expect(pane).toBe(2)
+  expect(Math.abs(x - 640) + Math.abs(y - 400)).toBeLessThan(6)
+  await own.getByRole('button', { name: 'Beside it, from a pane' }).click()
+  await canvas.click()
+  await expect(own.getByRole('status')).toHaveText('5.82:1 Enough for any text (AA).')
+  // One can be typed as well.
+  await own.getByLabel('Beside it', { exact: true }).fill('rgb(200 16 64)')
+  await expect(own.getByRole('status')).toHaveText('1:1 Too faint for text or icons.')
+  await own.getByLabel('Beside it', { exact: true }).fill('nothing')
+  await expect(own.getByText("That isn't a colour")).toBeVisible()
+  expect(backend.calls.filter(([name, , , , pick]) => name === 'panes.Point' && pick)).toEqual([])
+})

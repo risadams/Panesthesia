@@ -17,6 +17,7 @@
     panes: 'M3 5h18v14H3zM8 5v14M16 5v14',
     build: 'M4 20l9.5-9.5M14 4l6 6-3 3-6-6zM4 20l1-4',
     pick: 'M11 19H5V5h14v6M12 12l8 3-3.5 1.5L15 20z',
+    drop: 'M12 3.5l5.2 6.3a7 7 0 1 1-10.4 0z',
     debug: 'M4 5h16v14H4zM8 10l3 2.5L8 15M13 15h3',
     devtools: 'M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16',
     check: 'M4 12.5l5 5L20 6.5',
