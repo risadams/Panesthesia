@@ -193,19 +193,28 @@ func (s *Service) changeHeaders(how func([]sentHeader) ([]sentHeader, error)) ([
 	return s.headers.list(), nil
 }
 
-// hold has the browser hold the requests that something has to be done with: those to a site that is sent
-// a header, and while a name and a password are asked for, those for whole pages.
-func (s *Service) hold(p *page) {
-	headed := s.headers.patterns()
+// held returns the requests of a page that something has to be done with: those to a site that is sent headers, and those
+// for pictures while the page is tried without them. It says whether someone signs in, too.
+func (s *Service) held(p *page) (patterns []map[string]any, asking bool) {
+	patterns = s.headers.patterns()
 	p.signing.mu.Lock()
-	asking := p.signing.state == "asking"
-	p.signing.mu.Unlock()
+	defer p.signing.mu.Unlock()
+	if p.signing.blind {
+		patterns = append(patterns, pictures)
+	}
+	return patterns, p.signing.state == "asking"
+}
+
+// hold has the browser hold those requests, and those for pages while someone signs in. Every reason to hold any is here,
+// because the browser only knows the last list that it was given.
+func (s *Service) hold(p *page) {
+	held, asking := s.held(p)
 	p.told.mu.Lock()
 	defer p.told.mu.Unlock()
 	for _, frame := range p.told.frames {
-		holdIn(frame, headed, false)
+		holdIn(frame, held, false)
 	}
-	holdIn(p.Page, headed, asking)
+	holdIn(p.Page, held, asking)
 }
 
 func holdIn(page *chromium.Page, patterns []map[string]any, asking bool) {
@@ -220,17 +229,25 @@ func holdIn(page *chromium.Page, patterns []map[string]any, asking bool) {
 }
 
 // head lets the requests that are held go on, with the headers for their site. A site that sends the browser on to another
-// has the next request held anew, so no header goes along.
-func (s *Service) head(page *chromium.Page) {
+// has the next request held anew, so no header goes along. Pictures are turned away while the page is tried without them.
+func (s *Service) head(p *page, page *chromium.Page) {
 	page.On("Fetch.requestPaused", func(params json.RawMessage) {
 		var held struct {
 			ID      string `json:"requestId"`
+			Kind    string `json:"resourceType"`
 			Request struct {
 				URL     string            `json:"url"`
 				Headers map[string]string `json:"headers"`
 			} `json:"request"`
 		}
 		if json.Unmarshal(params, &held) != nil {
+			return
+		}
+		p.signing.mu.Lock()
+		blind := p.signing.blind
+		p.signing.mu.Unlock()
+		if blind && held.Kind == "Image" {
+			_ = page.Send("Fetch.failRequest", map[string]any{"requestId": held.ID, "errorReason": "BlockedByClient"})
 			return
 		}
 		going := map[string]any{"requestId": held.ID}

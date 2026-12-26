@@ -374,6 +374,7 @@ type signing struct {
 	// Empty, "asking" while the browser is to ask for a name, and "settled" once a page came of
 	// that, whichever it was.
 	state string
+	blind bool // Whether the page is tried without its pictures.
 }
 
 // signIn has the browser ask for the name and the password that a page wants. It asks for them only

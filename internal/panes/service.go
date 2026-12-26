@@ -103,8 +103,9 @@ type Service struct {
 	certificates certificates
 	headers      headers
 	sessions     sessions
-	sight        atomic.Pointer[setting] // How the pages are seen, if that isn't as they are.
-	strict       atomic.Bool             // Whether text needs the stricter contrast.
+	sight        atomic.Pointer[setting]  // How the pages are seen, if that isn't as they are.
+	strained     atomic.Pointer[[]string] // What the pages are tried with, if anything.
+	strict       atomic.Bool              // Whether text needs the stricter contrast.
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
 	sayMu sync.Mutex
@@ -168,6 +169,9 @@ type page struct {
 	signing signing
 
 	dressing sync.Mutex // Held while it is given CSS that is being tried.
+
+	straining string   // The browser's name for the script that strain gave it.
+	strained  []string // What its pages are tried with. Only for whoever holds Service.arranging, once it is open.
 
 	opening []string // The browser's names for what begin gave it. Only for whoever holds mu, once it is open.
 
@@ -360,13 +364,13 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	}
 	s.hear(made, opened)
 	s.overhear(made, opened)
-	s.head(opened)
+	s.head(made, opened)
 	if err := made.tellFrames(ctx, func(frame *chromium.Page) {
 		s.hear(made, frame)
 		s.overhear(made, frame)
-		s.head(frame)
-		if patterns := s.headers.patterns(); len(patterns) > 0 {
-			holdIn(frame, patterns, false)
+		s.head(made, frame)
+		if held, _ := s.held(made); len(held) > 0 {
+			holdIn(frame, held, false)
 		}
 	}); err != nil {
 		return nil, err
@@ -397,6 +401,9 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 		return nil, err
 	}
 	if err := s.watch(ctx, made); err != nil {
+		return nil, err
+	}
+	if _, err := s.strain(ctx, made, s.Strained()); err != nil {
 		return nil, err
 	}
 	return made, nil

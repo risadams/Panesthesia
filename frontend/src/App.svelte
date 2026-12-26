@@ -11,7 +11,7 @@
   import { reason } from './lib/reason'
   import AddMenu from './lib/AddMenu.svelte'
   import Agent from './lib/Agent.svelte'
-  import { MARKS, SIGHTS } from './lib/check'
+  import { MARKS, SIGHTS, STRAINS } from './lib/check'
   import Check from './lib/Check.svelte'
   import Compare from './lib/Compare.svelte'
   import Console from './lib/Console.svelte'
@@ -159,6 +159,7 @@
       void Panes.Unpick()
       void Panes.See(browserSees(sight))
       void Panes.Strictly(strict)
+      void Panes.Strain(strained)
       void Panes.Mark(drawn)
       void recall()
       await Promise.all([choices(), Panes.Sets().then((all) => (sets = all ?? []), () => undefined)]) // Whoever saves or uses a set is told why not.
@@ -647,6 +648,22 @@
     attempt(Panes.Mark(drawn))
   }
 
+  // What the pages are tried with, which they weren't made for. The window says so until it ends.
+  let strained = $state.raw<string[]>([])
+  async function strain(kind?: string) {
+    const before = strained
+    strained = kind ? (strained.includes(kind) ? strained.filter((one) => one !== kind) : [...strained, kind]) : []
+    try {
+      await Panes.Strain(strained)
+      const one = STRAINS.find((one) => one.kind === kind)
+      if (one && strained.includes(one.kind)) say(`${one.name}. ${one.about}.`)
+      else if (strained.length === 0) say('The pages are as they were.')
+    } catch (error) {
+      strained = before
+      throw error
+    }
+  }
+
   // Whether text needs the stricter contrast, which stays for the next time.
   const STRICT = 'strict'
   let strict = $state(localStorage.getItem(STRICT) === 'on')
@@ -922,6 +939,8 @@
       all.push({ name: 'Save a report of what needs a look', at: 'as Markdown', words: 'check findings faults export file audit', go: () => attempt(withCheck('save')) })
     }
     if (browser === 'ready') {
+      for (const { kind, name, about, words } of STRAINS) all.push({ name: `${strained.includes(kind) ? 'Stop trying' : 'Try the pages with'} ${name.toLowerCase()}`, words: `${words} ${about} strain stress test layout`, go: () => attempt(strain(kind)) })
+      if (strained.length > 0) all.push({ name: 'Put it all back', at: 'the strains', words: 'layout as they were undo stop trying', go: () => attempt(strain()) })
       all.push({ name: strict ? 'Check text for the usual contrast' : 'Check text for the stricter contrast', at: strict ? '4.5:1' : '7:1', words: 'wcag aaa aa accessibility faint colour color', go: () => attempt(strictly(!strict)) })
       for (const { kind, name, about } of MARKS) all.push({ name: `${drawn.includes(kind) ? 'Stop drawing' : 'Draw'} ${name.toLowerCase()} on the pages`, words: `${about} outline debug layout overlay focus contrast`, go: () => draw(kind) })
       for (const [key, { name, words }] of Object.entries(SIGHTS)) {
@@ -1353,6 +1372,8 @@
       {strengthen}
       {drawn}
       {draw}
+      {strained}
+      strain={(kind) => attempt(strain(kind))}
       {strict}
       strictly={(on) => attempt(strictly(on))}
       {say}
@@ -1393,6 +1414,7 @@
     {/if}
     {#if sight}<button onclick={() => attempt(see(''))}>Seen {SIGHTS[sight].name.toLowerCase()}. Go back</button>{/if}
     {#if drawn.length > 0}<button onclick={() => draw()}>Drawn on. Clear the pages</button>{/if}
+    {#if strained.length > 0}<button onclick={() => attempt(strain())}>Strained. Put it all back</button>{/if}
     {#if lays}<button onclick={() => (laid = {})}>Laid over. Clear the panes</button>{/if}
     {#if crashed.length > 0}
       <button class="wrong" onclick={() => pick(crashed[0].id)}>{crashed.length === 1 ? 'A page crashed' : `${crashed.length} pages crashed`}</button>

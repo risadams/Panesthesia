@@ -4,7 +4,7 @@
   import { untrack } from 'svelte'
   import { Service as Panes, type Checked, type Followed, type Leading, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import Bench, { type Tabs } from './Bench.svelte'
-  import { brief, brokenLinks, faults, MARKS, SIGHTS, toFollow, unknowns, verdict, type Fault } from './check'
+  import { brief, brokenLinks, faults, MARKS, SIGHTS, STRAINS, toFollow, unknowns, verdict, type Fault } from './check'
   import { nameOf } from './devices'
   import { newestOnly } from './input'
   import { allAsMarkdown, oneAsMarkdown } from './report'
@@ -30,6 +30,10 @@
     /** What is drawn over the pages. */
     drawn: string[]
     draw: (kind: string) => void
+    /** What the pages are tried with. */
+    strained: string[]
+    /** Starts or ends one of those, or ends all of them. */
+    strain: (kind?: string) => void
     /** Whether text needs the stricter contrast. */
     strict: boolean
     strictly: (on: boolean) => void
@@ -39,7 +43,7 @@
     close: () => void
   }
 
-  const { panes, pane, at, tabs, address, show, sight, see, strength, strengthen, drawn, draw, strict, strictly, say, attempt, close }: Props = $props()
+  const { panes, pane, at, tabs, address, show, sight, see, strength, strengthen, drawn, draw, strained, strain, strict, strictly, say, attempt, close }: Props = $props()
 
   // A page that never holds still is looked at this often at most.
   const REST = 1500
@@ -70,7 +74,7 @@
   })
   const sizes = $derived(panes.map(({ id, width, height, scheme, touch }) => [id, width, height, scheme, touch].join()).join(' '))
   $effect(() => {
-    void [at, sizes, strict]
+    void [at, sizes, strict, strained]
     untrack(() => look(undefined))
   })
   $effect(() => Events.On('grown', () => look(undefined)))
@@ -171,6 +175,11 @@
           {#each MARKS as { kind, name, about } (kind)}<button aria-pressed={drawn.includes(kind)} title={about} onclick={() => draw(kind)}>{name}</button>{/each}
         </div>
         <label class="strict" title="WCAG 1.4.6: 4.5:1 for large text"><input type="checkbox" checked={strict} onchange={({ currentTarget }) => strictly(currentTarget.checked)} /> Text needs 7:1</label>
+        <h3 class="second">Strain the layout</h3>
+        <div class="marks" role="group" aria-label="Strain the layout">
+          {#each STRAINS as { kind, name, about } (kind)}<button aria-pressed={strained.includes(kind)} title={about} onclick={() => strain(kind)}>{name}</button>{/each}
+          {#if strained.length > 0}<button onclick={() => strain()}>Put it all back</button>{/if}
+        </div>
       </section>
       <section aria-label="What needs a look">
         <div class="top">
@@ -345,6 +354,7 @@
     list-style: none;
   }
 
+  .second,
   .links {
     margin-block-start: 16px;
   }

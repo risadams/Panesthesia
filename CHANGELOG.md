@@ -28,6 +28,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - **Debug** has one console for every pane, what the pages fetch, how fast each one is, and what the site has stored. (#60, #63, #67, #75, #76)
 - **DevTools**, the browser's own, for one pane at a time. Tools open below the panes or beside them. (#64, #82, #100, #101)
 - **Check** lists faint text, small targets, what scrolls sideways, skipped headings, missing names and broken links. It draws them over the page, and shows a page as others see it. (#87, #88, #89, #90, #91, #95, #96, #97)
+- Strain the layout: longer words, words run together, wider spacing, larger letters, and no scripts, styles or pictures, until one press puts it all back. (#161)
 - Check knows roles, ARIA, ids that lead nowhere and the main part of a page, gives the nearest colour that passes for faint text, and can ask for the stricter contrast. The inspector says what a screen reader is told. (#163)
 - Four more ways to see a page: with cataracts, through a tunnel, without the middle, and on a dim screen, each as strong as you like. (#167)
 - What lies over what: a mark on everything with a `z-index` or a stacking context, what covers the picked element, and **Depth**, the page pulled apart in sheets. (#165)

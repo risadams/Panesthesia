@@ -550,6 +550,21 @@ export function Stored(id: number): $CancellablePromise<$models.Stored> {
 }
 
 /**
+ * Strain tries every page with some of these, or with none. The pages are loaded again if they have to
+ * be, and keep nothing of it once it ends.
+ */
+export function Strain(kinds: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(3442744694, kinds);
+}
+
+/**
+ * Strained returns what the pages are tried with.
+ */
+export function Strained(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(2959108599);
+}
+
+/**
  * Strictly has text need the stricter contrast, which is 7:1, or 4.5:1 if it is large (WCAG 1.4.6).
  */
 export function Strictly(on: boolean): $CancellablePromise<void> {

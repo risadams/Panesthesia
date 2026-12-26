@@ -231,6 +231,35 @@ test('what matters is drawn over the pages, and the page itself is let be', asyn
   await expect(page.locator('main .mark')).toHaveCount(0)
 })
 
+test('the layout is strained, and one press puts it all back', async ({ page, open }) => {
+  let refuse = false
+  const backend = await open({
+    ...answers,
+    'panes.Strain': () => {
+      if (refuse) throw new Error('the page is too busy')
+      return null
+    },
+  })
+  const asked = () => backend.calls.filter(([name]) => name === 'panes.Strain').map(([, kinds]) => kinds)
+  await expect.poll(asked).toEqual([[]]) // The window may be a new one.
+  await flip(page)
+  const group = page.getByRole('group', { name: 'Strain the layout' })
+  await group.getByRole('button', { name: 'Longer words' }).click()
+  await expect(page.getByText('Longer words. A third longer, as a translation is.')).toBeVisible()
+  await group.getByRole('button', { name: 'No scripts' }).click()
+  await expect.poll(asked).toEqual([[], ['longer'], ['longer', 'scripts']])
+
+  refuse = true
+  await group.getByRole('button', { name: 'No styles' }).click()
+  await expect(page.getByRole('alert')).toContainText('too busy')
+  await expect(group.getByRole('button', { name: 'No styles' })).toHaveAttribute('aria-pressed', 'false')
+  refuse = false
+  await flip(page)
+  await page.getByRole('button', { name: 'Strained. Put it all back' }).click()
+  await expect.poll(() => asked().at(-1)).toEqual([])
+  await expect(page.getByRole('button', { name: /^Strained/ })).toHaveCount(0)
+})
+
 test('a pane without a page has nothing to look at', async ({ page, open }) => {
   await open({ ...answers, 'panes.Check': [checked(1, { problem: 'missing' }), checked(2, { problem: 'missing' })] })
   await flip(page)

@@ -1,6 +1,15 @@
 // Runs in every page a pane opens, and in its frames, in a world of its own: it shares the page's
 // elements and events, and the page can see neither it nor `report`.
 (() => {
+  // While a page is tried without scripts, the browser's timers stand still here too. Its frames don't.
+  let timeless = false
+  function setTimeout(work, after = 0) {
+    if (!timeless) return globalThis.setTimeout(work, after)
+    const from = performance.now()
+    const wait = () => (performance.now() - from < after ? requestAnimationFrame(wait) : work())
+    requestAnimationFrame(wait)
+  }
+
   // What is copied goes to the browser's own clipboard, which nothing else can read. This tells
   // the app what it was. Events the page made up are ignored, so a page can only copy when a
   // browser would let it.
@@ -1338,6 +1347,83 @@
     return own.map(({ id }, at) => ({ id, rules: rulesOf(made[at], true) }))
   }
 
+  // What a page is tried with that it wasn't made with: other words, wider spacing, or without its
+  // stylesheets. All of it is gone once the page is loaded again, and the spacing before that.
+  const SPACING = '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important } p { margin-block-end: 2em !important }'
+  const LONGEST = 30
+  let spaced = null
+
+  /** Each word a third longer, by its own last letters. */
+  const longer = (text) => text.replace(/\p{L}{2,}/gu, (word) => word + [...word].slice(-Math.ceil([...word].length / 3)).join(''))
+  /** Words run together, for as long as a long word is. */
+  const joined = (text) => text.replace(/\S+(?:\s+\S+)+/g, (words) => {
+    const made = ['']
+    for (const word of words.split(/\s+/)) {
+      if (made.at(-1) && made.at(-1).length + word.length > LONGEST) made.push('')
+      made[made.length - 1] += word
+    }
+    return made.join(' ')
+  })
+
+  /** Has every text of the page be another, and whatever text comes later. */
+  function reword(change) {
+    const ours = new WeakMap()
+    // A page that puts its own back each time would go on forever.
+    const tries = new Map()
+    const put = (node) => {
+      const parent = node.parentElement
+      if (ours.get(node) === node.data || !node.data.trim() || (parent && (/^(script|style|textarea|title)$/.test(parent.localName) || parent.isContentEditable))) return
+      if (tries.size === 0) setTimeout(() => tries.clear(), 1000)
+      tries.set(node, (tries.get(node) ?? 0) + 1)
+      if (tries.get(node) > 5) return
+      ours.set(node, change(node.data))
+      node.data = ours.get(node)
+    }
+    const seen = new WeakSet()
+    const reach = (root) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+      for (let node = root; node; node = walker.nextNode()) {
+        if (node.nodeType === Node.TEXT_NODE) put(node)
+        else if (node.shadowRoot) listen(node.shadowRoot)
+      }
+    }
+    const observer = new MutationObserver((all) => {
+      for (const { type, target, addedNodes } of all) type === 'characterData' ? put(target) : addedNodes.forEach(reach)
+    })
+    const listen = (root) => {
+      if (!seen.has(root)) observer.observe(root, { childList: true, characterData: true, subtree: true })
+      seen.add(root)
+      reach(root)
+    }
+    listen(document.documentElement)
+  }
+
+  /** Tries the page with some of these, as Go names them (strain.go). It is called as a page begins, and for the spacing at any time. */
+  function strain(kinds) {
+    const has = (kind) => kinds.includes(kind)
+    if (has('spacing') !== (spaced !== null)) {
+      const others = [...document.adoptedStyleSheets].filter((sheet) => sheet !== spaced)
+      spaced = has('spacing') ? new CSSStyleSheet() : null
+      spaced?.replaceSync(SPACING)
+      document.adoptedStyleSheets = spaced ? [...others, spaced] : others
+    }
+    if (document.readyState !== 'loading') return true
+    timeless = has('scripts')
+    if (has('styles')) {
+      const off = () => {
+        for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) if (sheet !== spaced && !sheets.includes(sheet) && !sheet.disabled) sheet.disabled = true
+      }
+      new MutationObserver(off).observe(document, { childList: true, subtree: true })
+      addEventListener('load', off, true)
+    }
+    if (has('longer') || has('long')) {
+      const change = (text) => (has('long') ? joined(has('longer') ? longer(text) : text) : longer(text))
+      // Many pages compare what they were sent with what their scripts make, and start over if it isn't the same.
+      addEventListener('load', () => reword(change), { once: true })
+    }
+    return true
+  }
+
   let restyled = 0
 
   /**
@@ -2360,6 +2446,7 @@
     tellPlace: afresh(tellPlace),
     dress,
     turn,
+    strain,
     wantsRoom,
     uncover,
     leave,

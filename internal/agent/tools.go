@@ -183,6 +183,9 @@ func (s *Service) list() string { return fenced(s.places()) }
 func (s *Service) places() string {
 	all, places := s.panes.Each()
 	var list strings.Builder
+	if strains := s.panes.Strained(); len(strains) > 0 {
+		fmt.Fprintf(&list, "The user is straining the pages, so they aren't as they were made: %s.\n", strings.Join(strains, ", "))
+	}
 	for _, pane := range all {
 		list.WriteString(called(pane))
 		switch place := places[pane.ID]; {
