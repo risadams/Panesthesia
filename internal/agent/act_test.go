@@ -20,6 +20,7 @@ func TestAnAgentPressesAndTypes(t *testing.T) {
 				return
 			}
 			w.Header().Set("Content-Type", "text/html")
+			w.Header().Set("Set-Cookie", "key=hush")
 			_, _ = io.WriteString(w, "<!doctype html><meta name=viewport content='width=device-width'>"+text)
 		}))
 		t.Cleanup(server.Close)
@@ -69,7 +70,11 @@ func TestAnAgentPressesAndTypes(t *testing.T) {
 	if said := fine("check", nil); strings.Contains(said, ": 0") {
 		t.Errorf("it was told of nothing: %s", said)
 	}
-	contains(t, fine("network", nil), "GET "+shop.URL+"/ (document): 200 in panes 1, 2, 3, 4, 5, 6", "/gone.js?… (script): 404")
+	listed := fine("network", nil)
+	contains(t, listed, "GET "+shop.URL+"/ (document): 200 in panes 1, 2, 3, 4, 5, 6", "/gone.js?… (script): 404")
+	if strings.Contains(listed, "hush") || strings.Contains(listed, "ookie") {
+		t.Errorf("it was told of a header: %s", listed)
+	}
 	if said := fine("network", map[string]any{"wrong": true, "panes": []int{2}}); strings.Contains(said, "document") || strings.Contains(said, "hush") || !strings.Contains(said, "404 in pane 2") {
 		t.Errorf("of what went wrong it was told %s", said)
 	}

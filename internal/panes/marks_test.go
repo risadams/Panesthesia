@@ -72,6 +72,12 @@ func TestWhatIsMarkedOverAPage(t *testing.T) {
 	ask(ctx, t, s, 1, "document.querySelector('p').remove(); scrollTo(0, 0)")
 	becomes(1, "headings h1 false at 0", "headings h3 true at 40", "order 1 true at 100", "order 2 false at 80", "small 30 × 20 true at 80")
 
+	if err := s.Mark([]string{"stacked"}); err != nil {
+		t.Fatal(err)
+	}
+	ask(ctx, t, s, 1, "const [h1, h3] = document.querySelectorAll('h1, h3'); h1.style.cssText += 'position: relative; z-index: 3'; h3.style.cssText += 'z-index: 4'; document.querySelector('button').style.opacity = 0.9")
+	becomes(1, "stacked 3 false at 0", "stacked 4 does nothing true at 40", "stacked opacity false at 80")
+
 	if err := s.Mark([]string{"boxes"}); err != nil {
 		t.Fatal(err)
 	}

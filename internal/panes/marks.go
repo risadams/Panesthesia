@@ -26,8 +26,8 @@ type Mark struct {
 }
 
 // What can be marked: every element, text that is too faint, what is small for a finger, the order
-// of Tab, and headings.
-var markable = []string{"boxes", "faint", "small", "order", "headings"}
+// of Tab, headings, and what lies over the rest.
+var markable = []string{"boxes", "faint", "small", "order", "headings", "stacked"}
 
 // marked is what is to be marked in every pane.
 type marked struct {
@@ -115,7 +115,7 @@ func (s *Service) remark(p *page, anew bool) {
 		touch := p.pane.Touch
 		p.mu.Unlock()
 		got := Marks{Boxes: []Box{}, Marks: []Mark{}}
-		if err := p.inWorld(ctx, "marks", &got, kinds, touch, m.anew.Swap(false)); err != nil && trouble(err) == "busy" {
+		if err := p.inWorld(ctx, "marks", &got, kinds, touch, s.strict.Load(), m.anew.Swap(false)); err != nil && trouble(err) == "busy" {
 			return // Its next picture has it be looked at again.
 		}
 		got.Pane = p.id

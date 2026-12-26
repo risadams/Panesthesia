@@ -111,3 +111,73 @@ test('what can not be picked is said, and another can be tried', async ({ page, 
   await expect(inspector(page).getByText("In a frame from another site, so it can't be picked.")).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pick an element' })).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('what is picked is held as hovered until something else is', async ({ page, open }) => {
+  const backend = await open(answers)
+  const held = () => backend.calls.filter(([name]) => name === 'panes.HoldAs').map(([, states]) => states)
+  await page.getByRole('button', { name: 'Build' }).click()
+  await page.locator('main canvas').first().click()
+  const states = inspector(page).getByRole('group', { name: 'Hold it as' })
+  await states.getByRole('button', { name: 'Hovered' }).click()
+  await states.getByRole('button', { name: 'Pressed' }).click()
+  await expect(states.getByRole('button', { name: 'Pressed' })).toHaveAttribute('aria-pressed', 'true')
+  await states.getByRole('button', { name: 'Hovered' }).click()
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('hold it as visited')
+  await page.keyboard.press('Enter')
+  await expect.poll(held).toEqual([['hover'], ['hover', 'active'], ['active'], ['active', 'visited']])
+  // Go lets go of it by itself, and the window says so.
+  await page.getByRole('button', { name: 'Pick an element' }).click()
+  await page.locator('main canvas').first().click()
+  await expect(states.getByRole('button', { name: 'Pressed' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('two colours are picked, copied and compared', async ({ page, open }) => {
+  const taken = ['#c81040', '#ffffff']
+  const backend = await open({ ...answers, 'panes.ColourAt': () => taken.shift() })
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('pick a colour')
+  await page.keyboard.press('Enter')
+  const own = inspector(page).getByRole('region', { name: 'Colours' })
+  await expect(own.getByRole('button', { name: 'Colour, from a pane' })).toHaveAttribute('aria-pressed', 'true')
+  const canvas = page.locator('main canvas').nth(1)
+  await canvas.hover()
+  await expect(outlines(page)).toHaveCount(0)
+  await canvas.click()
+  await expect(own.getByLabel('Colour', { exact: true })).toHaveValue('#c81040')
+  await expect(own.getByRole('group', { name: 'Copy colour as' }).getByRole('button')).toHaveText(['#c81040', 'rgb(200 16 64)', 'hsl(344 85% 42%)', /^oklch\(/])
+  const [, pane, x, y] = backend.calls.find(([name]) => name === 'panes.ColourAt')! as [string, number, number, number]
+  expect(pane).toBe(2)
+  expect(Math.abs(x - 640) + Math.abs(y - 400)).toBeLessThan(6)
+  await own.getByRole('button', { name: 'Beside it, from a pane' }).click()
+  await canvas.click()
+  await expect(own.getByRole('status')).toHaveText('5.82:1 Enough for any text (AA).')
+  // One can be typed as well.
+  await own.getByLabel('Beside it', { exact: true }).fill('rgb(200 16 64)')
+  await expect(own.getByRole('status')).toHaveText('1:1 Too faint for text or icons.')
+  await own.getByLabel('Beside it', { exact: true }).fill('nothing')
+  await expect(own.getByText("That isn't a colour")).toBeVisible()
+  expect(backend.calls.filter(([name, , , , pick]) => name === 'panes.Point' && pick)).toEqual([])
+})
+
+test('the inspector says what a screen reader is told, or why it is told nothing', async ({ page, open }) => {
+  const heard = { problem: '', left: '', role: 'button', name: 'More', from: 'contents', about: '', value: '', states: ['not expanded', 'opens menu'] }
+  let answer = heard
+  let picks = 0
+  await open({ ...answers, 'panes.Heard': () => answer, 'panes.Point': () => ({ ...shelf, name: `button#b${picks++}` }) })
+  await page.getByRole('button', { name: 'Build' }).click()
+  await page.locator('main canvas').first().click()
+  const told = page.getByRole('region', { name: 'What a screen reader is told' })
+  await expect(told).toContainText('More')
+  await expect(told).toContainText('from its words')
+  await expect(told).toContainText('not expanded, opens menu')
+
+  answer = { ...heard, name: '', from: '', states: [] }
+  await page.getByRole('button', { name: 'Pick an element' }).click()
+  await page.locator('main canvas').first().click({ position: { x: 9, y: 9 } })
+  await expect(told).toContainText('None, and it needs one')
+  answer = { ...heard, left: 'ariaHiddenElement' }
+  await page.getByRole('button', { name: 'Pick an element' }).click()
+  await page.locator('main canvas').first().click({ position: { x: 5, y: 5 } })
+  await expect(told).toContainText('Nothing. Its aria-hidden hides it.')
+})

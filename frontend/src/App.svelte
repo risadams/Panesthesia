@@ -3,32 +3,46 @@
   import { tick, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Errors, type Keyboard, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Scrolled, type Set as Saved, type Shot, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
+  import { colours } from './lib/Colours.svelte'
   import { followPictures, type Picture } from './lib/frames'
+  import { NAMED } from './lib/named'
+  import { strayed } from './lib/own'
   import { reason } from './lib/reason'
   import AddMenu from './lib/AddMenu.svelte'
   import Agent from './lib/Agent.svelte'
-  import { MARKS, SIGHTS } from './lib/check'
+  import { MARKS, SIGHTS, STRAINS } from './lib/check'
   import Check from './lib/Check.svelte'
+  import Compare from './lib/Compare.svelte'
   import Console from './lib/Console.svelte'
-  import { DEVICES, nameOf, ownSize, type Wanted } from './lib/devices'
+  import Depth from './lib/Depth.svelte'
+  import Flashing from './lib/Flashing.svelte'
+  import Site from './lib/Site.svelte'
+  import { walk } from './lib/walk.svelte'
+  import { errorsOf } from './lib/console'
+  import { DEVICES, nameOf, NETWORKS, ownSize, type Wanted } from './lib/devices'
   import type { Tool } from './lib/find'
   import FindTool from './lib/FindTool.svelte'
   import OptionsDialog from './lib/Options.svelte'
   import { mine } from './lib/mine.svelte'
   import Icon from './lib/Icon.svelte'
   import { newestOnly } from './lib/input'
+  import { countOf, POSES } from './lib/inspect'
   import Inspector from './lib/Inspector.svelte'
+  import Marker from './lib/Marker.svelte'
+  import { copyPicture, takeShot } from './lib/marking'
   import Network from './lib/Network.svelte'
   import Sets from './lib/Sets.svelte'
-  import Share from './lib/Share.svelte'
+  import Share, { type Part } from './lib/Share.svelte'
   import Speed from './lib/Speed.svelte'
+  import Source from './lib/Source.svelte'
   import Stored from './lib/Stored.svelte'
   import Tools from './lib/Tools.svelte'
   import Tree from './lib/Tree.svelte'
   import { atRight, pin, tray, type Tabs } from './lib/Bench.svelte'
   import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
+  import { isNothing, nothing, usualGrid, type Laid } from './lib/overlay'
   import Recent from './lib/Recent.svelte'
   import { matching, recall as recallRecent, remember as rememberRecent, withNewest } from './lib/recent'
   import { recall as recallLeft, remember, type Bench } from './lib/left'
@@ -51,7 +65,13 @@
   // Where the panes are, and which of them was used last. The address is that one's.
   let places = $state<Record<number, Place>>({})
   let used = $state<number>()
-  const place = $derived<Place | undefined>(places[used ?? 0] ?? places[panes.find(({ id }) => places[id])?.id ?? 0])
+  // One with a site of its own doesn't say where the others are.
+  const place = $derived.by<Place | undefined>(() => {
+    if (focus && places[focus]) return places[focus]
+    const known = panes.filter(({ id }) => places[id])
+    const common = known.some(({ own }) => !own) ? known.filter(({ own }) => !own) : known
+    return places[(common.find(({ id }) => id === used) ?? common[0])?.id ?? 0]
+  })
   let field = $state<HTMLInputElement>()
   // Nothing takes away what is being typed. Once it is asked for, it stays until the pane goes there.
   let entry = $state<'none' | 'typing' | 'asked'>('none')
@@ -91,12 +111,14 @@
   let wide = $state<Record<number, number>>({})
   $effect(() => Events.On('fitted', ({ data }) => void (wide[data.pane] = data.wide)))
 
+  /** The keyboards that are up. */
+  let keyboards = $state.raw<Record<number, Keyboard>>({})
+  $effect(() => Events.On('raised', ({ data }) => void (keyboards = { ...keyboards, [data.pane]: data })))
+
   /** Where a pane is, if that isn't where the address says. */
   function elsewhere(id: number) {
-    const page = (address: string) => address.split('#')[0]
-    const own = places[id]?.address
-    if (!own || !place?.address || page(own) === page(place.address)) return ''
-    return own.replace(/^https?:\/\//, '')
+    const pane = panes.find((pane) => pane.id === id)
+    return pane && !(place && panes.find((pane) => pane.id === place.pane)?.own) ? strayed(pane, places[id]?.address, place?.address) : ''
   }
 
   let stopped = $state(false)
@@ -142,7 +164,10 @@
     try {
       panes = (await Panes.Panes()) ?? []
       void Panes.Unpick()
-      void Panes.See(sight)
+      void Panes.See(browserSees(sight))
+      void Panes.Strictly(strict)
+      void Panes.StopWalk() // Nobody hears of one that an earlier window began.
+      void Panes.Strain(strained)
       void Panes.Mark(drawn)
       void recall()
       await Promise.all([choices(), Panes.Sets().then((all) => (sets = all ?? []), () => undefined)]) // Whoever saves or uses a set is told why not.
@@ -151,7 +176,7 @@
       browser = 'ready'
       void locate()
       for (const fits of (await Panes.Fitting()) ?? []) wide[fits.pane] ??= fits.wide
-      errors = ((await Panes.Console()) ?? []).filter(({ kind }) => kind === 'error').length
+      errors = errorsOf((await Panes.Console()) ?? [])
       if (was) await Panes.Open(was)
       else {
         try {
@@ -471,10 +496,12 @@
   let bench = $state<Bench>()
   const flip = (which: typeof bench) => (bench = bench === which ? undefined : which)
   // Debug opens the one that was open last.
-  const DEBUG = ['Console', 'Network', 'Speed', 'Stored'] as const
+  const DEBUG = ['Console', 'Network', 'Speed', 'Stored', 'Source'] as const
   let debug = $state<(typeof DEBUG)[number]>('Console')
+  let sharing = $state<Part>('link')
   const debugs = $derived(DEBUG.some((name) => name === bench))
   const tabs: Tabs = {
+    label: 'Debug shows',
     names: [...DEBUG],
     turn: (to) => (bench = debug = DEBUG.find((name) => name === to) ?? 'Console'),
   }
@@ -505,16 +532,31 @@
     }),
   )
 
+  // What is picked can be held as if it were hovered or focused. It is let go of when that changes.
+  let posed = $state.raw<string[]>([])
+  async function pose(as: string) {
+    const before = posed
+    posed = posed.includes(as) ? posed.filter((one) => one !== as) : [...posed, as]
+    try {
+      await Panes.HoldAs(posed)
+    } catch (error) {
+      posed = before
+      throw error
+    }
+  }
+
   function inspect(on: boolean) {
     inspects = on
     if (on) return aim(!picked)
     aim(false)
     picked = undefined
+    posed = []
     void Panes.Unpick()
   }
   function aim(on: boolean) {
     aiming = on
     dropping = false
+    taking = undefined
     pointed = undefined
   }
 
@@ -523,6 +565,14 @@
   function drop() {
     aim(true)
     dropping = true
+  }
+
+  // Which of the two colours the next press in a pane takes, if it takes one.
+  let taking = $state<number>()
+  function take(which: number | undefined) {
+    inspects = true
+    aim(which !== undefined)
+    taking = which
   }
 
   // What a form can be filled in with, to try it.
@@ -568,6 +618,12 @@
     tooled = usual?.id
     flip('devtools')
   }
+  $effect(() =>
+    Events.On('walked', ({ data }) => {
+      if (data.done) walk.end = data
+      else walk.walked = [...walk.walked, data]
+    }),
+  )
   $effect(() => Events.On('untooled', () => void (bench = bench === 'devtools' ? undefined : bench)))
   let picks = $state(0)
 
@@ -579,11 +635,18 @@
     if (at.pick) {
       if (at.layer && !element.name) return // It has just gone, and the tree is told so.
       picked = element
+      posed = []
       picks++
       if (!element.name) aim(true) // There is nothing to be had of it, so another can be tried.
     } else if ((aiming || at.layer) && latest === at) pointed = { pane: at.pane, element }
   })
   function point(pane: number, at: { x: number; y: number; pick: boolean } | { layer: number; pick: boolean } | undefined) {
+    if (taking !== undefined) {
+      if (!at?.pick || !('x' in at)) return // Nothing is outlined, because it would be in the way.
+      const which = taking
+      aim(false)
+      return attempt(Panes.ColourAt(pane, at.x, at.y).then((colour) => void (colours.texts[which] = colour)))
+    }
     if (latest?.pick && !at?.pick && !aiming && !(at && 'layer' in at)) return // The press was the last of it.
     latest = at && { pane, ...at }
     if (!at) pointed = undefined
@@ -596,24 +659,51 @@
     pointing(latest)
   }
 
-  // What a check shows is outlined for as long as the bench is open, or the inspector is.
-  const checks = $derived(bench === 'check')
+  // What a check shows is outlined for as long as the bench is open, or the inspector is. So is what
+  // the speed of a page is about.
+  const CHECKS = ['check', 'Depth', 'Flashing', 'Many pages'] as const
+  const checks = $derived(CHECKS.some((name) => name === bench))
+  const checkTabs: Tabs = {
+    label: 'Check shows',
+    names: ['Check', ...CHECKS.slice(1)],
+    turn: (to) => (bench = CHECKS.find((name) => name === to) ?? 'check'),
+  }
+  /** Shows an element that a check or the speed is about in every pane. */
+  function showIn(id: number, layer: number) {
+    pick(id)
+    point(id, { layer, pick: true })
+  }
+  let check = $state<Check>()
+  /** Has Check do something with what it found, opened first if it isn't. */
+  async function withCheck(does: 'copyAll' | 'save') {
+    bench = 'check'
+    await tick()
+    await check?.[does]()
+  }
+  const outlines = $derived(checks || bench === 'Speed')
   $effect(() => {
-    if (!checks) return
+    if (!outlines) return
     return () => {
       if (untrack(() => inspects)) return
       picked = undefined
+      posed = []
       void Panes.Unpick()
     }
   })
 
   // How the pages are seen, which stays when the bench is closed.
   let sight = $state('')
+  // Those that are drawn over the panes can be weaker or stronger, each on its own.
+  let strengths = $state<Record<string, number>>({})
+  const strength = $derived(strengths[sight] ?? 50)
+  const STEP = 10
+  const strengthen = (to: number) => (strengths[sight] = Math.min(100, Math.max(STEP, to)))
+  const browserSees = (sight: string) => (SIGHTS[sight].drawn ? '' : sight)
   async function see(wanted: string) {
     const before = sight
     sight = wanted
     try {
-      await Panes.See(wanted)
+      await Panes.See(browserSees(wanted))
       say(wanted ? `The pages are seen ${SIGHTS[wanted].name.toLowerCase()}. ${SIGHTS[wanted].about}.` : 'The pages are seen as they are.')
     } catch (error) {
       sight = before
@@ -631,9 +721,54 @@
     attempt(Panes.Mark(drawn))
   }
 
+  // What the pages are tried with, which they weren't made for. The window says so until it ends.
+  let strained = $state.raw<string[]>([])
+  async function strain(kind?: string) {
+    const before = strained
+    strained = kind ? (strained.includes(kind) ? strained.filter((one) => one !== kind) : [...strained, kind]) : []
+    try {
+      await Panes.Strain(strained)
+      const one = STRAINS.find((one) => one.kind === kind)
+      if (one && strained.includes(one.kind)) say(`${one.name}. ${one.about}.`)
+      else if (strained.length === 0) say('The pages are as they were.')
+    } catch (error) {
+      strained = before
+      throw error
+    }
+  }
+
+  // Whether text needs the stricter contrast, which stays for the next time.
+  const STRICT = 'strict'
+  let strict = $state(localStorage.getItem(STRICT) === 'on')
+  async function strictly(on: boolean) {
+    await Panes.Strictly(on)
+    strict = on
+    localStorage.setItem(STRICT, on ? 'on' : 'off')
+  }
+  // What the window lays over the panes to compare them with. It stays when the bench is closed.
+  let laid = $state.raw<Record<number, Laid>>({})
+  /** Whether Compare shows the page beside how it was, and not under a design. */
+  let earlier = $state(false)
+  let scrolled = $state.raw<Record<number, Scrolled>>({})
+  const lays = $derived(panes.some(({ id }) => laid[id]))
+  function lay(id: number, what: Laid | undefined) {
+    const next = { ...laid }
+    if (what && !isNothing(what)) next[id] = what
+    else delete next[id]
+    laid = next
+  }
+  $effect(() => Events.On('scrolled', ({ data }) => void (scrolled = { ...scrolled, [data.pane]: data })))
+  $effect(() => {
+    if (!lays || browser !== 'ready') return
+    void Panes.FollowScrolling(true)
+    return () => void Panes.FollowScrolling(false)
+  })
+
   // What the pages say in the console. Only how many errors there are is told, and the rest is asked
   // for while it shows.
-  let errors = $state(0)
+  let errors = $state.raw<Errors>({ lines: 0, panes: {} })
+  const wrongIn = (pane: number) => errors.panes?.[`${pane}`] ?? 0
+  let heard = $state<number>()
   let lines = $state.raw<Line[]>([])
   const listen = newestOnly(async () => void (lines = (await Panes.Console()) ?? []))
   $effect(() =>
@@ -646,10 +781,72 @@
     if (bench === 'Console') listen(undefined)
   })
 
+  function hear(pane: number) {
+    heard = pane
+    tabs.turn('Console')
+  }
+
   function attempt(work: Promise<unknown>) {
     problem = ''
     work.catch((error: unknown) => (problem = reason(error)))
   }
+
+  /** What the picked element is called, if it shows in a pane. */
+  const pickedIn = (id?: number) => (picked?.shapes?.some((shape) => shape.pane === id && !shape.problem) ? picked.name : undefined)
+  const shoot = (id: number, element: boolean) => Panes.Shoot(id, element, devicePixelRatio)
+  async function copyShot(id: number, element: boolean) {
+    await copyPicture(shoot(id, element).then(({ number }) => takeShot(number)))
+    say('Copied the picture.')
+  }
+  let marking = $state.raw<{ pane: number; shot: Shot }>()
+  async function markShot(id: number, element: boolean) {
+    marking = { pane: id, shot: await shoot(id, element) }
+  }
+
+  // What is being recorded, or was and isn't saved yet.
+  let recording = $state<{ seconds: number; over: boolean }>()
+  /** Whether it's being ended, or the user is being asked where it goes. */
+  let keeping = $state(false)
+  async function record(id = 0) {
+    if (recording) return
+    await Panes.Record(id)
+    recording = { seconds: 0, over: false }
+    said = ''
+  }
+  async function endRecording() {
+    if (!recording || recording.over) return
+    recording.over = keeping = true
+    try {
+      await Panes.StopRecording()
+    } catch (error) {
+      recording = undefined
+      keeping = false
+      throw error
+    }
+    await saveRecording()
+  }
+  async function saveRecording() {
+    keeping = true
+    try {
+      if (!(await Panes.SaveRecording())) return
+      recording = undefined
+      say('Saved the recording.')
+    } finally {
+      keeping = false
+    }
+  }
+  async function dropRecording() {
+    await Panes.DropRecording()
+    recording = undefined
+  }
+  $effect(() => Events.On('ended', () => attempt(endRecording())))
+  const films = $derived(recording?.over === false)
+  $effect(() => {
+    if (!films) return
+    const from = Date.now()
+    const clock = setInterval(() => recording && (recording.seconds = Math.floor((Date.now() - from) / 1000)), 200)
+    return () => clearInterval(clock)
+  })
 
   /** Saves a picture of a pane's whole page, or of every pane's if none is given. */
   let picturing = $state(false)
@@ -718,7 +915,7 @@
     const does = shortcut(event, mac, event.target instanceof Element && event.target.closest('[data-page]') !== null)
     if (!does || does === 'system') return
     event.preventDefault()
-    if (optioning) return
+    if (optioning || marking) return
     if (does === 'find') return void (finding = true)
     if (finding) return // What is behind it waits.
     if (does === 'options') return void (optioning = options !== undefined)
@@ -737,6 +934,7 @@
     await tick()
     field?.select()
   }
+  const sessions = $derived([...new Set(panes.map(({ session }) => session ?? ''))].filter(Boolean).sort())
 
   /** What the settings of every pane become at once. */
   function everyPane(part: Partial<Pane>) {
@@ -772,6 +970,7 @@
       for (const { width } of turns) all.push({ name: `Add a pane from ${width}`, at: 'where the site changes', words: 'breakpoint new', go: () => void add(ownSize(width, 900)) })
       for (const { group, all: devices } of DEVICES)
         for (const { name, pane } of devices) all.push({ name: `Add ${name}`, at: `${pane.width} × ${pane.height}`, words: `${group} new pane device`, go: () => void add(pane) })
+      for (const { name, words, pane } of NAMED) all.push({ name: `Add ${name}`, at: `${pane.width} × ${pane.height}`, words: `${words} new pane device`, go: () => void add(pane) })
       for (const { name, panes: those } of sets) all.push({ name: `Use the set ${name}`, at: (those ?? []).map(({ width }) => width).join(', '), words: 'saved workspace panes', go: () => void useSet(name) })
       all.push({ name: folder ? `Stop watching ${folder}` : 'Watch a folder', at: folder ? '' : 'reload when files change', words: 'live hot reload refresh files save', go: () => attempt(watch()) })
       for (const { name } of sets) all.push({ name: `Save the set ${name} to a file`, words: 'export share pass send colleague json', go: () => attempt(passSet(name)) })
@@ -786,8 +985,10 @@
         all.push({ name: 'More contrast in every pane', words: 'high prefers accessibility', go: () => everyPane({ contrast: 'more' }) })
         all.push({ name: 'Less contrast in every pane', words: 'low prefers accessibility', go: () => everyPane({ contrast: 'less' }) })
         all.push({ name: 'Contrast as the system has it in every pane', words: 'prefers accessibility', go: () => everyPane({ contrast: '' }) })
+        for (const [network, name] of Object.entries({ '': "this computer's network", ...NETWORKS })) all.push({ name: `Every pane ${network === 'none' ? 'without a network' : `on ${name}`}`, words: 'slow throttle offline connection speed mobile', go: () => everyPane({ network }) })
+        for (const slowed of [0, 4]) all.push({ name: slowed ? `Every pane ${slowed} times slower` : "Every pane at this computer's speed", words: 'slow cpu processor throttle', go: () => everyPane({ slowed }) })
         // Each is turned on until every pane has it.
-        const wish = (key: 'forced' | 'opaque' | 'saving' | 'print' | 'rtl', on: string, off: string, words: string) => {
+        const wish = (key: 'forced' | 'opaque' | 'saving' | 'print' | 'rtl' | 'keys', on: string, off: string, words: string) => {
           const had = panes.every((pane) => pane[key])
           all.push({ name: `${had ? off : on} in every pane`, words, go: () => everyPane({ [key]: !had }) })
         }
@@ -795,6 +996,7 @@
         wish('opaque', 'Nothing seen through', 'Things seen through again', 'transparency reduced glass blur')
         wish('saving', 'Less data', 'As much data as usual', 'save saver reduced slow')
         wish('rtl', 'Lay the page out from right to left', 'Lay the page out its own way', 'rtl direction arabic hebrew bidi mirror')
+        wish('keys', 'A keyboard comes up for fields', 'No keyboard comes up', 'phone virtual screen touch typing soft')
         wish('print', 'Lay the page out for print', 'Lay the page out for a screen', 'paper media printer pdf')
       }
       if (!focus) {
@@ -811,23 +1013,71 @@
     all.push(atRight() ? { name: 'Pin the tray to the bottom', words: 'dock devtools console tools side panel layout', go: () => pin('bottom') } : { name: 'Pin the tray to the right', words: 'dock devtools console tools side panel layout', go: () => pin('right') })
     all.push({ name: lists ? 'Hide the list of panes' : 'List the panes', words: 'show side', go: () => (lists = !lists) })
     if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect(true)) })
+    if (browser === 'ready') all.push({ name: 'Pick a colour', words: 'color eyedropper hex rgb hsl oklch contrast build', go: () => take(0) })
+    if (inspects && picked?.name) for (const [as, name] of Object.entries(POSES)) all.push({ name: `${posed.includes(as) ? 'Stop holding' : 'Hold'} it as ${name.toLowerCase()}`, at: picked.name, words: 'hover focus active visited state pseudo force element', go: () => attempt(pose(as)) })
     if (place?.address && usual) {
       const { id } = usual
       for (const [kind, { name, words }] of Object.entries(FILLS)) all.push({ name, words, go: () => attempt(fill(id, kind)) })
     }
     if (place?.address) all.push({ name: 'Drop a sample file on the page', words: 'upload drag attach form test picture pdf', go: drop })
-    const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load', Stored: 'debug cookies local session storage indexeddb clear' }
-    for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
-    all.push({ name: `${checks ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => flip('check') })
+    const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls inp load largest jumps', Stored: 'debug cookies local session storage indexeddb clear', Source: 'debug html markup view sent server difference diff' }
+    for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name === 'Source' ? 'the source of the page' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
+    if (usual) {
+      const { id, width } = usual
+      if (wrongIn(id) > 0) all.push({ name: "Show this pane's errors", at: String(width), words: 'debug console log javascript wrong', go: () => hear(id) })
+    }
+    if (place?.address && usual) {
+      const { id } = usual
+      all.push({ name: 'Clear the caches, and keep the cookies', words: 'debug stored cache storage empty refresh', go: () => attempt(Panes.ClearCaches(id).then(() => say('The caches are empty. The cookies are still there.'))) })
+    }
+    all.push({ name: `${bench === 'check' ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => flip('check') })
+    if (browser === 'ready') all.push({ name: bench === 'Depth' ? 'Put the page together again' : 'Pull the page apart', words: 'depth layers 3d stacking context z-index over behind exploded', go: () => flip('Depth') })
+    if (browser === 'ready') all.push({ name: `${bench === 'Many pages' ? 'Hide' : 'Look at'} many pages of the site`, words: 'check crawl whole site sitemap audit links all pages', go: () => flip('Many pages') })
+    if (walk.going) all.push({ name: 'Stop looking at the site', words: 'crawl many pages', go: () => attempt(Panes.StopWalk()) })
+    if (browser === 'ready') all.push({ name: `${bench === 'Flashing' ? 'Hide' : 'Show'} what flashes`, words: 'flashing blink strobe seizure epilepsy photosensitive wcag 2.3.1 animation video', go: () => flip('Flashing') })
+    if (place?.address) {
+      all.push({ name: 'Copy what needs a look', at: 'as Markdown', words: 'check findings faults issue export clipboard', go: () => attempt(withCheck('copyAll')) })
+      all.push({ name: 'Save a report of what needs a look', at: 'as Markdown', words: 'check findings faults export file audit', go: () => attempt(withCheck('save')) })
+    }
     if (browser === 'ready') {
+      for (const { kind, name, about, words } of STRAINS) all.push({ name: `${strained.includes(kind) ? 'Stop trying' : 'Try the pages with'} ${name.toLowerCase()}`, words: `${words} ${about} strain stress test layout`, go: () => attempt(strain(kind)) })
+      if (strained.length > 0) all.push({ name: 'Put it all back', at: 'the strains', words: 'layout as they were undo stop trying', go: () => attempt(strain()) })
+      all.push({ name: strict ? 'Check text for the usual contrast' : 'Check text for the stricter contrast', at: strict ? '4.5:1' : '7:1', words: 'wcag aaa aa accessibility faint colour color', go: () => attempt(strictly(!strict)) })
       for (const { kind, name, about } of MARKS) all.push({ name: `${drawn.includes(kind) ? 'Stop drawing' : 'Draw'} ${name.toLowerCase()} on the pages`, words: `${about} outline debug layout overlay focus contrast`, go: () => draw(kind) })
       for (const [key, { name, words }] of Object.entries(SIGHTS)) {
         if (key !== sight) all.push({ name: `See the pages ${name.toLowerCase()}`, words: `${words} colour color blind blindness vision sight simulate`, go: () => attempt(see(key)) })
       }
+      if (SIGHTS[sight].drawn) {
+        const { name } = SIGHTS[sight]
+        if (strength < 100) all.push({ name: `${name}, but stronger`, at: `${strength}%`, words: 'sight vision more worse', go: () => strengthen(strength + 2 * STEP) })
+        if (strength > STEP) all.push({ name: `${name}, but weaker`, at: `${strength}%`, words: 'sight vision less better', go: () => strengthen(strength - 2 * STEP) })
+      }
+    }
+    all.push({ name: `${bench === 'compare' && !earlier ? 'Hide' : 'Show'} what lies over the panes`, words: 'compare design overlay mockup picture pixel perfect difference guides rulers', go: () => (bench === 'compare' && !earlier ? (bench = undefined) : ([bench, earlier] = ['compare', false])) })
+    all.push({ name: 'Compare the page with how it was', words: 'before after visual regression difference snapshot baseline screenshot slider', go: () => ((bench = 'compare'), (earlier = true)) })
+    if (panes.length > 0) {
+      const has = shown.every(({ id }) => laid[id]?.grid)
+      const grid = () => {
+        for (const { id, width } of shown) lay(id, { ...(laid[id] ?? nothing()), grid: has ? undefined : usualGrid(width) })
+        if (!has) [bench, earlier] = ['compare', false]
+      }
+      all.push({ name: `${has ? 'Hide' : 'Show'} a grid of columns over the panes`, words: 'compare design overlay layout twelve gutter', go: grid })
     }
     all.push({ name: `${bench === 'share' ? 'Hide' : 'Show'} how a link looks`, words: 'share social preview card og open graph twitter title description tags seo robots', go: () => flip('share') })
+    all.push({ name: 'Show structured data and the manifest', words: 'share json-ld microdata schema.org rich results search google install pwa icons webmanifest home screen splash installed app', go: () => ((bench = 'share'), (sharing = 'data')) })
     if (place?.address && usual) {
       const { id } = usual
+      if (films) all.push({ name: 'Stop recording', words: 'film video screencast capture end', go: () => attempt(endRecording()) })
+      else if (!recording) {
+        all.push({ name: 'Record this pane', at: String(usual.width), words: 'film video screencast capture movie', go: () => attempt(record(id)) })
+        if (shown.length > 1) all.push({ name: 'Record every pane', words: 'film video screencast capture movie all', go: () => attempt(record()) })
+      }
+      all.push({ name: 'Copy a picture of what is in sight', at: String(usual.width), words: 'screenshot capture clipboard png', go: () => attempt(copyShot(id, false)) })
+      all.push({ name: 'Mark a picture of what is in sight', at: String(usual.width), words: 'screenshot capture annotate draw arrow box text blur', go: () => attempt(markShot(id, false)) })
+      if (pickedIn(id)) {
+        all.push({ name: 'Copy a picture of the picked element', at: pickedIn(id), words: 'screenshot capture clipboard png', go: () => attempt(copyShot(id, true)) })
+        all.push({ name: 'Mark a picture of the picked element', at: pickedIn(id), words: 'screenshot capture annotate draw arrow box text blur', go: () => attempt(markShot(id, true)) })
+      }
       all.push({ name: 'Save a picture of the whole page', at: String(usual.width), words: 'screenshot capture full png export', go: () => attempt(picture(id)) })
       if (shown.length > 1) all.push({ name: 'Save a picture of every whole page', words: 'screenshot capture full png export all panes', go: () => attempt(picture()) })
     }
@@ -836,6 +1086,7 @@
       all.push({ name: bench === 'agent' ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => flip('agent') })
       if (agent.on) all.push({ name: 'Stop the agent', words: 'claude mcp', go: () => attempt(AgentService.Stop()) })
     }
+    if (options) all.push({ name: 'Headers for a site', words: 'request key token staging send', go: () => (optioning = true) })
     if (options) all.push({ name: 'Options', at: `${command},`, words: 'settings preferences start browser chrome edge devices sizes', go: () => (optioning = true) })
     all.push({ name: bare ? 'Show the tools' : 'Hide the tools', at: mac ? '⇧⌘H' : 'Ctrl Shift H', words: 'only panes present full clean chrome toolbar rail', go: () => (bare = !bare) })
     all.push({ name: above ? 'Let other windows cover this one' : 'Keep the window on top', words: 'always above pin float', go: () => attempt(rise()) })
@@ -932,14 +1183,15 @@
       </g>
     </svg>
     <button aria-pressed={lists} onclick={() => (lists = !lists)}><Icon name="panes" size={24} />Panes</button>
-    <button aria-pressed={inspects} aria-label={changes.length > 0 ? `Build, ${changes.length === 1 ? '1 rule' : `${changes.length} rules`} changed` : 'Build'} disabled={browser !== 'ready'} onclick={() => inspect(!inspects)}>
+    <button aria-pressed={inspects} aria-label={changes.length > 0 ? `Build, ${countOf(changes)}` : 'Build'} disabled={browser !== 'ready'} onclick={() => inspect(!inspects)}>
       <Icon name="build" size={24} />Build{#if changes.length > 0}<b class="count">{changes.length}</b>{/if}
     </button>
-    <button aria-pressed={debugs} aria-label={errors > 0 ? `Debug, ${errors === 1 ? '1 error' : `${errors} errors`}` : 'Debug'} onclick={() => (bench = debugs ? undefined : debug)}>
-      <Icon name="debug" size={24} />Debug{#if errors > 0}<b class="count">{errors > 99 ? '99+' : errors}</b>{/if}
+    <button aria-pressed={debugs} aria-label={errors.lines > 0 ? `Debug, ${errors.lines === 1 ? '1 error' : `${errors.lines} errors`}` : 'Debug'} onclick={() => (bench = debugs ? undefined : debug)}>
+      <Icon name="debug" size={24} />Debug{#if errors.lines > 0}<b class="count">{errors.lines > 99 ? '99+' : errors.lines}</b>{/if}
     </button>
     <button aria-pressed={bench === 'devtools'} disabled={browser !== 'ready'} onclick={devtools}><Icon name="devtools" size={24} />DevTools</button>
-    <button aria-pressed={checks} onclick={() => flip('check')}><Icon name="check" size={24} />Check</button>
+    <button aria-pressed={checks} onclick={() => (bench = checks ? undefined : 'check')}><Icon name="check" size={24} />Check</button>
+    <button aria-pressed={bench === 'compare'} onclick={() => flip('compare')}><Icon name="compare" size={24} />Compare</button>
     <button aria-pressed={bench === 'share'} onclick={() => flip('share')}><Icon name="share" size={24} />Share</button>
     {#if agent}
       <button aria-pressed={bench === 'agent'} onclick={() => flip('agent')}>
@@ -1009,7 +1261,8 @@
     <button class="icon" aria-label="Options" title="Options" aria-haspopup="dialog" disabled={!options} onclick={() => (optioning = true)}><Icon name="settings" size={20} /></button>
   </header>
 
-  {#if optioning && options}<OptionsDialog {options} {sets} changed={(now) => (options = now)} close={() => (optioning = false)} />{/if}
+  {#if optioning && options}<OptionsDialog {options} {sets} {address} changed={(now) => (options = now)} close={() => (optioning = false)} />{/if}
+  {#if marking}<Marker {...marking} {say} close={() => (marking = undefined)} />{/if}
   {#if finding}<FindTool {tools} close={() => (finding = false)} />{/if}
 
   {#if bare}<button class="back" onclick={() => (bare = false)}>Show the tools <kbd>{mac ? '⇧⌘H' : 'Ctrl Shift H'}</kbd></button>{/if}
@@ -1169,12 +1422,16 @@
                 look={() => void look()}
                 {pictures}
                 {together}
+                {sessions}
                 alone={focus === pane.id}
                 note={notes[pane.id]}
                 ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
                 elsewhere={elsewhere(pane.id)}
                 crashed={places[pane.id]?.crashed ?? false}
+                errors={wrongIn(pane.id)}
+                hear={() => hear(pane.id)}
                 wide={wide[pane.id] ?? 0}
+                keyboard={keyboards[pane.id]}
                 use={() => (used = pane.id)}
                 picked={used === pane.id}
                 answered={() => (ask = undefined)}
@@ -1186,6 +1443,9 @@
                 pointedName={pointed?.pane === pane.id ? pointed.element.name : undefined}
                 shape={picked?.shapes?.find((shape) => shape.pane === pane.id)}
                 marks={marks[pane.id]}
+                sight={SIGHTS[sight].drawn ? { kind: sight, strength: strength / 100 } : undefined}
+                laid={laid[pane.id]}
+                scrolled={scrolled[pane.id]}
                 focus={() => focusOn(pane.id)}
                 remove={() => void remove(pane.id)}
                 bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
@@ -1196,35 +1456,64 @@
       </main>
     </div>
     {#if inspects}
-      <Inspector panes={shown} {used} element={picked} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {pick} close={() => inspect(false)} />
+      <Inspector panes={shown} {used} element={picked} {picks} held={posed} hold={(as) => attempt(pose(as))} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {taking} {take} {pick} show={(id, layer) => point(id, { layer, pick: true })} apart={() => (bench = 'Depth')} close={() => inspect(false)} />
     {/if}
   </div>
 
   {#if bench === 'Console'}
-    <Console {panes} {focus} {lines} {tabs} {pick} {attempt} close={() => (bench = undefined)} />
+    <Console {panes} {focus} {lines} bind:only={heard} {tabs} {pick} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'Network'}
     <Network {panes} {tabs} {pick} close={() => (bench = undefined)} />
   {:else if bench === 'Speed'}
-    <Speed {panes} {tabs} {pick} close={() => (bench = undefined)} />
+    <Speed panes={shown} {tabs} {pick} show={showIn} close={() => (bench = undefined)} />
   {:else if bench === 'Stored'}
     <Stored pane={usual} {tabs} {attempt} close={() => (bench = undefined)} />
+  {:else if bench === 'Source'}
+    <Source pane={usual} at="{places[usual?.id ?? 0]?.address} {places[usual?.id ?? 0]?.loading}" {tabs} close={() => (bench = undefined)} />
   {:else if bench === 'check'}
     <Check
+      bind:this={check}
       panes={shown}
       pane={usual}
       at={shown.map(({ id }) => `${places[id]?.address} ${places[id]?.loading}`).join(' ')}
-      show={(id, layer) => {
-        pick(id)
-        point(id, { layer, pick: true })
-      }}
+      address={(id) => places[id]?.address ?? ''}
+      tabs={checkTabs}
+      show={showIn}
       {sight}
       see={(wanted) => attempt(see(wanted))}
+      {strength}
+      {strengthen}
       {drawn}
       {draw}
+      {strained}
+      strain={(kind) => attempt(strain(kind))}
+      {strict}
+      strictly={(on) => attempt(strictly(on))}
+      {say}
+      {attempt}
       close={() => (bench = undefined)}
     />
+  {:else if bench === 'Depth'}
+    <Depth pane={usual} at={usual ? `${places[usual.id]?.address} ${places[usual.id]?.loading}` : ''} tabs={checkTabs} show={showIn} close={() => (bench = undefined)} />
+  {:else if bench === 'Flashing'}
+    <Flashing pane={usual} at={usual ? (places[usual.id]?.address ?? '') : ''} tabs={checkTabs} show={showIn} {attempt} close={() => (bench = undefined)} />
+  {:else if bench === 'Many pages'}
+    <Site
+      panes={shown}
+      address={usual ? (places[usual.id]?.address ?? '') : ''}
+      tabs={checkTabs}
+      open={(address) => {
+        bench = 'check'
+        attempt(Panes.Open(address))
+      }}
+      {say}
+      {attempt}
+      close={() => (bench = undefined)}
+    />
+  {:else if bench === 'compare'}
+    <Compare panes={shown} pane={usual} {pick} {earlier} turn={(to) => (earlier = to)} {laid} {lay} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'share'}
-    <Share pane={usual} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} {attempt} close={() => (bench = undefined)} />
+    <Share pane={usual} part={sharing} turn={(part) => (sharing = part)} element={pickedIn(usual?.id)} copy={(element) => usual && attempt(copyShot(usual.id, element))} mark={(element) => usual && attempt(markShot(usual.id, element))} recording={recording !== undefined} record={(id) => attempt(record(id))} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} visit={(where) => void arrive(() => Panes.Open(where), false)} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'devtools' && browser === 'ready'}
     <Tools
       panes={shown}
@@ -1241,12 +1530,20 @@
   {/if}
 
   <footer>
+    {#if recording?.over}
+      <button disabled={keeping} onclick={() => attempt(saveRecording())}>Save the recording</button>
+      <button disabled={keeping} onclick={() => attempt(dropRecording())}>Throw it away</button>
+    {:else if recording}
+      <button class="wrong" onclick={() => attempt(endRecording())}>Recording, {Math.floor(recording.seconds / 60)}:{String(recording.seconds % 60).padStart(2, '0')}. Stop</button>
+    {/if}
     {#if agent?.on}
       <button onclick={() => (bench = 'agent')}>Agent: {agent.agent || 'waiting'}</button>
       {#if bench !== 'agent'}<button onclick={() => attempt(AgentService.Stop())}>Stop the agent</button>{/if}
     {/if}
     {#if sight}<button onclick={() => attempt(see(''))}>Seen {SIGHTS[sight].name.toLowerCase()}. Go back</button>{/if}
     {#if drawn.length > 0}<button onclick={() => draw()}>Drawn on. Clear the pages</button>{/if}
+    {#if strained.length > 0}<button onclick={() => attempt(strain())}>Strained. Put it all back</button>{/if}
+    {#if lays}<button onclick={() => (laid = {})}>Laid over. Clear the panes</button>{/if}
     {#if crashed.length > 0}
       <button class="wrong" onclick={() => pick(crashed[0].id)}>{crashed.length === 1 ? 'A page crashed' : `${crashed.length} pages crashed`}</button>
     {/if}
