@@ -27,6 +27,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - A folder opens as a site without a server, and pages load again when its files change. Local sites with a certificate of their own can be trusted. (#93, #104, #118, #119, #123, #124)
 - Saved sets of panes, the last ten addresses, options, and sizes of your own. The app opens as you left it, and a set can be passed on as a file. (#92, #103, #109, #110, #112, #113, #114, #116, #186)
 - One key hides the tools and leaves the panes, and the window can stay above the others. (#185)
+- `panesthesia` with an address or a folder opens it, in the window that's there if one is. A `panesthesia://` link does too, and asks first if the site isn't on this computer. (#183)
 - **Find a tool**, with Ctrl K, does anything the window can by name. (#51, #56)
 - [Docs](https://risadams.github.io/Panesthesia/), with walkthroughs on a practice site that's broken on purpose. (#136, #139)
 

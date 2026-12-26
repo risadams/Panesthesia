@@ -32,6 +32,7 @@ declare module "@wailsio/runtime" {
             "untooled": boolean;
             "watched": panes$0.Watched;
             "went": panes$0.Place;
+            "wished": boolean;
         }
     }
 }

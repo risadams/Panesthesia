@@ -164,6 +164,14 @@ export function Go(where: string): $CancellablePromise<void> {
 }
 
 /**
+ * Grant opens what was wished for, or forgets it, and returns its address in full. It returns nothing
+ * if there is a newer one, or it was answered already.
+ */
+export function Grant(id: number, yes: boolean): $CancellablePromise<string> {
+    return $Call.ByID(3290769695, id, yes);
+}
+
+/**
  * Head returns what a pane's page says about itself. Nothing is fetched for it.
  */
 export function Head(id: number): $CancellablePromise<$models.Head> {
@@ -489,4 +497,11 @@ export function Watch(): $CancellablePromise<$models.Watched> {
  */
 export function Watched(): $CancellablePromise<$models.Watched> {
     return $Call.ByID(1610538127);
+}
+
+/**
+ * Wished returns what is waiting to be opened, or none.
+ */
+export function Wished(): $CancellablePromise<$models.Wish> {
+    return $Call.ByID(1754912129);
 }

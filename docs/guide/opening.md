@@ -14,6 +14,29 @@ The arrows beside the address move every pane. So do <kbd>Alt</kbd>+<kbd>←</kb
 
 The button at the end of the field opens the page in your everyday browser.
 
+## From a command line
+
+```sh
+panesthesia localhost:5173
+panesthesia ./dist
+```
+
+An address opens as if you had typed it, and so does a folder or a page in one. If the app is running already, its window comes forward and opens it there. A folder with that name comes before an address, so add `https://` if you mean the site.
+
+`panesthesia` is the program you [built](install.md), such as `bin\panesthesia.exe`.
+
+## From a link
+
+A link in your own tools or notes can open a page here:
+
+```text
+panesthesia://open?url=http%3A%2F%2Flocalhost%3A5173%2Fmenu
+```
+
+What comes after `url=` is the page's address, encoded as in any link. For that to work, an installer has to have told your system about `panesthesia://`.
+
+Anyone can write such a link, so it can do nothing but open a web address. It can't open a folder, sign in or change a setting. If the site isn't on this computer, the app shows the address and asks you first.
+
 ## Local sites over https
 
 If a site on your own computer or network has a certificate that isn't trusted, the app says what's wrong with it and asks whether you trust it. Your answer holds until you close the app.

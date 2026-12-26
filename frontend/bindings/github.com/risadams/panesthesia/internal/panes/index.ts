@@ -58,5 +58,6 @@ export type {
     Usage,
     Wants,
     Watched,
-    Where
+    Where,
+    Wish
 } from "./models.js";

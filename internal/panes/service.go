@@ -78,6 +78,7 @@ type Service struct {
 	card         card
 	marked       marked
 	sets         sets
+	wishes       wishes
 	folder       folderWatch
 	samples      samples
 	served       served
@@ -163,6 +164,8 @@ type Tell struct {
 	ChooseFolder func() (string, error)
 	// ChooseFile asks for a file that holds sets, and returns none if nothing was chosen.
 	ChooseFile func() (string, error)
+	// Wished is called when something outside the window wants a page open. Wished, the method, says what.
+	Wished func()
 	// Went is called when a pane has gone somewhere, or begins or ends loading.
 	Went func(Place)
 	// Stopped is called when the browser has gone and nobody closed it. Panes starts it again.

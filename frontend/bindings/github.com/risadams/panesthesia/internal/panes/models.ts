@@ -1236,3 +1236,23 @@ export interface Where {
      */
     "nth": number;
 }
+
+/**
+ * Wish is a page that something outside the window wants open: a command line, or a link.
+ */
+export interface Wish {
+    /**
+     * None is 0.
+     */
+    "id": number;
+
+    /**
+     * Or a folder.
+     */
+    "address": string;
+
+    /**
+     * Whether it only opens if the user says so.
+     */
+    "ask": boolean;
+}
