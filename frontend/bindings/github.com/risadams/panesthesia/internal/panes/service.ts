@@ -509,6 +509,14 @@ export function Revert(id: number): $CancellablePromise<void> {
 }
 
 /**
+ * Revive loads the page of one pane again, and leaves the others as they are. It is for one that has
+ * crashed.
+ */
+export function Revive(id: number): $CancellablePromise<void> {
+    return $Call.ByID(1207468270, id);
+}
+
+/**
  * Reword gives what is picked other words, in every pane that has it. They are only ever words, and
  * never made into elements.
  */

@@ -141,7 +141,7 @@
     box-sizing: border-box;
     display: flex;
     grid-column: 2 / -1;
-    grid-row: 4;
+    grid-row: 3;
     flex-direction: column;
     min-height: 0;
     border-block-start: 1px solid var(--edge);
@@ -152,7 +152,7 @@
 
   .right {
     grid-column: 3;
-    grid-row: 3;
+    grid-row: 2;
     border-block-start: 0;
     border-inline-start: 1px solid var(--edge);
   }

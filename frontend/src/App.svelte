@@ -11,6 +11,7 @@
   import { strayed } from './lib/own'
   import { reason } from './lib/reason'
   import AddMenu from './lib/AddMenu.svelte'
+  import Card from './lib/Card.svelte'
   import Build, { BUILD, type Building } from './lib/Build.svelte'
   import Agent from './lib/Agent.svelte'
   import { MARKS, SIGHTS, STRAINS } from './lib/check'
@@ -1008,6 +1009,7 @@
   }
   $effect(() => Events.On('ended', () => attempt(endRecording())))
   const films = $derived(recording?.over === false)
+  const clockOf = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
   $effect(() => {
     if (!films) return
     const from = Date.now()
@@ -1346,7 +1348,6 @@
 
   // What a command line or a link wants open. A site that isn't on this computer is asked about.
   let wish = $state.raw<Wish>()
-  let sudden = $state(false) // Whether it came so lately that a press may have been meant for something else.
   /** What comes from outside takes no tab's place. With only one page open there are none to keep. */
   function apart() {
     if (opened.all.length > 1) opened = added(opened)
@@ -1359,12 +1360,6 @@
     await arrive(() => Panes.Grant(now.id, true), true)
   }
   $effect(() => Events.On('wished', () => void (browser === 'ready' && attempt(welcome()))))
-  $effect(() => {
-    if (!wish) return
-    sudden = true
-    const timer = setTimeout(() => (sudden = false), 700)
-    return () => clearTimeout(timer)
-  })
   function grant(yes: boolean) {
     const id = wish?.id ?? 0
     wish = undefined
@@ -1502,60 +1497,14 @@
   {#if looking}<LookMenu {above} rise={() => attempt(rise())} hide={() => ((bare = true), (looking = false))} keys={mac ? '⇧⌘H' : 'Ctrl Shift H'} close={() => (looking = false)} />{/if}
   {#if finding}<FindTool {tools} close={() => (finding = false)} />{/if}
 
+  {#if question}
+    {@const { id } = question}
+    {#key id}
+      <Questions {question} answer={(answer) => Panes.Answer(id, answer)} />
+    {/key}
+  {/if}
+
   {#if bare}<button class="back" onclick={() => (bare = false)}>Show the tools <kbd>{mac ? '⇧⌘H' : 'Ctrl Shift H'}</kbd></button>{/if}
-
-  <div class="notices">
-    {#if question}
-      {@const { id } = question}
-      {#key id}
-        <Questions {question} answer={(answer) => Panes.Answer(id, answer)} />
-      {/key}
-    {/if}
-
-    {#if dropping}
-      <section class="notice" role="status">
-        <p>Press where the sample file is to be dropped.</p>
-        <button onclick={() => aim(false)}>Cancel</button>
-      </section>
-    {/if}
-
-    {#if agent?.wants}
-      {@const { id, site, address, acts } = agent.wants}
-      <section class="notice" role="alert">
-        {#if acts}
-          <p>{agent.agent} wants to press and type on {site}. It could then do whatever you can do there, such as send a form or delete something.</p>
-        {:else}
-          <p>{agent.agent} wants to look at {site} in the panes. It could then read what you see there.</p>
-        {/if}
-        <code>{address}</code>
-        <button onclick={() => attempt(AgentService.Allow(id, true))}>Allow</button>
-        <button onclick={() => attempt(AgentService.Allow(id, false))}>Don't allow</button>
-      </section>
-    {/if}
-
-    {#if wish}
-      <section class="notice" role="alert">
-        <p>A link wants to open {new URL(wish.address).host} in the panes. That isn't on this computer.</p>
-        <code>{wish.address}</code>
-        <button disabled={sudden} onclick={() => grant(true)}>Open it</button>
-        <button disabled={sudden} onclick={() => grant(false)}>Don't open it</button>
-      </section>
-    {/if}
-
-    {#if stopped}
-      <section class="notice" role="alert">
-        <p>The browser that draws the panes has stopped.</p>
-        <button onclick={start}>Start it again</button>
-      </section>
-    {/if}
-
-    {#if problem}
-      <section class="notice wrong" role="alert">
-        <p>{problem}</p>
-        <button class="icon" aria-label="Close" onclick={() => (problem = '')}><Icon name="close" /></button>
-      </section>
-    {/if}
-  </div>
 
   <div class="stage" style:--below="{below}px">
     {#if opened.all.length > 1}
@@ -1568,13 +1517,75 @@
         {/each}
       </div>
     {/if}
-    {#if over.length > 0}
-      <div class="over" role="group" aria-label="What changes how the pages look">
-        <span>Shown with</span>
-        {#each over as { name, stop } (name)}<button aria-label="Stop showing: {name}" title="Stop" onclick={stop}>{name}<Icon name="close" size={12} /></button>{/each}
-        {#if over.length > 1}<button class="all" onclick={asTheyAre}>Put it all back</button>{/if}
+    {#if over.length > 0 || recording || dropping}
+      <div class="over" class:doing={recording || dropping}>
+        {#if recording}
+          <div class="film" role="group" aria-label="Recording">
+            {#if recording.over}
+              <span class="number">{clockOf(recording.seconds)}</span>
+              <button class="main" disabled={keeping} onclick={() => attempt(saveRecording())}>Save the recording</button>
+              <button disabled={keeping} onclick={() => attempt(dropRecording())}>Throw it away</button>
+            {:else}
+              <i></i><strong>Recording</strong> <span class="number">{clockOf(recording.seconds)}</span>
+              <button aria-label="Stop recording" onclick={() => attempt(endRecording())}>Stop</button>
+            {/if}
+          </div>
+        {/if}
+        {#if dropping}
+          <span role="status">Press where the sample file is to be dropped.</span>
+          <button onclick={() => aim(false)}>Cancel</button>
+        {/if}
+        {#if over.length > 0}
+          <div class="looks" role="group" aria-label="What changes how the pages look">
+            <span>Shown with</span>
+            {#each over as { name, stop } (name)}<button aria-label="Stop showing: {name}" title="Stop" onclick={stop}>{name}<Icon name="close" size={12} /></button>{/each}
+            {#if over.length > 1}<button class="all" onclick={asTheyAre}>Put it all back</button>{/if}
+          </div>
+        {/if}
       </div>
     {/if}
+
+    <div class="notices">
+      <div>
+        {#if agent?.wants}
+          {@const { id, site, address, acts } = agent.wants}
+          {#key id}
+            <Card
+              title={acts ? 'May it press and type here?' : 'May it look here?'}
+              text={acts
+                ? `${agent.agent} wants to press and type on ${site}. It could then do whatever you can do there, such as send a form or delete something.`
+                : `${agent.agent} wants to look at ${site} in the panes. It could then read what you see there.`}
+              {address}
+            >
+              <button onclick={() => attempt(AgentService.Allow(id, false))}>Don't allow</button>
+              <button onclick={() => attempt(AgentService.Allow(id, true))}>Allow</button>
+            </Card>
+          {/key}
+        {/if}
+
+        {#if wish}
+          {#key wish.id}
+            <Card title="Open {new URL(wish.address).host}?" text="A link wants to open it in the panes. It isn't on this computer." address={wish.address}>
+              <button onclick={() => grant(false)}>Don't open it</button>
+              <button onclick={() => grant(true)}>Open it</button>
+            </Card>
+          {/key}
+        {/if}
+
+        {#if stopped}
+          <Card title="The browser has stopped" text="It draws the panes, so none of them can load until it runs again.">
+            <button class="main" onclick={start}>Start it again</button>
+          </Card>
+        {/if}
+
+        {#if problem}
+          {#key problem}
+            <Card text={problem} wrong><button onclick={() => (problem = '')}>Close</button></Card>
+          {/key}
+        {/if}
+      </div>
+    </div>
+
     <!-- What scrolls has to be within reach of the keys. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <main
@@ -1633,6 +1644,7 @@
               ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
               elsewhere={elsewhere(pane.id)}
               crashed={places[pane.id]?.crashed ?? false}
+              revive={() => attempt(Panes.Revive(pane.id))}
               errors={wrongIn(pane.id)}
               hear={() => hear(pane.id)}
               wide={wide[pane.id] ?? 0}
@@ -1849,12 +1861,6 @@
   {/if}
 
   <footer>
-    {#if recording?.over}
-      <button disabled={keeping} onclick={() => attempt(saveRecording())}>Save the recording</button>
-      <button disabled={keeping} onclick={() => attempt(dropRecording())}>Throw it away</button>
-    {:else if recording}
-      <button class="wrong" onclick={() => attempt(endRecording())}>Recording, {Math.floor(recording.seconds / 60)}:{String(recording.seconds % 60).padStart(2, '0')}. Stop</button>
-    {/if}
     {#if agent?.on}
       <button onclick={() => (bench = 'agent')}>Agent: {agent.agent || 'waiting'}</button>
       {#if bench !== 'agent'}<button onclick={() => attempt(AgentService.Stop())}>Stop the agent</button>{/if}
@@ -1879,22 +1885,24 @@
 <style>
   .window {
     display: grid;
-    grid-template: 48px auto minmax(0, 1fr) auto 28px / 72px minmax(0, 1fr) auto;
+    grid-template: 48px minmax(0, 1fr) auto 28px / 72px minmax(0, 1fr) auto;
     height: 100%;
     overflow: hidden;
   }
 
   .bare {
-    grid-template: 0 auto minmax(0, 1fr) 0 0 / 0 minmax(0, 1fr) 0;
+    grid-template: 0 minmax(0, 1fr) 0 0 / 0 minmax(0, 1fr) 0;
   }
 
-  .bare > :global(:not(.stage, .notices, .back, dialog)),
-  .bare .stage > :global(:not(main)) {
+  .bare > :global(:not(.stage, .back, dialog)),
+  .bare .stage > :global(:not(main, .notices, .doing)),
+  .bare .looks {
     display: none;
   }
 
-  .bare .notices {
-    border: 0;
+  /* Below what says how to come back. */
+  .bare .notices > div {
+    inset-block-start: 44px;
   }
 
   /* It says how to come back, and then keeps out of the way until it is looked for. */
@@ -2108,35 +2116,34 @@
     }
   }
 
+  /* They lie over the canvas, and take no room from it. */
   .notices {
-    grid-column: 2 / -1;
-    grid-row: 2;
-    border-block-start: 1px solid var(--line);
+    position: relative;
+    z-index: 6;
+    flex: none;
+    height: 0;
   }
 
-  .notice {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-    padding: 8px 20px;
-    border-block-end: 1px solid var(--line);
-    background: var(--deep);
+  .notices > div {
+    position: absolute;
+    inset-block-start: 16px;
+    inset-inline: 16px;
+    display: grid;
+    gap: 12px;
+    grid-template-columns: minmax(0, 460px);
+    justify-content: center;
+    pointer-events: none;
   }
 
   .wrong {
     color: var(--wrong);
   }
 
-  .notice .icon {
-    margin-inline-start: auto;
-  }
-
   .stage {
     position: relative;
     display: flex;
     grid-column: 2;
-    grid-row: 3;
+    grid-row: 2;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
@@ -2195,6 +2202,32 @@
     padding: 6px 12px;
     border-block-end: 1px solid var(--line);
     background: var(--warm);
+  }
+
+  .looks,
+  .film {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .film {
+    margin-inline-end: 10px;
+    padding-inline-start: 4px;
+  }
+
+  .film i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--wrong);
+  }
+
+  .film strong {
+    color: var(--wrong);
+    font-size: var(--small);
+    font-weight: 500;
   }
 
   .over span {
@@ -2389,7 +2422,7 @@
   footer {
     display: flex;
     grid-column: 2 / -1;
-    grid-row: 5;
+    grid-row: 4;
     gap: 8px 16px;
     align-items: center;
     padding-inline: 12px 16px;

@@ -144,6 +144,8 @@ func TestAPageThatCrashes(t *testing.T) {
 		t.Fatal(err)
 	}
 	ready(ctx, t, s, 5, "/text")
+	ready(ctx, t, s, 6, "/text")
+	ask(ctx, t, s, 6, "window.typed = 'kept'")
 	page, _ := s.page(5)
 	// This ends the page's process, which looks the same from here. A real crash does too, but a
 	// system that keeps a dump of it may take a long time before it lets the browser know.
@@ -159,11 +161,17 @@ func TestAPageThatCrashes(t *testing.T) {
 	if took := time.Since(began); took > time.Second {
 		t.Errorf("pressing it took %v", took)
 	}
-	if err := s.Go(ctx, "reload"); err != nil {
+	if err := s.Revive(ctx, 5); err != nil {
 		t.Fatal(err)
 	}
 	eventually(ctx, t, "it is back", func() bool { return !w.at(5).Crashed })
 	ready(ctx, t, s, 5, "/text")
+	if kept := ask(ctx, t, s, 6, "window.typed"); kept != `"kept"` {
+		t.Errorf("another pane was loaded again too, and has %s", kept)
+	}
+	if err := s.Revive(ctx, 99); err == nil {
+		t.Error("a pane that isn't there was loaded again")
+	}
 }
 
 func TestABrowserThatStops(t *testing.T) {

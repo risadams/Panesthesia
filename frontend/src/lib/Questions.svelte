@@ -103,7 +103,7 @@
       <!-- svelte-ignore a11y_autofocus -->
       {#if words.no}<button type="button" autofocus={kind === 'certificate'} onclick={() => reply(false)}>{words.no}</button>{/if}
       <!-- svelte-ignore a11y_autofocus -->
-      <button class="main" disabled={answered && kind === 'files'} autofocus={!['prompt', 'sign-in', 'certificate'].includes(kind)}>{words.yes}</button>
+      <button class:main={kind !== 'certificate'} disabled={answered && kind === 'files'} autofocus={!['prompt', 'sign-in', 'certificate'].includes(kind)}>{words.yes}</button>
     </footer>
   </form>
 </dialog>

@@ -82,7 +82,11 @@ test('back, forward, reload and stop, with buttons and keys', async ({ page, ope
 test('a browser that stops can be started again, where it was', async ({ page, open }) => {
   const backend = await open(answers)
   await say(page, 'went', place)
+  const canvas = page.locator('main')
+  const before = await canvas.boundingBox()
   await say(page, 'stopped', true)
+  await expect(page.getByRole('alert')).toContainText('The browser has stopped')
+  expect(await canvas.boundingBox()).toEqual(before) // It lies over the panes, and moves none of them.
   await page.getByRole('button', { name: 'Start it again' }).click()
   await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Open')).toEqual([['panes.Open', 'http://localhost:5173/']])
   await expect(page.getByRole('alert')).toBeHidden()
@@ -91,8 +95,9 @@ test('a browser that stops can be started again, where it was', async ({ page, o
 })
 
 test('says why a page did not open, and which pane crashed', async ({ page, open }) => {
-  await open({
+  const backend = await open({
     ...answers,
+    'panes.Revive': null,
     'panes.Open': () => {
       throw new Error('nothing answers at localhost:5173. Is its server running')
     },
@@ -101,7 +106,15 @@ test('says why a page did not open, and which pane crashed', async ({ page, open
   await page.keyboard.press('Enter')
   await expect(page.getByRole('alert')).toContainText('othing answers at localhost:5173. Is its server running?')
   await say(page, 'went', { ...place, crashed: true })
-  await expect(page.getByRole('figure').first().getByRole('status')).toHaveText('This page crashed. Reload to try again')
+  const pane = page.getByRole('figure').first()
+  await expect(pane.getByRole('alert')).toHaveText('This page crashed')
+  await expect(page.getByRole('figure').nth(1).getByRole('alert')).toHaveCount(0)
+  // Only that one is loaded again, so nothing that was typed in the others is lost.
+  await pane.getByRole('button', { name: 'Reload the 390 by 300 pane' }).click()
+  await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Revive')).toEqual([['panes.Revive', 1]])
+  expect(backend.calls.filter(([name]) => name === 'panes.Go')).toEqual([])
+  await say(page, 'went', { ...place, turn: 2 })
+  await expect(pane.getByRole('alert')).toHaveCount(0)
 })
 
 test('the page is opened in the everyday browser', async ({ page, open }) => {

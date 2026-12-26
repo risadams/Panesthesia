@@ -58,6 +58,14 @@ On a pane itself you'll find:
 
 The bottom line says what just happened, what's wrong and how many panes are awake. Some of its words are buttons. **Scrolls sideways in 2 panes** takes you to the first of them.
 
+## What it asks
+
+When an agent wants to look at a site, a link wants one opened or the browser has stopped, a card over the panes says so. The panes stay where they are. For a moment its buttons can't be pressed, so that a press meant for a page doesn't answer it.
+
+What a page itself asks, such as a sign-in, comes in the middle of the window and waits for you.
+
+A page that crashed says so in its own pane. **Reload** there loads that one again, and leaves the others as they are.
+
 ## The panel
 
 Every tool opens in the same panel, one at a time. Its parts are along the top: Check has **Found**, **View**, **Outline** and three more. A tool opens again at the part you left.

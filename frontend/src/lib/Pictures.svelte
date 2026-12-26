@@ -54,7 +54,7 @@
   </section>
   <section aria-labelledby="record">
     <h3 id="record">Record</h3>
-    <p>A film of what you do, for ten minutes at most. The strip at the bottom ends it.</p>
+    <p>A film of what you do, for ten minutes at most. Stop, above the panes, ends it.</p>
     <div class="group" role="group" aria-labelledby="record">
       <button disabled={recording} onclick={() => record(pane.id)}>{pane.width}</button>
       <button disabled={recording} onclick={() => record()}>Every pane</button>
