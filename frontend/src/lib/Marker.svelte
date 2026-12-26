@@ -150,8 +150,8 @@
     height: calc(100% - 64px);
     max-height: none;
     padding: 0;
-    border: 1px solid var(--edge);
-    border-radius: 6px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner-large);
     background: var(--paper);
     color: var(--ink);
   }

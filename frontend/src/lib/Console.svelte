@@ -138,7 +138,7 @@
   .kind {
     flex: 0 0 64px;
     color: var(--quiet);
-    font: 500 14px/20px var(--reading);
+    font: 500 var(--small)/20px var(--reading);
   }
 
   .text {
@@ -168,7 +168,7 @@
 
   .run .text,
   .answer .text {
-    color: var(--teal);
+    color: var(--still);
   }
 
   .by {
@@ -185,8 +185,8 @@
   .by > button {
     min-height: 24px;
     padding: 0 6px;
-    border: 1px solid var(--edge);
-    border-radius: 3px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner);
     background: none;
     color: var(--quiet);
     font: inherit;

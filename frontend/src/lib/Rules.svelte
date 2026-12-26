@@ -181,7 +181,7 @@
     width: 10px;
     height: 10px;
     margin-inline-end: 6px;
-    border: 1px solid var(--edge);
+    border: var(--stroke) solid var(--edge);
   }
 
   input[type='text'] {

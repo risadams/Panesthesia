@@ -108,7 +108,7 @@
   .unsure {
     padding-inline-start: 20px;
     color: var(--quiet);
-    font-size: 14px;
+    font-size: var(--small);
     line-height: 20px;
     list-style: disc;
   }
@@ -137,7 +137,7 @@
   q {
     display: block;
     color: var(--quiet);
-    font-size: 14px;
+    font-size: var(--small);
     line-height: 20px;
   }
 </style>

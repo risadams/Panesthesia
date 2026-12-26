@@ -213,7 +213,7 @@
 
   .quiet,
   span {
-    font-size: 14px;
+    font-size: var(--small);
     line-height: 20px;
   }
 
@@ -268,8 +268,8 @@
 
   .sheet {
     position: absolute;
-    outline: 1px solid var(--teal);
-    background: color-mix(in srgb, var(--teal) 8%, transparent);
+    outline: 1px solid var(--still);
+    background: color-mix(in srgb, var(--still) 8%, transparent);
   }
 
   .beside {
@@ -277,7 +277,7 @@
   }
 
   .pointed {
-    outline: 3px solid var(--rose);
+    outline: 3px solid var(--accent);
   }
 
   canvas {
@@ -291,8 +291,8 @@
     inset-block-end: 100%;
     inset-inline-start: 0;
     padding: 0 6px;
-    background: var(--rose);
-    color: var(--on-rose);
+    background: var(--accent);
+    color: var(--on-accent);
     font: 400 12px/20px var(--code);
     white-space: nowrap;
   }

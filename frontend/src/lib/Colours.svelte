@@ -71,8 +71,8 @@
     flex: none;
     width: 28px;
     height: 28px;
-    border: 1px solid var(--edge);
-    border-radius: 4px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner);
   }
 
   input[type='text'] {

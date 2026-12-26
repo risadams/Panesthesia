@@ -270,13 +270,13 @@
 
   .own {
     overflow: hidden;
-    color: var(--teal);
+    color: var(--still);
     text-overflow: ellipsis;
   }
 
   strong {
     overflow: hidden;
-    font-size: 16px;
+    font-size: var(--large);
     font-weight: 500;
     text-overflow: ellipsis;
   }
@@ -348,8 +348,8 @@
     z-index: -1;
     inset: -28px -24px -20px;
     background:
-      radial-gradient(closest-side at 46% 48%, var(--rose) 82%, transparent),
-      radial-gradient(closest-side at 55% 53%, var(--rose) 82%, transparent);
+      radial-gradient(closest-side at 46% 48%, var(--accent) 82%, transparent),
+      radial-gradient(closest-side at 55% 53%, var(--accent) 82%, transparent);
     opacity: 0.2;
     content: '';
     pointer-events: none;
@@ -357,7 +357,7 @@
 
   .picked:not(.alone) .frame,
   .frame:has(:global(textarea:focus)) {
-    outline: 3px solid var(--rose);
+    outline: 3px solid var(--accent);
   }
 
   .alone .frame:has(:global(textarea:focus)) {
@@ -375,7 +375,7 @@
     position: absolute;
     inset-block-start: 100%;
     color: var(--wrong);
-    font-size: 14px;
+    font-size: var(--small);
     font-weight: 500;
     line-height: 20px;
     white-space: nowrap;

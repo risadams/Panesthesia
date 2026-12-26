@@ -45,8 +45,8 @@
     margin: 0;
     padding: 0;
     overflow: auto;
-    border: 1px solid var(--edge);
-    border-radius: 4px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner);
     background: var(--paper);
     color: var(--ink);
     list-style: none;
@@ -65,8 +65,8 @@
   }
 
   li[aria-selected='true'] {
-    background: var(--rose);
-    color: var(--on-rose);
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   li[aria-selected='true'] small {

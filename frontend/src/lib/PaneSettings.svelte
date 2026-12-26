@@ -254,7 +254,7 @@
     place-items: center;
     width: 24px;
     height: 24px;
-    border-radius: 4px;
+    border-radius: var(--corner);
     color: var(--quiet);
     cursor: default;
     list-style: none;
@@ -279,8 +279,8 @@
     column-gap: 28px;
     width: min(920px, 100vw - 16px);
     padding: 16px;
-    border: 1px solid var(--edge);
-    border-radius: 4px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner);
     background: var(--paper);
     color: var(--ink);
     white-space: normal;
@@ -309,7 +309,7 @@
 
   input[type='number'] {
     font-family: var(--code);
-    font-size: 14px;
+    font-size: var(--small);
   }
 
   input[type='number'],
@@ -319,7 +319,7 @@
   }
 
   h3 {
-    color: var(--teal);
+    color: var(--still);
   }
 
   p {

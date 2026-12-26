@@ -113,8 +113,8 @@
     box-sizing: border-box;
     width: min(28rem, 90vw);
     padding: 20px;
-    border: 1px solid var(--edge);
-    border-radius: 4px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner);
     background: var(--paper);
     color: var(--ink);
   }

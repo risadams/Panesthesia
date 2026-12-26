@@ -144,7 +144,7 @@
   .count {
     flex: none;
     min-width: 64px;
-    font-size: 14px;
+    font-size: var(--small);
   }
 
   .both {
@@ -172,7 +172,7 @@
     padding: 4px 20px;
     border-block-end: 1px solid var(--line);
     color: var(--quiet);
-    font: 500 14px/20px var(--reading);
+    font: 500 var(--small)/20px var(--reading);
   }
 
   .scroll {
@@ -221,7 +221,7 @@
   }
 
   .new {
-    background: color-mix(in srgb, var(--teal) 14%, transparent);
+    background: color-mix(in srgb, var(--still) 14%, transparent);
   }
 
   .none {
@@ -233,13 +233,13 @@
   }
 
   .here {
-    outline: 1px solid var(--rose);
+    outline: 1px solid var(--accent);
     outline-offset: -1px;
   }
 
   mark {
-    background: var(--rose);
-    color: var(--on-rose);
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   @container bench (max-width: 760px) {

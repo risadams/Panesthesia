@@ -4,7 +4,6 @@
   import { Service as Panes, type Header, type Options, type Set as Saved } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import Icon from './Icon.svelte'
   import { reason } from './reason'
-  import { theme, useTheme, type Theme } from './theme.svelte'
 
   interface Props {
     options: Options
@@ -99,15 +98,6 @@
     </label>
 
     <label>
-      <span>Window</span>
-      <select bind:value={() => theme(), (wanted: Theme) => useTheme(wanted)}>
-        <option value="">As this computer</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-      </select>
-    </label>
-
-    <label>
       <span>Draw the panes with</span>
       <select aria-describedby="browser" bind:value={() => options.browser, (browser: string) => void choose({ browser })}>
         <option value="">Chrome, or Edge without it</option>
@@ -185,8 +175,8 @@
     margin: 72px auto auto;
     padding: 0;
     overflow: auto;
-    border: 1px solid var(--edge);
-    border-radius: 6px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner-large);
     background: var(--paper);
     color: var(--ink);
   }
@@ -236,7 +226,7 @@
 
   h3 {
     margin-block-end: 4px;
-    color: var(--teal);
+    color: var(--still);
   }
 
   ul {
@@ -270,7 +260,7 @@
   .add input[type='number'] {
     width: 84px;
     font-family: var(--code);
-    font-size: 14px;
+    font-size: var(--small);
   }
 
   .name {

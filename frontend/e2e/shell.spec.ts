@@ -187,10 +187,11 @@ test('the window is light or dark as the system is, until it is switched here', 
   await open(answers)
   const paper = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)
   await expect.poll(paper).toBe('rgb(26, 22, 20)')
-  await page.getByRole('button', { name: 'Use the light window' }).click()
+  await page.getByRole('button', { name: 'Look' }).click()
+  await page.getByRole('button', { name: 'Light' }).click()
   await expect.poll(paper).toBe('rgb(250, 246, 239)')
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Use the dark window' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Look' })).toBeVisible()
   expect(await paper()).toBe('rgb(250, 246, 239)')
 })
 

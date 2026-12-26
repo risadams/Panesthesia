@@ -71,7 +71,7 @@
 
   h4 {
     margin: 0 0 4px;
-    font: 500 14px/20px var(--reading);
+    font: 500 var(--small)/20px var(--reading);
   }
 
   dl {

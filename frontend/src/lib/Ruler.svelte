@@ -122,7 +122,7 @@
   }
 
   .band {
-    background: var(--teal);
+    background: var(--still);
     opacity: 0.08;
   }
 
@@ -136,7 +136,7 @@
     min-height: 0;
     padding: 0;
     border: 0;
-    border-inline-start: 2px solid var(--teal);
+    border-inline-start: 2px solid var(--still);
     border-radius: 0;
     background: none;
     color: var(--paper);
@@ -146,7 +146,7 @@
 
   .turn.before {
     border-inline-start: 0;
-    border-inline-end: 2px solid var(--teal);
+    border-inline-end: 2px solid var(--still);
     transform: translateX(-100%);
   }
 
@@ -155,7 +155,7 @@
     height: 16px;
     margin-block-end: 7px;
     padding-inline: 3px 4px;
-    background: var(--teal);
+    background: var(--still);
   }
 
   /* The ruler's end may lie over the last of it. */
@@ -176,7 +176,7 @@
     display: grid;
     place-items: center;
     width: 24px;
-    border-radius: 4px;
+    border-radius: var(--corner);
     cursor: ew-resize;
     touch-action: none;
   }
@@ -185,7 +185,7 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: var(--rose);
+    background: var(--accent);
     box-shadow: 0 0 0 2px var(--paper);
     content: '';
   }

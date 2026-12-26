@@ -3,28 +3,125 @@
 
 :root {
   color-scheme: light dark;
-  --rose: light-dark(#cb0162, #e24a8a);
-  --teal: light-dark(#1a5b6e, #5ba3b8);
   --paper: light-dark(#faf6ef, #1a1614);
   --warm: light-dark(#f4ecdd, #241c19);
   --deep: light-dark(#ede3cf, #2a211c);
   --line: light-dark(#d8c9ad, #3a2d26);
-  --ink: light-dark(#1a1614, #f4ecdd);
-  --quiet: light-dark(#6b625a, #a89e8f);
   --edge: light-dark(#7d6e54, #8c7f6d);
-  --good: light-dark(#437139, #7fae6a);
-  --waiting: light-dark(#8a5c00, #d9a13f);
+  --ink: light-dark(#1a1614, #f4ecdd);
+  --quiet: light-dark(#625950, #a89e8f);
+  --accent: light-dark(#cb0162, #e24a8a);
+  --on-accent: light-dark(#faf6ef, #1a1614);
+  --still: light-dark(#1a5b6e, #5ba3b8);
+  --good: light-dark(#38602f, #7fae6a);
+  --waiting: light-dark(#7a5100, #d9a13f);
   --wrong: light-dark(#8f0044, #e8659a);
-  --on-rose: light-dark(#faf6ef, #1a1614);
+  --rail: #14100e;
+  --rail-ink: #f4ecdd;
+  --rail-quiet: #a89e8f;
+  --rail-accent: #e24a8a;
+  --rail-on: color-mix(in srgb, var(--rail-ink) 12%, var(--rail));
+
   --reading: 'Fraunces Variable', Georgia, serif;
   --code: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --heading: 22px;
+  --large: 16px;
+  --text: 15px;
+  --small: 14px;
+
+  --corner: 4px;
+  --corner-large: 6px;
+  --stroke: 1px;
+  --strong: 500;
+  --focus: 2px solid;
 
   /* Every line is a whole number of pixels, so that each pane starts on one. Text drawn across
      two half pixels is blurred. */
-  font: 400 15px/22px var(--reading);
+  font: 400 var(--text)/22px var(--reading);
   background: var(--paper);
   color: var(--ink);
-  accent-color: var(--rose);
+  accent-color: var(--accent);
+}
+
+/* The other themes, as Git Revenge has them (lib/theme.svelte.ts). Each says only what isn't as in
+   Ink. colours.test.ts holds the contrast of every one. */
+:root[data-ui-theme='corporate'] {
+  --paper: light-dark(#f6f7f9, #161b22);
+  --warm: light-dark(#ffffff, #1d232c);
+  --deep: light-dark(#eceff3, #242b36);
+  --line: light-dark(#d3d9e1, #323b48);
+  --edge: light-dark(#76808f, #74808f);
+  --ink: light-dark(#1b2330, #e4e8ee);
+  --quiet: light-dark(#556172, #9aa4b1);
+  --accent: light-dark(#2c5a85, #7ea6cf);
+  --on-accent: light-dark(#ffffff, #101722);
+  --still: light-dark(#3a6762, #7fb3a8);
+  --good: light-dark(#2f6b45, #74b48c);
+  --waiting: light-dark(#7a5200, #d6a84e);
+  --wrong: light-dark(#a53a3a, #e58a8a);
+  --rail: light-dark(#1d2530, #0e1218);
+  --rail-ink: #e4e8ee;
+  --rail-quiet: #a3adba;
+  --rail-accent: #7ea6cf;
+  --reading: 'Inter Variable', system-ui, sans-serif;
+  --heading: 20px;
+  --large: 15px;
+  --text: 14px;
+  --small: 13px;
+  --corner: 3px;
+}
+
+:root[data-ui-theme='phosphor'] {
+  --paper: light-dark(#f3f6ef, #0c100d);
+  --warm: light-dark(#e7efe0, #121813);
+  --deep: light-dark(#dde7d4, #182019);
+  --line: light-dark(#c2d0b7, #26332a);
+  --edge: light-dark(#657b69, #5f7d66);
+  --ink: light-dark(#16241a, #d3f0d8);
+  --quiet: light-dark(#4a604f, #86a98c);
+  --accent: light-dark(#1e6e38, #5ee08a);
+  --on-accent: light-dark(#f3f6ef, #0c100d);
+  --still: light-dark(#6f4a00, #e6b450);
+  --good: light-dark(#1b6433, #5ee08a);
+  --waiting: light-dark(#6f4a00, #e6b450);
+  --wrong: light-dark(#a1302f, #f0787a);
+  --rail: light-dark(#16241a, #000000);
+  --rail-ink: #d3f0d8;
+  --rail-quiet: #86a98c;
+  --rail-accent: #5ee08a;
+  --reading: var(--code);
+  --heading: 18px;
+  --large: 14px;
+  --text: 13px;
+  --small: 12px;
+  --corner: 0;
+  --corner-large: 0;
+  --focus: 2px dashed;
+}
+
+:root[data-ui-theme='contrast'] {
+  --paper: light-dark(#ffffff, #000000);
+  --warm: light-dark(#ffffff, #0a0a0a);
+  --deep: light-dark(#f0f0f0, #161616);
+  --line: light-dark(#595959, #a6a6a6);
+  --edge: light-dark(#000000, #ffffff);
+  --ink: light-dark(#000000, #ffffff);
+  --quiet: light-dark(#333333, #d0d0d0);
+  --accent: light-dark(#0b3ea8, #ffd23f);
+  --on-accent: light-dark(#ffffff, #000000);
+  --still: light-dark(#00594f, #5ee6d0);
+  --good: light-dark(#0a5a24, #7be38f);
+  --waiting: light-dark(#663f00, #ffd23f);
+  --wrong: light-dark(#9e001c, #ff8c9a);
+  --rail: #000000;
+  --rail-ink: #ffffff;
+  --rail-quiet: #d0d0d0;
+  --rail-accent: #ffd23f;
+  --reading: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --corner: 3px;
+  --stroke: 2px;
+  --strong: 700;
+  --focus: 3px solid;
 }
 
 /* The window's own switch, which comes before what the system says (lib/theme.svelte.ts). */
@@ -54,14 +151,14 @@ p {
 
 h1,
 h2 {
-  font-size: 22px;
+  font-size: var(--heading);
   font-weight: 500;
   line-height: 28px;
   letter-spacing: -0.02em;
 }
 
 h3 {
-  font-size: 16px;
+  font-size: var(--large);
   font-weight: 500;
 }
 
@@ -69,8 +166,8 @@ button,
 select,
 input:not([type='checkbox']) {
   box-sizing: border-box;
-  border: 1px solid var(--edge);
-  border-radius: 4px;
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--corner);
   background: var(--paper);
   color: inherit;
   font: inherit;
@@ -79,7 +176,7 @@ input:not([type='checkbox']) {
 button {
   min-height: 34px;
   padding: 0 12px;
-  font-weight: 500;
+  font-weight: var(--strong);
   white-space: nowrap;
 }
 
@@ -93,9 +190,9 @@ button:disabled {
 
 /* The one that matters most in a view, and there is only one. */
 button.main {
-  border-color: var(--rose);
-  background: var(--rose);
-  color: var(--on-rose);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 select,
@@ -135,15 +232,15 @@ button.icon.small:hover {
 .group {
   display: flex;
   flex: none;
-  border: 1px solid var(--edge);
-  border-radius: 4px;
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--corner);
   background: var(--paper);
 }
 
 .group button {
   min-height: 32px;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--corner);
   background: none;
 }
 
@@ -169,7 +266,7 @@ input[type='checkbox'] {
 }
 
 :focus-visible {
-  outline: 2px solid var(--rose);
+  outline: var(--focus) var(--accent);
   outline-offset: 3px;
 }
 
@@ -187,4 +284,26 @@ kbd {
   margin-inline-start: 6px;
   color: var(--quiet);
   font: 400 12px/20px var(--code);
+}
+
+/* Only the app's own names. Other buttons hold what is the page's, such as a line of its CSS, where
+   a capital is another letter. */
+:root[data-ui-theme='phosphor'] :is(h1, h2, nav button, .group button, button.main) {
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+/* What is pressed is outlined, so that it isn't told by its ground alone. */
+:root[data-ui-theme='contrast'] button:is([aria-pressed='true'], [aria-expanded='true']):not(.main) {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
+:root[data-ui-theme='contrast'] button:focus-visible {
+  outline: var(--focus) var(--accent);
+  outline-offset: 3px;
+}
+
+:root[data-ui-theme='contrast'] a {
+  text-decoration: underline;
 }

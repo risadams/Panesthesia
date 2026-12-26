@@ -331,7 +331,7 @@
   }
 
   .change .wrong {
-    font-size: 14px;
+    font-size: var(--small);
   }
 
   .path {
@@ -345,7 +345,7 @@
     gap: 4px;
     align-items: center;
     margin-block-start: 8px;
-    font-size: 14px;
+    font-size: var(--small);
   }
 
   .poses button {
@@ -362,7 +362,7 @@
     display: grid;
     gap: 4px;
     margin-block-start: 8px;
-    font-size: 14px;
+    font-size: var(--small);
   }
 
   .words input {
@@ -380,7 +380,7 @@
     grid-template-columns: 1fr auto;
     gap: 2px 8px;
     padding: 4px 8px 8px;
-    border: 1px solid var(--edge);
+    border: var(--stroke) solid var(--edge);
     background: var(--paper);
     font: 400 12px/20px var(--code);
   }
@@ -422,7 +422,7 @@
   }
 
   .on th button {
-    border-color: var(--rose);
+    border-color: var(--accent);
   }
 
   dl {
@@ -459,7 +459,7 @@
   }
 
   summary {
-    font-size: 16px;
+    font-size: var(--large);
     font-weight: 500;
   }
 

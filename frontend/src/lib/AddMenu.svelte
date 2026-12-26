@@ -106,14 +106,14 @@
     max-height: calc(100% - var(--bar, 48px) - 12px);
     padding: 16px;
     overflow: auto;
-    border: 1px solid var(--edge);
-    border-radius: 6px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner-large);
     background: var(--paper);
   }
 
   h3 {
     margin-block-end: 4px;
-    color: var(--teal);
+    color: var(--still);
   }
 
   p {
@@ -187,7 +187,7 @@
   input {
     width: 88px;
     font-family: var(--code);
-    font-size: 14px;
+    font-size: var(--small);
   }
 
   .end {

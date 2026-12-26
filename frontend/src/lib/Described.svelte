@@ -123,7 +123,7 @@
 
   h3 {
     margin: 0 0 4px;
-    font: 500 14px/20px var(--reading);
+    font: 500 var(--small)/20px var(--reading);
   }
 
   p {
@@ -190,7 +190,7 @@
     width: 100%;
     border-spacing: 0;
     table-layout: fixed;
-    font-size: 14px;
+    font-size: var(--small);
     line-height: 20px;
   }
 

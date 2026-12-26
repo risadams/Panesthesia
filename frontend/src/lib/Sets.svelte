@@ -139,8 +139,8 @@
     max-height: calc(100% - var(--bar, 48px) - 12px);
     padding: 16px;
     overflow: auto;
-    border: 1px solid var(--edge);
-    border-radius: 6px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner-large);
     background: var(--paper);
   }
 

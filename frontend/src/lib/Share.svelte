@@ -241,7 +241,7 @@
     width: 100%;
     padding: 6px 10px;
     border: 1px solid var(--edge);
-    border-radius: 4px;
+    border-radius: var(--corner);
     background: var(--paper);
     color: inherit;
     font: inherit;
@@ -263,7 +263,7 @@
     width: 100%;
     border-spacing: 0;
     table-layout: fixed;
-    font-size: 14px;
+    font-size: var(--small);
     line-height: 20px;
   }
 
@@ -346,7 +346,7 @@
   h3 {
     margin: 0 0 6px;
     color: var(--lesser);
-    font: 500 14px/20px var(--reading);
+    font: 500 var(--small)/20px var(--reading);
   }
 
   .card {

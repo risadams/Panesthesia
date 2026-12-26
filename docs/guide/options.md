@@ -10,9 +10,18 @@ What you see when the app opens:
 - **The panes, without a page.**
 - **A saved set.** One of [yours](sets.md).
 
-## Window
+## Look
 
-Light, dark, or as your computer has it. This is the app's own window. The pages keep their own colours, which each [pane's settings](devices.md) decide.
+Press **Look**, the half disc at the top right, for how the window itself looks. The pages keep their own colours, which each [pane's settings](devices.md) decide.
+
+| Theme | What it is |
+|---|---|
+| Ink | Watercolour ink on paper, in Fraunces. It's what you start with |
+| Corporate | Slate and steel blue, in Inter |
+| Phosphor | A terminal's green with square corners, in JetBrains Mono |
+| High Contrast | Black and white at 7:1 or more, in Atkinson Hyperlegible. What's pressed is outlined |
+
+Each is light, dark, or as your computer has it.
 
 ## Draw the panes with
 
