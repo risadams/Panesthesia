@@ -124,7 +124,7 @@ func TestUsingASet(t *testing.T) {
 	// With fewer, and no page of its own, so that the pages stay as they are.
 	ask(ctx, t, s, panes[0].ID, "window.stayed = true")
 	fewer, err := s.UseSet(ctx, "two")
-	if err != nil || !slices.Equal(sizes(fewer), []Pane{{ID: 1, Width: reference[0].Width, Height: reference[0].Height, Touch: reference[0].Touch, Agent: reference[0].Agent}, func() Pane { pane := reference[4]; pane.ID = 2; return pane }()}) {
+	if err != nil || !slices.Equal(sizes(fewer), []Pane{reference[0], func() Pane { pane := reference[4]; pane.ID = 2; return pane }()}) {
 		t.Fatalf("%v, %v", fewer, err)
 	}
 	if got := ask(ctx, t, s, fewer[0].ID, "String(window.stayed) + location.pathname"); got != `"true/text"` {
