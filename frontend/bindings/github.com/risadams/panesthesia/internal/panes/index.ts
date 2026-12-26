@@ -55,6 +55,7 @@ export type {
     Option,
     Options,
     Pane,
+    Part,
     Place,
     Plate,
     Question,

@@ -335,6 +335,18 @@ type Speed struct {
 	Largest float64 `json:"largest"` // The largest one did.
 	Loaded  float64 `json:"loaded"`
 	Jumps   float64 `json:"jumps"` // How much the page moved by itself, as Cumulative Layout Shift.
+	// Press is the longest that the page took to show what a press or a key did, as Interaction to
+	// Next Paint. It is zero until something was pressed.
+	Press  float64 `json:"press"`
+	Big    Part    `json:"big"`    // What the largest one is.
+	Jumped []Part  `json:"jumped"` // What moved, the most first.
+}
+
+// Part is an element that a measure is about. PointLayer takes its number.
+type Part struct {
+	Layer int     `json:"layer"` // Zero if the page doesn't have it any more.
+	Name  string  `json:"name"`
+	By    float64 `json:"by"` // How much of the measure it is.
 }
 
 // Speeds returns that of every pane that is awake, in the order of the panes.
@@ -346,7 +358,7 @@ func (s *Service) Speeds(ctx context.Context) []Speed {
 	s.each(func(p *page) {
 		var speed Speed
 		if err := p.inWorld(ctx, "speed", &speed); err != nil {
-			speed = Speed{Problem: trouble(err)}
+			speed = Speed{Problem: trouble(err), Jumped: []Part{}}
 		}
 		speed.Pane = p.id
 		mu.Lock()

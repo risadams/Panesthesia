@@ -31,6 +31,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - **Debug** has one console for every pane, what the pages fetch, how fast each one is, and what the site has stored. (#60, #63, #67, #75, #76)
 - A pane shows how many errors its page has had, and pressing the number shows them. (#173)
 - Network shows the headers of a request and its answer, with cookies and keys covered until you ask. Network and Console can be narrowed by words and by kind. (#171)
+- Speed says how long a page takes to answer a press, and names the largest item and what jumped. Press a name to see it outlined in the panes. (#172)
 - **DevTools**, the browser's own, for one pane at a time. Tools open below the panes or beside them. (#64, #82, #100, #101)
 - **Check** lists faint text, small targets, what scrolls sideways, skipped headings, missing names and broken links. It draws them over the page, and shows a page as others see it. (#87, #88, #89, #90, #91, #95, #96, #97)
 - Check can look at many pages of a site, from its links, its sitemap or a list, and says once what is wrong on them all. (#164)

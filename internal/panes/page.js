@@ -1206,6 +1206,23 @@
     return true
   }
 
+  // How long the page took to show what each press or key did. The browser only keeps the slow ones, so
+  // the rest are listened to from the start.
+  const answers = new Map()
+  const answering = (list) => {
+    for (const { interactionId, duration } of list.getEntries()) if (interactionId) answers.set(interactionId, Math.max(duration, answers.get(interactionId) ?? 0))
+  }
+  if (window === top) {
+    const observer = new PerformanceObserver(answering)
+    observer.observe({ type: 'event', durationThreshold: 16, buffered: true })
+    observer.observe({ type: 'first-input', buffered: true })
+  }
+
+  const partOf = (node, by) => {
+    const element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement
+    return element?.isConnected ? { layer: numberOf(element), name: naming(element), by } : { layer: 0, name: '', by }
+  }
+
   // How fast the page was. The browser keeps the first of these, and tells the rest to whoever
   // asks, a moment later.
   async function speed() {
@@ -1220,17 +1237,28 @@
     for (const observer of observers) observer.disconnect()
     // What moves within a second of the last counts as one, for five at most, and the worst counts.
     let [jumps, sum, began, last] = [0, 0, 0, -Infinity]
-    for (const { startTime, value, hadRecentInput } of seen['layout-shift']) {
+    const moved = new Map()
+    for (const { startTime, value, hadRecentInput, sources } of seen['layout-shift']) {
       if (hadRecentInput) continue
+      for (const { node } of sources) {
+        const { layer } = partOf(node)
+        if (layer) moved.set(node, value + (moved.get(node) ?? 0))
+      }
       if (startTime - last > 1000 || startTime - began > 5000) [sum, began] = [0, startTime]
       last = startTime
       sum += value
       jumps = Math.max(jumps, sum)
     }
+    const largest = seen['largest-contentful-paint'].at(-1)
+    // Of very many, one in fifty may be slow.
+    const slow = [...answers.values()].sort((one, other) => other - one)
     return {
+      press: slow[Math.floor(slow.length / 50)] ?? 0,
+      big: partOf(largest?.element, 0),
+      jumped: [...moved].map(([node, by]) => partOf(node, by)).sort((one, other) => other.by - one.by).slice(0, 5),
       answer: page?.responseStart ?? 0, loaded: page?.loadEventEnd ?? 0, jumps,
       first: performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0,
-      largest: seen['largest-contentful-paint'].at(-1)?.startTime ?? 0,
+      largest: largest?.startTime ?? 0,
     }
   }
 
