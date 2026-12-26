@@ -67,8 +67,11 @@ func TestAPaneHasASignInOfItsOwn(t *testing.T) {
 	page.mu.Unlock()
 
 	stored, err := s.Stored(ctx, 1)
-	if err != nil || stored.Session != "Anna" || !strings.Contains(fmt.Sprint(stored.Items), "anna") || strings.Contains(fmt.Sprint(stored.Items), "bert") {
-		t.Errorf("stored for Anna is %+v (%v)", stored, err)
+	if err != nil || stored.Session != "Anna" || len(stored.Items) != 2 || stored.Items[0].Kind != "cookie" {
+		t.Fatalf("stored for Anna is %+v (%v)", stored, err)
+	}
+	if value, err := s.StoredValue(ctx, 1, stored.Items[0]); err != nil || value != "anna" { // It is covered until it is asked for.
+		t.Errorf("Anna's cookie is %q (%v)", value, err)
 	}
 	if err := s.ClearSite(ctx, 1); err != nil {
 		t.Fatal(err)
