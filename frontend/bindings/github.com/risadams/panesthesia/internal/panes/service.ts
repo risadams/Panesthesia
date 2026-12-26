@@ -237,6 +237,14 @@ export function Heard(id: number): $CancellablePromise<$models.Heard> {
 }
 
 /**
+ * HoldAs holds what is picked in every pane: as "hover", "focus", "focus-visible", "active" or
+ * "visited", or several of them. None lets go of it, and so does picking something else.
+ */
+export function HoldAs(states: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(3811558634, states);
+}
+
+/**
  * InFront says whether the app's window is the one that is used. While it isn't, the panes take less.
  */
 export function InFront(is: boolean): $CancellablePromise<void> {

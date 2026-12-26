@@ -25,6 +25,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - A ruler on each pane that marks where the site's own CSS changes. Press a mark to add a pane there, or drag the end to resize. A pane that scrolls sideways says so. (#50, #55, #57, #58)
 - Drop-downs, date pickers, questions and signing in, with back, forward and reload, and copy and paste with the rest of your system. (#22, #23, #24, #32, #33, #39, #40, #41, #42, #44)
 - **Build** picks the same element in every pane, says what differs, and tries CSS that you copy or undo. The page's elements are a tree beside it. Changes are there again after a restart. (#61, #62, #68, #72, #73, #74, #121, #126)
+- What's picked can be held as hovered, focused, pressed or visited in every pane, while you look at its rules. (#168)
 - **Debug** has one console for every pane, what the pages fetch, how fast each one is, and what the site has stored. (#60, #63, #67, #75, #76)
 - A pane shows how many errors its page has had, and pressing the number shows them. (#173)
 - Network shows the headers of a request and its answer, with cookies and keys covered until you ask. Network and Console can be narrowed by words and by kind. (#171)

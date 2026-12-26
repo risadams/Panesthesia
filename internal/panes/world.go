@@ -123,6 +123,7 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 				ctx, cancel := context.WithTimeout(context.Background(), patient)
 				defer cancel()
 				s.reedit(ctx, p)
+				s.repose(ctx, p)
 			}()
 		}
 		if report.Refused {

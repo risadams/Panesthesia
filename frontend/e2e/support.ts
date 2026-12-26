@@ -91,6 +91,7 @@ export const test = base.extend<Fixtures>({
         'panes.Fitting': [],
         'panes.Console': [],
         'panes.Unpick': null,
+        'panes.HoldAs': null,
         'panes.See': null,
         'panes.Sets': [],
         'panes.Watched': { folder: '', changed: [], more: 0, styles: false, problem: '' },

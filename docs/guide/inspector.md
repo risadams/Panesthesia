@@ -18,6 +18,12 @@ Press **Build** in the rail, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>, a
 
 **Layers**, on the left, is the page as a tree. Use it for what you can't reach with the pointer, such as something behind something else. Arrow keys open and close its parts.
 
+## Hold a state
+
+The styles for `:hover` go as soon as the pointer leaves for the inspector. Under **Hold it as**, press **Hovered**, **Focused**, **Focused by key**, **Pressed** or **Visited**, and the element stays that way in every pane. What it's in is hovered with it, as it would be. **Its CSS** then lists the rules that apply.
+
+Press the state again to let go. Picking something else lets go too.
+
 ## Try a change
 
 Everything here happens in every pane at once:

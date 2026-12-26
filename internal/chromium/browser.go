@@ -441,6 +441,18 @@ func (b *Browser) attach(ctx context.Context, target string) (*Page, error) {
 	return &Page{browser: b, target: target, session: attached.Session}, nil
 }
 
+// Beside attaches to the page once more. What only lasts for as long as someone is attached can be set
+// there, and Leave ends all of it.
+func (p *Page) Beside(ctx context.Context) (*Page, error) { return p.browser.attach(ctx, p.target) }
+
+// Leave lets go of a page that Beside returned.
+func (p *Page) Leave() {
+	if id, _, err := p.browser.conn.send("", "Target.detachFromTarget", map[string]any{"sessionId": p.session}); err == nil {
+		p.browser.conn.forget(id)
+	}
+	p.browser.conn.drop(p.session)
+}
+
 // Call sends a command to the page, waits for its answer, and reads that into result unless
 // result is nil.
 func (p *Page) Call(ctx context.Context, method string, params, result any) error {

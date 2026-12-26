@@ -1,5 +1,8 @@
 import type { Changed, Ruled, Shape } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
 
+/** What an element can be held as, by what Go calls it. */
+export const POSES: Record<string, string> = { hover: 'Hovered', focus: 'Focused', 'focus-visible': 'Focused by key', active: 'Pressed', visited: 'Visited' }
+
 /** A property that isn't the same in every pane, and which panes have which value. */
 export interface Difference {
   name: string
