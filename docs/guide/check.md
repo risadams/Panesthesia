@@ -43,6 +43,14 @@ Drag it to turn it, or use the arrow keys. The list has the sheets from the high
 
 When you pick an element, [the inspector](inspector.md) says which sheet it's on and what lies over it.
 
+## See what flashes
+
+What flashes more than three times in a second can cause a seizure. Bring what moves into sight, press **Flashing** at the top of the tray, then **Watch for 5 seconds**.
+
+The list says what flashed, how often in its worst second, how large and where. What's too often comes first (WCAG 2.3.1): a flash that is dark and light, or a strong red, over a large enough part of the page. Press one to show it in the panes.
+
+It says what it can't be sure of too. It sees only what's in sight in those seconds, and only as many pictures as the browser sends, so nothing found isn't a promise. For a video that's to be broadcast, use a test that's made for that.
+
 ## Strain the layout
 
 A layout that holds with the words it was made with may break with others. These buttons try every page at once, and what they add up to is one page under all of them:

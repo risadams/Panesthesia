@@ -23,6 +23,8 @@ export type {
     Filled,
     Finding,
     Fits,
+    Flash,
+    Flashing,
     Followed,
     Found,
     Head,

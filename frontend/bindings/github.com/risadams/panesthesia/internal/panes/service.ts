@@ -137,6 +137,13 @@ export function Fitting(): $CancellablePromise<$models.Fits[] | null> {
 }
 
 /**
+ * Flashes watches a pane for a few seconds, and says what flashes in it.
+ */
+export function Flashes(id: number): $CancellablePromise<$models.Flashing> {
+    return $Call.ByID(4038701247, id);
+}
+
+/**
  * Focus shows one pane and has the others sleep: they draw nothing, and their pages stop. It is
  * stretched to the size given, in CSS pixels, or keeps its own if that is zero. With no pane at
  * all, which is zero, the others wake, and go where the one went that they follow.

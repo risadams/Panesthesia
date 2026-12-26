@@ -1837,6 +1837,18 @@
     return { x, y, width: Math.max(0, Math.min(one.x + one.width, other.x + other.width) - x), height: Math.max(0, Math.min(one.y + one.height, other.y + other.height) - y) }
   }
 
+  /** The element that a part of the pane is about: the smallest there that holds most of it. */
+  function holding(part) {
+    const [x, y] = [part.x + part.width / 2, part.y + part.height / 2]
+    const all = document.elementsFromPoint(x / sight.scale + sight.offsetLeft, y / sight.scale + sight.offsetTop)
+    const share = (element) => {
+      const both = meet(boxOf(element), part)
+      return (both.width * both.height) / (part.width * part.height)
+    }
+    const element = all.find((one) => share(one) > 0.8) ?? all.at(-1)
+    return element ? { layer: numberOf(element), name: naming(element), text: wordsOf(element, 60) } : {}
+  }
+
   /** Every element with what decides which lies over which. */
   function painting() {
     const all = new Map()
@@ -2365,6 +2377,7 @@
     links,
     stack: afresh(stack),
     overPicked: afresh(overPicked),
+    holding: afresh(holding),
     marks: afresh(marks),
     pointAt: afresh(pointAt),
     pointLayer: afresh(pointLayer),

@@ -111,6 +111,7 @@ type page struct {
 	told    told
 	drawing drawing
 	pacer   pacer
+	watcher atomic.Pointer[watcher] // Set while it is watched for what flashes.
 	// pointing is held while the pointer is put where another pane has it.
 	pointing sync.Mutex
 	fitting  fitting
@@ -370,6 +371,7 @@ func (s *Service) draw(made *page) {
 				Scale  float64 `json:"pageScaleFactor"`
 				Width  float64 `json:"deviceWidth"` // Of what is drawn.
 				Height float64 `json:"deviceHeight"`
+				At     float64 `json:"timestamp"` // In seconds.
 			} `json:"metadata"`
 		}
 		if json.Unmarshal(params, &picture) != nil {
@@ -388,6 +390,9 @@ func (s *Service) draw(made *page) {
 				s.frames.put(made.id, picture.Data)
 			}
 			return
+		}
+		if watcher := made.watcher.Load(); watcher != nil {
+			watcher.take(picture.Of.At, picture.Data)
 		}
 		made.told.scale.Store(math.Float64bits(picture.Of.Scale))
 		made.settler.stream(picture.Data, rest)

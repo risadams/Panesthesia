@@ -429,6 +429,63 @@ export interface Fits {
 }
 
 /**
+ * Flash is one part of a page that flashes.
+ */
+export interface Flash {
+    /**
+     * Of the smallest element that holds it, or zero.
+     */
+    "layer": number;
+    "name": string;
+    "text": string;
+
+    /**
+     * In the pane's pixels.
+     */
+    "box": Box;
+
+    /**
+     * How many times in its worst second. Dark and light again are one.
+     */
+    "often": number;
+
+    /**
+     * Whether it goes to a strong red and back, which is worse than any other colour.
+     */
+    "red": boolean;
+
+    /**
+     * Whether it is more than three times in a second, over so much of what is looked at that it counts.
+     */
+    "bad": boolean;
+}
+
+/**
+ * Flashing is what flashed in a pane while it was watched (WCAG 2.3.1).
+ */
+export interface Flashing {
+    /**
+     * Why it couldn't be watched, as a Shape has it, or "unseen" if it is out of sight.
+     */
+    "problem": string;
+
+    /**
+     * For how long it was watched,
+     */
+    "seconds": number;
+
+    /**
+     * and how many pictures there were in a second of what moved. None if nothing did.
+     */
+    "rate": number;
+
+    /**
+     * The worst first.
+     */
+    "flashes": Flash[] | null;
+}
+
+/**
  * Followed is what came of following a link.
  */
 export interface Followed {
