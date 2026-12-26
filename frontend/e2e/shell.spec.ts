@@ -102,14 +102,13 @@ test('a pane on its own comes back on its own, at its own page', async ({ page, 
   await page.getByLabel('Settings of the 1280 by 800 pane').click()
   await page.getByLabel('Move the 1280 by 800 pane with the others').uncheck()
   await expect.poll(together).toEqual([1, 3])
-  await page.keyboard.press('Escape')
   await page.getByLabel('Remove the 1280 by 800 pane').click()
   await expect(canvases(page)).toHaveCount(2)
   await page.keyboard.press('Control+Shift+T')
   await expect(canvases(page)).toHaveCount(3)
   expect(backend.calls.find(([name]) => name === 'panes.Restore')?.slice(2)).toEqual([1, 'http://localhost:5173/hours'])
   await expect.poll(together).toEqual([1, 3])
-  await page.getByLabel('Settings of the 1280 by 800 pane').click()
+  // It is the pane that is used now, and its settings are still open.
   await expect(page.getByLabel('Move the 1280 by 800 pane with the others')).not.toBeChecked()
 })
 
@@ -202,15 +201,12 @@ test('a pane is asked for its dark colours from its caption', async ({ page, ope
   await expect(page.getByRole('figure')).toContainText('Laptop, dark')
 })
 
-test("a pane's settings lie over the panes beside it", async ({ page, open }) => {
+test("a pane's settings cover no pane", async ({ page, open }) => {
   await open({ ...answers, 'panes.Panes': [phone, { ...laptop, id: 4 }, laptop, wide] })
   await page.getByLabel('Settings of the 390 by 844 pane').click()
-  const covered = await page.locator('details[open] > div').evaluate((panel) => {
-    const { left, right, top, bottom } = panel.getBoundingClientRect()
-    const points = [left + 5, (left + right) / 2, right - 5].flatMap((x) => [top + 5, (top + bottom) / 2, bottom - 5].map((y) => [x, y]))
-    return points.filter(([x, y]) => !panel.contains(document.elementFromPoint(x, y)))
-  })
-  expect(covered).toEqual([])
+  const panel = (await page.getByRole('region', { name: 'Pane', exact: true }).boundingBox())!
+  const canvas = (await page.locator('main').boundingBox())!
+  expect(canvas.x + canvas.width).toBeLessThanOrEqual(panel.x)
 })
 
 test("a narrow pane's buttons lie over its name while they are wanted", async ({ page, open }) => {

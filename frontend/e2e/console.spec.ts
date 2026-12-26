@@ -73,7 +73,7 @@ test('someone who has just scrolled up stays there, and a bench made smaller sta
   await open({ ...answers, 'panes.Console': () => now })
   await page.getByRole('button', { name: /^Debug/ }).click()
   await expect(page.getByText('line 79')).toBeInViewport()
-  for (let i = 0; i < 4; i++) await page.getByRole('separator', { name: 'Height' }).press('ArrowDown')
+  for (let i = 0; i < 4; i++) await page.getByRole('separator', { name: 'How tall' }).press('ArrowDown')
   await expect(page.getByText('line 79')).toBeInViewport({ ratio: 1 })
   now = [...now, line(81, 'log', 'line 80', every())]
   await say(page, 'logged', { lines: 0, panes: {} })
@@ -142,7 +142,7 @@ test('the bench is as tall as it was dragged, and leaves room for the panes', as
   await open(answers)
   await page.getByRole('button', { name: /^Debug/ }).click()
   const bench = page.getByRole('region', { name: 'Console' })
-  const edge = page.getByRole('separator', { name: 'Height' })
+  const edge = page.getByRole('separator', { name: 'How tall' })
   const tall = async () => (await bench.boundingBox())!.height
   const [before, at] = [await tall(), (await edge.boundingBox())!]
   await page.mouse.move(400, at.y + 4)
@@ -177,7 +177,7 @@ test('the panel is pinned to the right, is as wide as it was dragged, and stays 
   expect((await canvas()).x + (await canvas()).width).toBeLessThanOrEqual((await box()).x)
   expect((await canvas()).y + (await canvas()).height).toBeCloseTo((await box()).y + (await box()).height, 0)
 
-  const edge = page.getByRole('separator', { name: 'Width' })
+  const edge = page.getByRole('separator', { name: 'How wide' })
   const [before, at] = [(await box()).width, (await edge.boundingBox())!]
   await page.mouse.move(at.x + 4, 400)
   await page.mouse.down()
@@ -199,13 +199,13 @@ test('the panel is pinned to the right, is as wide as it was dragged, and stays 
   await page.keyboard.press('Control+k')
   await page.keyboard.type('pin debug')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('separator', { name: 'Height' })).toBeVisible()
+  await expect(page.getByRole('separator', { name: 'How tall' })).toBeVisible()
   expect((await page.getByRole('region', { name: 'Network' }).boundingBox())!.height).toBe(tall)
 })
 
 test('each tool opens where it was pinned, and at the bottom if there is no room beside the panes', async ({ page, open }) => {
   await open(answers)
-  const [wide, tall] = ['Width', 'Height'].map((name) => page.getByRole('separator', { name }))
+  const [wide, tall] = ['How wide', 'How tall'].map((name) => page.getByRole('separator', { name }))
   const rail = page.getByRole('navigation', { name: 'Tools' })
   await rail.getByRole('button', { name: /^Debug/ }).click()
   await expect(tall).toBeVisible()

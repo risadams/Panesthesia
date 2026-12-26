@@ -48,6 +48,7 @@
   import { BENCHES, recall as recallLeft, remember, type Bench } from './lib/left'
   import PaneList from './lib/PaneList.svelte'
   import PanesMenu, { type Part as MenuPart } from './lib/PanesMenu.svelte'
+  import PaneSettings from './lib/PaneSettings.svelte'
   import PaneView from './lib/PaneView.svelte'
   import Questions from './lib/Questions.svelte'
   import { added, called, closed, moved, MOST as MOST_TABS, recall as recallTabs, remember as rememberTabs, type Tabs as Opened } from './lib/tabs'
@@ -628,7 +629,7 @@
 
   let agent = $state.raw<State>()
   /** What the panel shows, if it is open. */
-  let bench = $state<Bench | Building>()
+  let bench = $state<Bench | Building | 'pane'>()
   const flip = (which: typeof bench) => (bench = bench === which ? undefined : which)
   // Debug opens the one that was open last.
   const DEBUG = ['Console', 'Network', 'Speed', 'Stored', 'Source', 'DevTools'] as const
@@ -756,6 +757,11 @@
   })
 
   const usual = $derived(shown.find(({ id }) => id === used) ?? shown[0])
+  /** Opens the settings of a pane, or closes them. They go along to whichever pane is used. */
+  function settings(id: number) {
+    bench = bench === 'pane' && usual?.id === id ? undefined : 'pane'
+    used = id
+  }
 
   // The browser's own tools stay with their pane while others are used.
   let tooled = $state<number>()
@@ -825,7 +831,7 @@
     turn: (to) => (bench = checking = CHECKS.find((name) => name === to) ?? 'Found'),
   }
   /** The tool whose panel is open, as the rail has it. */
-  const tooling = $derived(!bench ? '' : inspects ? 'Build' : debugs ? 'Debug' : checks ? 'Check' : bench === 'compare' ? 'Compare' : bench === 'share' ? 'Share' : 'Agent')
+  const tooling = $derived(!bench ? '' : inspects ? 'Build' : debugs ? 'Debug' : checks ? 'Check' : bench === 'compare' ? 'Compare' : bench === 'share' ? 'Share' : bench === 'pane' ? 'Pane' : 'Agent')
   const turnOver = (which: (typeof CHECKS)[number]) => (bench === which ? (bench = undefined) : checkTabs.turn(which))
   /** Shows an element that a check or the speed is about in every pane. */
   function showIn(id: number, layer: number) {
@@ -1135,6 +1141,7 @@
     if (browser === 'ready') {
       if (focus) all.push({ name: 'Show all panes', words: 'canvas unfocus leave', go: () => (focus = undefined) })
       for (const pane of panes) if (pane.id !== focus) all.push({ name: `Focus on ${nameOf(pane)}`, at: String(pane.width), words: 'only single fill', go: () => focusOn(pane.id) })
+      for (const pane of shown) all.push({ name: `Settings of ${nameOf(pane)}`, at: String(pane.width), words: 'size density touch dark language zone network sign-in emulate device', go: () => ((bench = 'pane'), (used = pane.id)) })
       for (const { width } of turns) all.push({ name: `Add a pane from ${width}`, at: 'where the site changes', words: 'breakpoint new', go: () => void add(ownSize(width, 900)) })
       for (const { group, all: devices } of DEVICES)
         for (const { name, pane } of devices) all.push({ name: `Add ${name}`, at: `${pane.width} × ${pane.height}`, words: `${group} new pane device`, go: () => void add(pane) })
@@ -1182,7 +1189,7 @@
     all.push({ name: together ? 'Stop moving together' : 'Move together', words: 'sync scroll', go: () => (together = !together) })
     if (tooling && !cramped()) {
       const right = atRight(tooling)
-      all.push({ name: `Pin ${tooling} to the ${right ? 'bottom' : 'right'}`, words: 'dock panel tray side layout', go: () => pin(tooling, right ? 'bottom' : 'right') })
+      all.push({ name: `Pin ${bench === 'pane' ? 'the settings' : tooling} to the ${right ? 'bottom' : 'right'}`, words: 'dock panel tray side layout', go: () => pin(tooling, right ? 'bottom' : 'right') })
     }
     all.push({ name: 'List the panes', words: 'show open now awake asleep', go: () => (menu = 'panes') })
     if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect()) })
@@ -1619,8 +1626,8 @@
               add={(width) => void add(ownSize(width, 900))}
               look={() => void look()}
               {pictures}
-              {together}
-              {sessions}
+              setting={bench === 'pane' && usual?.id === pane.id}
+              settings={() => settings(pane.id)}
               alone={focus === pane.id}
               note={notes[pane.id]}
               ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
@@ -1646,7 +1653,6 @@
               scrolled={scrolled[pane.id]}
               focus={() => focusOn(pane.id)}
               remove={() => void remove(pane.id)}
-              bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
             />
           {/each}
         </div>
@@ -1757,6 +1763,20 @@
       {visit}
       close={() => (bench = undefined)}
     />
+  {:else if bench === 'pane' && usual}
+    {@const { id } = usual}
+    {#key id}
+      <PaneSettings
+        pane={usual}
+        {together}
+        {sessions}
+        change={(part) => change(id, part)}
+        bind:synced={() => !alone.has(id), (synced) => void (synced ? alone.delete(id) : alone.add(id))}
+        focus={() => focusOn(id)}
+        remove={() => void remove(id)}
+        close={() => (bench = undefined)}
+      />
+    {/key}
   {:else if bench === 'Console'}
     <Console {panes} {focus} {lines} bind:only={heard} {tabs} {pick} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'Network'}

@@ -1,6 +1,7 @@
 <!-- What the browser tells a screen reader about the picked element. -->
 <script lang="ts">
   import { untrack } from 'svelte'
+  import Fold from './Fold.svelte'
   import { Service as Panes, type Heard } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
 
   interface Props {
@@ -45,11 +46,13 @@
   const FROM: Record<string, string> = { contents: 'its words', label: 'its label', labelfor: 'its label', labelwrapped: 'its label', alt: 'its alt', title: 'its title', placeholder: 'its placeholder', legend: 'its legend', tablecaption: 'its caption', figcaption: 'its caption' }
   // Those that say nothing without a name.
   const NAMED = /^(button|link|textbox|searchbox|combobox|listbox|checkbox|radio|switch|slider|spinbutton|tab|menuitem|menuitemcheckbox|menuitemradio|image|img|dialog|alertdialog|iframe)$/i
+
+  const nameless = $derived(!!heard && !heard.left && !heard.name && NAMED.test(heard.role))
+  const says = $derived(!heard || heard.left ? 'nothing' : heard.name ? `${heard.role}, “${heard.name}”` : nameless ? `${heard.role} without a name` : heard.role)
 </script>
 
 {#if heard && !heard.problem}
-  <section aria-label="What a screen reader is told">
-    <h3>What a screen reader is told</h3>
+  <Fold name="What a screen reader is told" {says} wrong={nameless}>
     {#if heard.left}
       <p>Nothing. {LEFT[heard.left] ?? 'The browser leaves it out'}.</p>
     {:else}
@@ -60,26 +63,17 @@
         {#if heard.name}
           <dd><q>{heard.name}</q>{#if heard.from}<span>from {FROM[heard.from] ?? heard.from}</span>{/if}</dd>
         {:else}
-          <dd class:wrong={NAMED.test(heard.role)}>None{NAMED.test(heard.role) ? ', and it needs one' : ''}</dd>
+          <dd class:wrong={nameless}>None{nameless ? ', and it needs one' : ''}</dd>
         {/if}
         {#if heard.about}<dt>More about it</dt><dd><q>{heard.about}</q></dd>{/if}
         {#if heard.value}<dt>What is in it</dt><dd><q>{heard.value}</q></dd>{/if}
         {#if heard.states?.length}<dt>How it is</dt><dd>{heard.states.join(', ')}</dd>{/if}
       </dl>
     {/if}
-  </section>
+  </Fold>
 {/if}
 
 <style>
-  section {
-    padding: 12px 16px;
-    border-block-end: 1px solid var(--line);
-  }
-
-  h3 {
-    margin-block-end: 6px;
-  }
-
   p {
     margin: 0;
   }

@@ -2,16 +2,16 @@
 
 A pane isn't only a width. Its size, density, touch screen, colours, motion and browser name are set apart from the other panes, so you can have a dark phone beside a light laptop.
 
-Press the sliders in a pane's caption.
+Press the sliders in a pane's caption. The settings open in the panel, in groups that fold and say what's set in them while they're closed. Press another pane, and the panel shows that one's.
 
-![The settings of the tablet pane, open over the canvas](../img/pane-settings-light.webp#gh-light-mode-only)
-![The settings of the tablet pane, open over the canvas](../img/pane-settings-dark.webp#gh-dark-mode-only)
+![The settings of the tablet pane, open beside the canvas](../img/pane-settings-light.webp#gh-light-mode-only)
+![The settings of the tablet pane, open beside the canvas](../img/pane-settings-dark.webp#gh-dark-mode-only)
 
 | Setting | What it changes |
 |---|---|
 | Width and height | The size of the page, from 200 to 4000 each way |
 | Density | How many of its screen's pixels make one of the page's. It decides which picture a `srcset` gives, and what `resolution` answers. It loads again |
-| Turn on its side | Swaps the two |
+| Turn on its side | Swaps the width and the height |
 | Touch screen | Whether the page is told it has one. It loads again |
 | Its own site | A site that the pane keeps to while the others go elsewhere. See [below](#a-site-of-its-own) |
 | Sign-in | A name for cookies and storage apart from the other panes. See [below](#a-sign-in-of-its-own) |

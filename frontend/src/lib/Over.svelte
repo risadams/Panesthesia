@@ -2,6 +2,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { Service as Panes, type Covered } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import Fold from './Fold.svelte'
   import { newestOnly } from './input'
   import { reasonOf } from './stacking'
 
@@ -39,35 +40,34 @@
 </script>
 
 {#if found && !found.problem && sheets.length > 0}
-  <section aria-label="What lies over it">
-    <h3>What lies over it</h3>
-    {#if own && own.why !== 'page'}<p>It is a sheet of its own, {own.why === 'z-index' || own.why === 'position' ? `with ${reasonOf(own)}` : reasonOf(own)}.</p>{/if}
-    {#if inside}
-      <p>
-        {#if inside.why === 'page'}It lies on the page itself, and on no other sheet.{:else}Nothing gets it off the sheet it is on: <button class="name" onclick={() => show(inside.layer)}>{inside.name}</button>, {reasonOf(inside)}.{/if}
-      </p>
-    {/if}
-    <ul>
-      {#each over as one (one.layer)}
-        <li>
-          <button class="name" onclick={() => show(one.layer)}>{one.name}</button>
-          <span>{much(one.share)}, {reasonOf(one)}{#if one.clear}. It can't be seen, but takes the presses{/if}</span>
-        </li>
-      {/each}
-    </ul>
-    {#if over.length === 0}<p>Nothing does.</p>{/if}
-    {#if found.left > 0}<p>And {found.left} more.</p>{/if}
-    <button onclick={apart}>Pull the page apart</button>
-  </section>
+  <Fold name="What lies over it" says={over.length === 0 ? 'nothing' : `${over.length + found.left} ${over.length + found.left === 1 ? 'thing' : 'things'}`}>
+    <div>
+      {#if own && own.why !== 'page'}<p>It is a sheet of its own, {own.why === 'z-index' || own.why === 'position' ? `with ${reasonOf(own)}` : reasonOf(own)}.</p>{/if}
+      {#if inside}
+        <p>
+          {#if inside.why === 'page'}It lies on the page itself, and on no other sheet.{:else}Nothing gets it off the sheet it is on: <button class="name" onclick={() => show(inside.layer)}>{inside.name}</button>, {reasonOf(inside)}.{/if}
+        </p>
+      {/if}
+      <ul>
+        {#each over as one (one.layer)}
+          <li>
+            <button class="name" onclick={() => show(one.layer)}>{one.name}</button>
+            <span>{much(one.share)}, {reasonOf(one)}{#if one.clear}. It can't be seen, but takes the presses{/if}</span>
+          </li>
+        {/each}
+      </ul>
+      {#if over.length === 0}<p>Nothing does.</p>{/if}
+      {#if found.left > 0}<p>And {found.left} more.</p>{/if}
+      <button onclick={apart}>Pull the page apart</button>
+    </div>
+  </Fold>
 {/if}
 
 <style>
-  section {
+  div {
     display: grid;
     gap: 6px;
     justify-items: start;
-    padding: 12px 16px;
-    border-block-end: 1px solid var(--line);
   }
 
   p,

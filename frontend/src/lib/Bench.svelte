@@ -49,6 +49,9 @@
 
   interface Props {
     title: string
+    /** What stands at its top, if that isn't the name of the tool, and a size beside it. */
+    heading?: string
+    number?: string
     /** What it is about, beside the title. */
     about: string
     tabs?: Tabs
@@ -60,7 +63,7 @@
     close: () => void
   }
 
-  const { title, about, tabs, controls, lead, children, close }: Props = $props()
+  const { title, heading, number, about, tabs, controls, lead, children, close }: Props = $props()
 
   const tool = $derived(tabs?.tool ?? title)
   const right = $derived(atRight(tool))
@@ -98,7 +101,7 @@
     class="edge"
     role="separator"
     tabindex="0"
-    aria-label={right ? 'Width' : 'Height'}
+    aria-label={right ? 'How wide' : 'How tall'}
     aria-orientation={right ? 'vertical' : 'horizontal'}
     aria-valuenow={Math.round(size)}
     aria-valuemin={limits.least}
@@ -109,7 +112,7 @@
     onkeydown={keys}
   ></div>
   <header>
-    <h2 title={about}>{tool}</h2>
+    <h2 title={about}>{heading ?? tool}{#if number}<span class="number">{number}</span>{/if}</h2>
     {#if tabs}
       <div class="parts" role="group" aria-label={tabs.label}>
         {#each tabs.names as name (name)}
@@ -168,6 +171,10 @@
 
   h2 {
     flex: none;
+  }
+
+  h2 .number {
+    margin-inline-start: 8px;
   }
 
   .about {
