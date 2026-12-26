@@ -12,6 +12,7 @@
   import { MARKS, SIGHTS } from './lib/check'
   import Check from './lib/Check.svelte'
   import Console from './lib/Console.svelte'
+  import Depth from './lib/Depth.svelte'
   import { DEVICES, nameOf, ownSize, type Wanted } from './lib/devices'
   import type { Tool } from './lib/find'
   import FindTool from './lib/FindTool.svelte'
@@ -449,6 +450,7 @@
   let debug = $state<(typeof DEBUG)[number]>('Console')
   const debugs = $derived(DEBUG.some((name) => name === bench))
   const tabs: Tabs = {
+    label: 'Debug shows',
     names: [...DEBUG],
     turn: (to) => (bench = debug = DEBUG.find((name) => name === to) ?? 'Console'),
   }
@@ -571,7 +573,18 @@
   }
 
   // What a check shows is outlined for as long as the bench is open, or the inspector is.
-  const checks = $derived(bench === 'check')
+  const CHECKS = ['check', 'Depth'] as const
+  const checks = $derived(CHECKS.some((name) => name === bench))
+  const checkTabs: Tabs = {
+    label: 'Check shows',
+    names: ['Check', ...CHECKS.slice(1)],
+    turn: (to) => (bench = CHECKS.find((name) => name === to) ?? 'check'),
+  }
+  /** Shows an element that a check is about in every pane. */
+  function showIn(id: number, layer: number) {
+    pick(id)
+    point(id, { layer, pick: true })
+  }
   let check = $state<Check>()
   /** Has Check do something with what it found, opened first if it isn't. */
   async function withCheck(does: 'copyAll' | 'save') {
@@ -796,7 +809,8 @@
     if (place?.address) all.push({ name: 'Drop a sample file on the page', words: 'upload drag attach form test picture pdf', go: drop })
     const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load', Stored: 'debug cookies local session storage indexeddb clear' }
     for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
-    all.push({ name: `${checks ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => flip('check') })
+    all.push({ name: `${bench === 'check' ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => flip('check') })
+    if (browser === 'ready') all.push({ name: bench === 'Depth' ? 'Put the page together again' : 'Pull the page apart', words: 'depth layers 3d stacking context z-index over behind exploded', go: () => flip('Depth') })
     if (place?.address) {
       all.push({ name: 'Copy what needs a look', at: 'as Markdown', words: 'check findings faults issue export clipboard', go: () => attempt(withCheck('copyAll')) })
       all.push({ name: 'Save a report of what needs a look', at: 'as Markdown', words: 'check findings faults export file audit', go: () => attempt(withCheck('save')) })
@@ -924,7 +938,7 @@
       <Icon name="debug" size={24} />Debug{#if errors > 0}<b class="count">{errors > 99 ? '99+' : errors}</b>{/if}
     </button>
     <button aria-pressed={bench === 'devtools'} disabled={browser !== 'ready'} onclick={devtools}><Icon name="devtools" size={24} />DevTools</button>
-    <button aria-pressed={checks} onclick={() => flip('check')}><Icon name="check" size={24} />Check</button>
+    <button aria-pressed={checks} onclick={() => (bench = checks ? undefined : 'check')}><Icon name="check" size={24} />Check</button>
     <button aria-pressed={bench === 'share'} onclick={() => flip('share')}><Icon name="share" size={24} />Share</button>
     {#if agent}
       <button aria-pressed={bench === 'agent'} onclick={() => flip('agent')}>
@@ -1176,7 +1190,7 @@
       </main>
     </div>
     {#if inspects}
-      <Inspector panes={shown} {used} element={picked} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {pick} close={() => inspect(false)} />
+      <Inspector panes={shown} {used} element={picked} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {pick} show={(id, layer) => point(id, { layer, pick: true })} apart={() => (bench = 'Depth')} close={() => inspect(false)} />
     {/if}
   </div>
 
@@ -1195,10 +1209,8 @@
       pane={usual}
       at={shown.map(({ id }) => `${places[id]?.address} ${places[id]?.loading}`).join(' ')}
       address={(id) => places[id]?.address ?? ''}
-      show={(id, layer) => {
-        pick(id)
-        point(id, { layer, pick: true })
-      }}
+      tabs={checkTabs}
+      show={showIn}
       {sight}
       see={(wanted) => attempt(see(wanted))}
       {strength}
@@ -1209,6 +1221,8 @@
       {attempt}
       close={() => (bench = undefined)}
     />
+  {:else if bench === 'Depth'}
+    <Depth pane={usual} at={usual ? `${places[usual.id]?.address} ${places[usual.id]?.loading}` : ''} tabs={checkTabs} show={showIn} close={() => (bench = undefined)} />
   {:else if bench === 'share'}
     <Share pane={usual} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'devtools' && browser === 'ready'}

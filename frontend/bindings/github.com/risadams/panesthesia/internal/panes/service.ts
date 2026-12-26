@@ -240,6 +240,13 @@ export function Options(): $CancellablePromise<$models.Options> {
 }
 
 /**
+ * Over returns which sheet the element that is picked is on, and what lies over it, in a pane.
+ */
+export function Over(id: number): $CancellablePromise<$models.Covered> {
+    return $Call.ByID(93687821, id);
+}
+
+/**
  * Panes returns the panes, and starts the browser if it isn't running.
  */
 export function Panes(): $CancellablePromise<$models.Pane[] | null> {
@@ -399,6 +406,13 @@ export function ShowTools(width: number, height: number, density: number): $Canc
  */
 export function Speeds(): $CancellablePromise<$models.Speed[] | null> {
     return $Call.ByID(2621639843);
+}
+
+/**
+ * Stack returns the sheets of a pane's page that are in sight. Grown says when to ask again.
+ */
+export function Stack(id: number): $CancellablePromise<$models.Stacked> {
+    return $Call.ByID(942263753, id);
 }
 
 /**

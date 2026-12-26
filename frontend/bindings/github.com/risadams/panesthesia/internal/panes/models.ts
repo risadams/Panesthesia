@@ -142,6 +142,74 @@ export interface Checked {
 }
 
 /**
+ * Cover is something that lies over another.
+ */
+export interface Cover {
+    /**
+     * Its number in the tree of elements.
+     */
+    "layer": number;
+
+    /**
+     * As an Element's.
+     */
+    "name": string;
+    "text": string;
+
+    /**
+     * The CSS that makes it a sheet, "page" for a page as a whole, or "top" for what is opened over all
+     * of it. Empty if it isn't one, and only comes later or is placed.
+     */
+    "why": string;
+
+    /**
+     * Its z-index, if it has one.
+     */
+    "z": string;
+
+    /**
+     * What there is room to see of it, in the pane's pixels.
+     */
+    "box": Box;
+
+    /**
+     * How much of the other is under it, from 0 to 1.
+     */
+    "share": number;
+
+    /**
+     * Whether it only takes presses, and nothing is to be seen of it.
+     */
+    "clear": boolean;
+}
+
+/**
+ * Covered is what lies over the element that is picked, in a pane.
+ */
+export interface Covered {
+    /**
+     * As a Shape has it.
+     */
+    "problem": string;
+
+    /**
+     * Those it is on, from the lowest.
+     */
+    "sheets": Plate[] | null;
+
+    /**
+     * Whether the last of those is the element itself.
+     */
+    "own": boolean;
+
+    /**
+     * The highest first.
+     */
+    "over": Cover[] | null;
+    "left": number;
+}
+
+/**
  * Declaration is a line of a rule.
  */
 export interface Declaration {
@@ -818,6 +886,39 @@ export interface Place {
 }
 
 /**
+ * Plate is a sheet of a page: an element that is drawn as one with all that is in it, which CSS calls a
+ * stacking context.
+ */
+export interface Plate {
+    /**
+     * Its number in the tree of elements.
+     */
+    "layer": number;
+
+    /**
+     * As an Element's.
+     */
+    "name": string;
+    "text": string;
+
+    /**
+     * The CSS that makes it a sheet, "page" for a page as a whole, or "top" for what is opened over all
+     * of it. Empty if it isn't one, and only comes later or is placed.
+     */
+    "why": string;
+
+    /**
+     * Its z-index, if it has one.
+     */
+    "z": string;
+
+    /**
+     * What there is room to see of it, in the pane's pixels.
+     */
+    "box": Box;
+}
+
+/**
  * Question is something that a page waits for an answer to. When several panes ask the same, it is
  * one question, and its answer is for them all.
  */
@@ -1040,6 +1141,48 @@ export interface Shape {
 }
 
 /**
+ * Sheet is a plate with what is drawn in it.
+ */
+export interface Sheet {
+    /**
+     * Its number in the tree of elements.
+     */
+    "layer": number;
+
+    /**
+     * As an Element's.
+     */
+    "name": string;
+    "text": string;
+
+    /**
+     * The CSS that makes it a sheet, "page" for a page as a whole, or "top" for what is opened over all
+     * of it. Empty if it isn't one, and only comes later or is placed.
+     */
+    "why": string;
+
+    /**
+     * Its z-index, if it has one.
+     */
+    "z": string;
+
+    /**
+     * What there is room to see of it, in the pane's pixels.
+     */
+    "box": Box;
+
+    /**
+     * The number of the sheet it is on, or its own.
+     */
+    "within": number;
+
+    /**
+     * Where it draws anything itself.
+     */
+    "parts": Box[] | null;
+}
+
+/**
  * Speed is how fast a pane's page was. The panes load at the same time and share what the browser
  * keeps, so this compares them, and says little of a visitor's own wait. What hasn't happened is
  * zero, and the times are milliseconds after the page was asked for.
@@ -1072,6 +1215,22 @@ export interface Speed {
      * How much the page moved by itself, as Cumulative Layout Shift.
      */
     "jumps": number;
+}
+
+/**
+ * Stacked is what a pane's page is made of, from the lowest sheet to the highest.
+ */
+export interface Stacked {
+    /**
+     * Why it couldn't be looked at, if it couldn't, as a Shape has it.
+     */
+    "problem": string;
+    "plates": Sheet[] | null;
+
+    /**
+     * How many there was no room for, all of them lower.
+     */
+    "left": number;
 }
 
 /**

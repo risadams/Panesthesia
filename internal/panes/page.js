@@ -1585,6 +1585,164 @@
     return { findings, headings, unsure, apart, left: left + Math.max(0, seen - CHECKED) }
   }
 
+  // What lies over what. An element is drawn with the nearest thing around it that is placed or is a sheet
+  // of its own (CSS calls that a stacking context). Sheets are drawn by their z-index, and then in the
+  // order of the page, and nothing gets out of the one that it is in.
+  const PARTED = Object.entries({ opacity: '1', 'mix-blend-mode': 'normal', filter: 'none', 'backdrop-filter': 'none', 'clip-path': 'none', 'mask-image': 'none', isolation: 'auto', 'view-transition-name': 'none' })
+  const MOVED = Object.entries({ transform: 'none', translate: 'none', rotate: 'none', scale: 'none', perspective: 'none', 'offset-path': 'none', 'transform-style': 'flat' })
+  const PICTURES = /^(img|video|canvas|iframe|object|embed|svg)$/
+
+  /** Whether a z-index does anything for an element. */
+  function heeds(element, style) {
+    if (style.position !== 'static') return true
+    let around = above(element)
+    while (around && getComputedStyle(around).display === 'contents') around = above(around)
+    return around !== null && around.ownerDocument === element.ownerDocument && /flex|grid/.test(getComputedStyle(around).display)
+  }
+
+  /** Why an element is a sheet of its own: the CSS that makes it one, "page" or "top". Empty if it isn't. */
+  function sheeted(element, style) {
+    if (element === element.ownerDocument.documentElement) return 'page'
+    if (element.matches(':modal, :popover-open, :fullscreen')) return 'top'
+    if (/fixed|sticky/.test(style.position)) return 'position'
+    if (style.zIndex !== 'auto' && heeds(element, style)) return 'z-index'
+    const inLine = style.display === 'inline' && !PICTURES.test(element.localName)
+    const those = inLine ? PARTED : [...PARTED, ...MOVED]
+    const found = those.find(([name, usual]) => (style.getPropertyValue(name) || usual) !== usual)
+    if (found) return found[0]
+    const soon = style.willChange.split(/,\s*/)
+    if (soon.some((one) => one === 'position' || one === 'z-index' || those.some(([name]) => name === one))) return 'will-change'
+    return !inLine && (/layout|paint|strict|content/.test(style.contain) || /auto|hidden/.test(style.contentVisibility)) ? 'contain' : ''
+  }
+
+  const meet = (one, other) => {
+    if (!one || !other) return one ?? other
+    const [x, y] = [Math.max(one.x, other.x), Math.max(one.y, other.y)]
+    return { x, y, width: Math.max(0, Math.min(one.x + one.width, other.x + other.width) - x), height: Math.max(0, Math.min(one.y + one.height, other.y + other.height) - y) }
+  }
+
+  /** Every element with what decides which lies over which. */
+  function painting() {
+    const all = new Map()
+    // What is placed is let out of the boxes around it, until the one that it is placed in.
+    const walk = (element, cut, cutPlaced, floats) => {
+      if (all.size >= CHECKED) return
+      const style = getComputedStyle(element)
+      if (style.display === 'none') return
+      const why = sheeted(element, style)
+      const placed = style.position !== 'static'
+      const own = style.position === 'fixed' || why === 'top' ? null : style.position === 'absolute' ? cutPlaced : cut
+      const seen = meet(boxOf(element), own)
+      const z = why === 'top' ? Infinity : why && heeds(element, style) ? Number(style.zIndex) || 0 : 0
+      const lifted = why !== '' || placed
+      floats = !lifted && (floats || style.float !== 'none')
+      all.set(element, { at: all.size, why, z, lifted, floats, seen, style })
+      const root = element === element.ownerDocument.documentElement || element === element.ownerDocument.body
+      const within = /^i?frame$/.test(element.localName) || (!root && style.overflowX !== 'visible') ? seen : own
+      for (const kid of kidsOf(element)) walk(kid, within, placed || why === 'transform' ? within : cutPlaced, floats)
+    }
+    walk(document.documentElement, null, null, false)
+
+    /** The sheet that one is on. */
+    const sheetAround = (element) => {
+      if (all.get(element)?.why === 'top') return document.documentElement
+      let at = above(element)
+      while (at && !all.get(at)?.why) at = above(at)
+      return at
+    }
+    const chains = new Map()
+    const chainOf = (element) => {
+      let at = element
+      while (!all.get(at).lifted) at = above(at)
+      if (!chains.has(at)) {
+        const chain = []
+        for (let one = at; one; one = sheetAround(one)) chain.unshift(one)
+        chains.set(at, chain)
+      }
+      return chains.get(at)
+    }
+    /** Whether one is drawn after another, and what it is drawn with that the other isn't. */
+    const over = (one, other) => {
+      const [a, b] = [chainOf(one), chainOf(other)]
+      let i = 0
+      while (a[i] && a[i] === b[i]) i++
+      const [p, q] = [all.get(a[i]), all.get(b[i])]
+      const shared = a[i - 1]
+      const later = (x, y) => (x.z === y.z ? x.at > y.at : x.z > y.z)
+      if (p && q) return later(p, q) && a[i]
+      if (p) return (other === shared || p.z >= 0) && a[i]
+      if (q) return one !== shared && q.z < 0 && one
+      if (one === shared || other === shared) return other === shared && one
+      const [x, y] = [all.get(one), all.get(other)]
+      return (x.floats === y.floats ? x.at > y.at : x.floats) && one
+    }
+    return { all, sheetAround, over }
+  }
+
+  /** Whether there is anything of its own to be seen of an element. */
+  function draws(element, style) {
+    if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false
+    if (PICTURES.test(element.localName) || /^(input|textarea|select|progress|meter)$/.test(element.localName)) return true
+    if (ink(style.backgroundColor)[3] > 0 || style.backgroundImage !== 'none' || style.boxShadow !== 'none') return true
+    if (SIDES.some((side) => parseFloat(style.getPropertyValue(`border-${side}-width`)) > 0 && ink(style.getPropertyValue(`border-${side}-color`))[3] > 0)) return true
+    return [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim())
+  }
+
+  const plateOf = (element, { why, seen, style }) => ({ layer: numberOf(element), name: naming(element), text: wordsOf(element, 60), why, z: style.zIndex === 'auto' ? '' : style.zIndex, box: seen })
+  const large = (box) => box !== null && box.width > 1 && box.height > 1
+
+  /** The page's sheets that are in sight, the lowest first, each with the parts of it that something is drawn in. */
+  function stack(most) {
+    const PARTS = 60
+    const { all, sheetAround, over } = painting()
+    const pane = { x: 0, y: 0, width: sight.width * sight.scale, height: sight.height * sight.scale }
+    const plates = new Map()
+    for (const [element, one] of all) {
+      const seen = one.why === 'page' && element.ownerDocument === document ? pane : meet(one.seen, pane)
+      if (!large(seen)) continue
+      if (one.why && shown(element)) plates.set(element, { ...plateOf(element, one), box: seen, parts: one.why === 'page' ? [seen] : [], clear: false })
+      const plate = plates.get(one.why ? element : sheetAround(element))
+      if (!plate || plate.parts.length >= PARTS || !draws(element, one.style)) continue
+      const held = plate.parts.some((part) => seen.x >= part.x && seen.y >= part.y && seen.x + seen.width <= part.x + part.width && seen.y + seen.height <= part.y + part.height)
+      if (!held) plate.parts.push(seen)
+    }
+    const order = [...plates.keys()].sort((one, other) => (over(one, other) ? 1 : -1))
+    watch()(document)
+    return { plates: order.slice(-most).map((element) => ({ ...plates.get(element), within: numberOf(sheetAround(element) ?? element) })), left: Math.max(0, order.length - most) }
+  }
+
+  /** Which sheet the picked element is on, and what lies over it. */
+  function overPicked() {
+    const MOST = 20
+    if (!picked?.isConnected) return { problem: 'missing' }
+    if (!shown(picked)) return { problem: 'hidden' }
+    const { all, sheetAround, over } = painting()
+    const own = all.get(picked)
+    if (!own) return { problem: 'busy' }
+    const sheets = []
+    for (let at = own.why ? picked : sheetAround(picked); at; at = sheetAround(at)) sheets.unshift({ ...plateOf(at, all.get(at)), share: 0, clear: false })
+    const inIt = (element) => {
+      for (let at = element; at; at = above(at)) if (at === picked) return true
+      return false
+    }
+    const heads = new Map()
+    for (const [element, one] of all) {
+      const both = large(one.seen) && large(own.seen) ? meet(one.seen, own.seen) : null
+      if (!large(both) || inIt(element) || !shown(element)) continue
+      const head = over(element, picked)
+      if (!head) continue
+      // The boxes of words in a line reach over others that aren't behind them.
+      if (head === element && !one.lifted && /^inline/.test(one.style.display)) continue
+      const [drawn, taken] = [draws(element, one.style), one.style.pointerEvents !== 'none']
+      if (!drawn && !taken) continue
+      const share = (both.width * both.height) / (own.seen.width * own.seen.height)
+      const before = heads.get(head)
+      heads.set(head, { share: Math.max(share, before?.share ?? 0), clear: !drawn && (before?.clear ?? true) })
+    }
+    const order = [...heads.keys()].sort((one, other) => (over(one, other) ? -1 : 1))
+    return { sheets, own: own.why !== '', over: order.slice(0, MOST).map((element) => ({ ...plateOf(element, all.get(element)), ...heads.get(element) })), left: Math.max(0, order.length - MOST) }
+  }
+
   // What is marked on the page, for the window to draw over it. Finding it takes a while, and where it
   // is doesn't, so that is asked for again whenever the page moves.
   let marked = null
@@ -1600,7 +1758,7 @@
       }
       if (kinds.includes('headings')) for (const { layer, level, skips } of headings) all.push({ kind: 'headings', element: at(layer), label: `h${level}`, bad: skips })
     } else watch()(document)
-    if (kinds.includes('boxes') || kinds.includes('order')) {
+    if (['boxes', 'order', 'stacked'].some((kind) => kinds.includes(kind))) {
       const walk = (element) => {
         if (walked.length >= CHECKED) return
         walked.push(element)
@@ -1612,6 +1770,16 @@
       const stops = walked.filter((element) => element.tabIndex >= 0 && !/^i?frame$/.test(element.localName) && shown(element) && !element.closest(':disabled, [inert]'))
       const first = stops.filter(({ tabIndex }) => tabIndex > 0).sort((one, other) => one.tabIndex - other.tabIndex)
       for (const [i, element] of [...first, ...stops.filter(({ tabIndex }) => tabIndex === 0)].entries()) all.push({ kind: 'order', element, label: String(i + 1), bad: element.tabIndex > 0 })
+    }
+    if (kinds.includes('stacked')) {
+      for (const element of walked) {
+        const style = getComputedStyle(element)
+        const why = sheeted(element, style)
+        const z = style.zIndex === 'auto' ? '' : style.zIndex
+        if ((!z && !why) || why === 'page') continue
+        const idle = z !== '' && !heeds(element, style)
+        all.push({ kind: 'stacked', element, label: idle ? `${z} does nothing` : z || (why === 'position' ? style.position : why), bad: idle })
+      }
     }
     return { kinds: String(kinds), touch, all: all.filter(({ element }) => element), boxes: kinds.includes('boxes') ? walked : [] }
   }
@@ -1978,6 +2146,8 @@
     restyle,
     check: afresh(check),
     links,
+    stack: afresh(stack),
+    overPicked: afresh(overPicked),
     marks: afresh(marks),
     pointAt: afresh(pointAt),
     pointLayer: afresh(pointLayer),

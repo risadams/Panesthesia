@@ -22,6 +22,7 @@ export const MARKS: { kind: string; name: string; about: string }[] = [
   { kind: 'small', name: 'Small targets', about: 'In panes with a touch screen' },
   { kind: 'order', name: 'Order of Tab', about: 'Where Tab goes, one after the other' },
   { kind: 'headings', name: 'Headings', about: 'With their levels' },
+  { kind: 'stacked', name: 'Stacking', about: 'What has a z-index or makes a stacking context' },
 ]
 
 /** One thing that is wrong, and everywhere it is. */

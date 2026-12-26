@@ -10,6 +10,7 @@ Press **Build** in the rail, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>, a
 ## What it shows
 
 - **Box:** margin, border, padding and content, for the pane you picked in. Press a width further down to see another pane's.
+- **What lies over it:** the sheet it's on, what covers it and how much of it, and why. Something that can't be seen but takes the presses is told of too.
 - **Its CSS:** your site's own rules for the element, with file and line.
 - **In every pane:** how large it is at each width, or why it isn't there.
 - **What differs:** the styles that aren't the same in all of them, and which panes have which. This is often all you need.

@@ -22,6 +22,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - **DevTools**, the browser's own, for one pane at a time. Tools open below the panes or beside them. (#64, #82, #100, #101)
 - **Check** lists faint text, small targets, what scrolls sideways, skipped headings, missing names and broken links. It draws them over the page, and shows a page as others see it. (#87, #88, #89, #90, #91, #95, #96, #97)
 - Four more ways to see a page: with cataracts, through a tunnel, without the middle, and on a dim screen, each as strong as you like. (#167)
+- What lies over what: a mark on everything with a `z-index` or a stacking context, what covers the picked element, and **Depth**, the page pulled apart in sheets. (#165)
 - What Check found can be copied as Markdown, one fault or all of them, or saved as a report. (#162)
 - **Share** shows how a link to the page looks in eight places, with the tags to add, and saves pictures of whole pages. (#83, #84, #85, #86)
 - **Agent** lets a coding agent you already use read the panes, check the page and try CSS while you watch. It's off until you turn it on, and asks before it presses or types on a site. (#17, #45, #94, #105)
