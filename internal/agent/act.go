@@ -129,7 +129,7 @@ func (s *Service) actingTools(server *mcp.Server) {
 	})
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "check", Annotations: looks("Check the pages"),
-		Description: "Looks for what is wrong with the pages: what makes them scroll sideways, faint text, things too small for a finger, fields and buttons without a name, pictures without an alt, and headings that skip a level.",
+		Description: "Looks for what is wrong with the pages: what makes them scroll sideways, faint text, things too small for a finger, fields and buttons without a name, pictures without an alt, headings that skip a level, roles and ARIA that are wrong, ids that lead nowhere, and a missing main part. For faint text it says the nearest colour that passes.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in which) (*mcp.CallToolResult, any, error) {
 		return s.tell(ctx, in, "Checked ", s.check)
 	})
@@ -440,30 +440,64 @@ func (s *Service) network(asked []int, wrong bool) string {
 	return latest(lines, "The pages have asked for nothing.")
 }
 
-// wrongs says what a finding means, by the panes' names for it. The first are the worst.
+// wrongs says what a finding means, by the panes' names for it. The first are the worst. What an
+// attribute is about comes after its name.
 var wrongs = []struct {
 	kind string
-	says func(a, b float64) string
+	says func(a, b float64, what string) string
 }{
-	{"wide", func(a, b float64) string {
+	{"wide", func(a, b float64, _ string) string {
 		return fmt.Sprintf("makes the page scroll sideways: it is %v wide, and there is room for %v", a, b)
 	}},
-	{"faint", func(a, b float64) string {
-		return fmt.Sprintf("is too faint: its contrast is %v:1, and it needs %v:1", a, b)
+	{"faint", func(a, b float64, what string) string {
+		says := fmt.Sprintf("is too faint: its contrast is %v:1, and it needs %v:1", a, b)
+		if what != "" {
+			says += ", which " + what + " would have"
+		}
+		return says
 	}},
-	{"field", func(_, _ float64) string { return "is a field without a label" }},
-	{"nameless", func(_, _ float64) string { return "has no name that a screen reader could say" }},
-	{"picture", func(_, _ float64) string { return "is a picture without an alt" }},
-	{"small", func(a, b float64) string { return fmt.Sprintf("is small for a finger: %v by %v", a, b) }},
-	{"heading", func(a, b float64) string {
+	{"field", func(_, _ float64, _ string) string { return "is a field without a label" }},
+	{"nameless", func(_, _ float64, _ string) string { return "has no name that a screen reader could say" }},
+	{"picture", func(_, _ float64, _ string) string { return "is a picture without an alt" }},
+	{"small", func(a, b float64, _ string) string { return fmt.Sprintf("is small for a finger: %v by %v", a, b) }},
+	{"heading", func(a, b float64, _ string) string {
 		if b == 0 {
 			return fmt.Sprintf("is the first heading, and an h%v", a)
 		}
 		return fmt.Sprintf("is an h%v that comes after an h%v", a, b)
 	}},
-	{"empty", func(a, _ float64) string { return fmt.Sprintf("is an h%v without words", a) }},
-	{"lang", func(_, _ float64) string { return "doesn't say what language the page is in" }},
-	{"order", func(a, _ float64) string { return fmt.Sprintf("jumps the order of Tab, with a tabindex of %v", a) }},
+	{"empty", func(a, _ float64, _ string) string { return fmt.Sprintf("is an h%v without words", a) }},
+	{"lang", func(_, _ float64, _ string) string { return "doesn't say what language the page is in" }},
+	{"order", func(a, _ float64, _ string) string {
+		return fmt.Sprintf("jumps the order of Tab, with a tabindex of %v", a)
+	}},
+	{"role", func(_, _ float64, what string) string {
+		return fmt.Sprintf("has a role that doesn't exist: %q", tidy(what, 60))
+	}},
+	{"aria", func(_, _ float64, what string) string {
+		return fmt.Sprintf("has an attribute that doesn't exist: %s", tidy(what, 60))
+	}},
+	{"unfit", func(_, _ float64, what string) string {
+		name, role, _ := strings.Cut(what, " ")
+		if role == "generic" {
+			return fmt.Sprintf("has %s, which does nothing on an element without a role", name)
+		}
+		return fmt.Sprintf("has %s, which does nothing for its role, %s", name, role)
+	}},
+	{"needs", func(_, _ float64, what string) string {
+		name, role, _ := strings.Cut(what, " ")
+		return fmt.Sprintf("has the role %s, and that needs %s", role, name)
+	}},
+	{"lost", func(_, _ float64, what string) string {
+		name, id, _ := strings.Cut(what, " ")
+		return fmt.Sprintf("has %s=%q, and nothing on the page has that id", name, tidy(id, 60))
+	}},
+	{"main", func(a, _ float64, _ string) string {
+		if a == 0 {
+			return "has no main part, so nobody can skip to it"
+		}
+		return fmt.Sprintf("is one of %v main parts, and a page has one", a)
+	}},
 }
 
 func (s *Service) check(ctx context.Context, asked []int) string {
@@ -484,7 +518,7 @@ func (s *Service) check(ctx context.Context, asked []int) string {
 				if words := tidy(finding.Text, 80); words != "" {
 					line += fmt.Sprintf(" “%s”", words)
 				}
-				line += " " + wrong.says(finding.A, finding.B)
+				line += " " + wrong.says(finding.A, finding.B, finding.What)
 				if !finding.Bad {
 					line += " (worth a look, and not a fault as such)"
 				}

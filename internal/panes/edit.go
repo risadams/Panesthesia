@@ -302,23 +302,11 @@ type ruling struct {
 
 // ruling reads the rules for what is picked.
 func (s *Service) ruling(ctx context.Context, p *page, sheets []sheet) ([]ruling, error) {
-	p.worldMu.Lock()
-	world := p.world
-	p.worldMu.Unlock()
-	var held struct {
-		Result struct {
-			Object string `json:"objectId"`
-		} `json:"result"`
-	}
-	if err := p.Call(ctx, "Runtime.evaluate", map[string]any{
-		"expression": "panesthesia.thePicked()", "uniqueContextId": world, "objectGroup": "picked",
-	}, &held); err != nil {
+	object, err := p.holdPicked(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if held.Result.Object == "" {
-		return nil, errUnpicked
-	}
-	defer func() { _ = p.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": "picked"}) }()
+	defer p.letGo(object)
 	// The browser only numbers what is in a document that it was asked for.
 	if err := p.Call(ctx, "DOM.getDocument", map[string]any{"depth": 0}, nil); err != nil {
 		return nil, err
@@ -326,7 +314,7 @@ func (s *Service) ruling(ctx context.Context, p *page, sheets []sheet) ([]ruling
 	var node struct {
 		ID int `json:"nodeId"`
 	}
-	if err := p.Call(ctx, "DOM.requestNode", map[string]any{"objectId": held.Result.Object}, &node); err != nil {
+	if err := p.Call(ctx, "DOM.requestNode", map[string]any{"objectId": object}, &node); err != nil {
 		return nil, err
 	}
 	var got struct {
