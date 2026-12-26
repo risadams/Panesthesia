@@ -19,6 +19,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - Headers that every pane sends to one site, such as the key of a staging site, and to no other. (#153)
 - A pane can have a phone's notch, its browser's bars and a keyboard that comes up for a field, and the page is told of each. (#154)
 - A pane can keep to a site of its own, on the same page as the others or on one that stays. The live site can be beside the one on this computer. (#155)
+- A pane can have a sign-in of its own, so a site can be seen signed in and signed out, or as two people. (#156)
 - A ruler on each pane that marks where the site's own CSS changes. Press a mark to add a pane there, or drag the end to resize. A pane that scrolls sideways says so. (#50, #55, #57, #58)
 - Drop-downs, date pickers, questions and signing in, with back, forward and reload, and copy and paste with the rest of your system. (#22, #23, #24, #32, #33, #39, #40, #41, #42, #44)
 - **Build** picks the same element in every pane, says what differs, and tries CSS that you copy or undo. The page's elements are a tree beside it. Changes are there again after a restart. (#61, #62, #68, #72, #73, #74, #121, #126)

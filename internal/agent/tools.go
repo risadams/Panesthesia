@@ -241,6 +241,9 @@ func called(pane panes.Pane) string {
 			parts = append(parts, wish.name)
 		}
 	}
+	if pane.Session != "" {
+		parts = append(parts, "a sign-in of its own")
+	}
 	if pane.Own != "" {
 		parts = append(parts, "a site of its own")
 	}

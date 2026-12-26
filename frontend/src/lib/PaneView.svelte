@@ -34,6 +34,8 @@
     pictures: (pane: number, show: (picture: Picture) => void) => () => void
     /** Whether the panes are synced at all. */
     together: boolean
+    /** The sessions that there are. */
+    sessions: string[]
     /** Whether this one is, when they are. */
     synced: boolean
     /** Why the pane didn't do what was done in another, if it didn't. */
@@ -74,7 +76,7 @@
     remove: () => void
   }
 
-  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, keyboard, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, alone, focus, remove }: Props = $props()
+  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, sessions, synced = $bindable(), note, elsewhere, crashed, wide, keyboard, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -115,6 +117,7 @@
       <strong title={name}>{name}</strong>
       {#if !name.startsWith(String(pane.width))}<span class="number">{pane.width}</span>{/if}
       {#if pane.own}<span class="own" title={pane.stays ? `It stays at ${pane.own}` : `The same page at ${siteOf(pane.own)}`}>{siteOf(pane.own)}</span>{/if}
+      {#if pane.session}<span class="own" title="It has a sign-in of its own, called {pane.session}">{pane.session}</span>{/if}
       <span class="tools">
         {#if pixels.width / density >= 240}
           <button
@@ -125,7 +128,7 @@
             onclick={() => change({ scheme: pane.scheme === 'dark' ? '' : 'dark' })}><Icon name="night" size={14} /></button
           >
         {/if}
-        <PaneSettings {pane} {change} {together} bind:synced />
+        <PaneSettings {pane} {change} {together} {sessions} bind:synced />
         <button class="icon small" aria-label="Focus on the {pane.width} by {pane.height} pane" title="Focus" onclick={focus}><Icon name="focus" size={14} /></button>
         <button class="icon small" aria-label="Remove the {pane.width} by {pane.height} pane" title="Remove" onclick={remove}><Icon name="close" size={14} /></button>
       </span>

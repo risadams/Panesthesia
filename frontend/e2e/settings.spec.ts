@@ -143,3 +143,16 @@ test('a pane with a site of its own says which, and the address stays that of th
   await expect(first(page).getByRole('status')).toHaveText('')
   await expect(first(page).getByTitle('It stays at example.com')).toBeVisible()
 })
+
+test('a pane with a sign-in of its own says so, and its name is offered to the others', async ({ page, open }) => {
+  const backend = await open({ ...answers, 'panes.Stored': { site: 'https://example.com', session: 'Anna', items: [], left: 0, sizes: [] } })
+  const last = () => backend.calls.filter(([name]) => name === 'panes.Change').at(-1)?.[1]
+  await page.getByLabel('Settings of the 390 by 300 pane').click()
+  await first(page).getByLabel('Sign-in').fill('Anna')
+  await page.keyboard.press('Enter')
+  await expect.poll(last).toMatchObject({ session: 'Anna' })
+  await page.keyboard.press('Escape')
+  await expect(first(page).getByTitle('It has a sign-in of its own, called Anna')).toBeVisible()
+  await page.getByLabel('Settings of the 800 by 500 pane').click()
+  await expect(page.locator('#sessions-2 option')).toHaveAttribute('value', 'Anna')
+})

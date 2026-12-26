@@ -84,7 +84,7 @@ export function ClearConsole(): $CancellablePromise<void> {
 }
 
 /**
- * ClearSite removes all that the site in a pane has stored, in every pane that is on it.
+ * ClearSite removes all that the site in a pane has stored, in every pane that is on it in the same session.
  */
 export function ClearSite(id: number): $CancellablePromise<void> {
     return $Call.ByID(1670042515, id);

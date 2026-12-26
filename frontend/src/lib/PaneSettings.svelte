@@ -8,10 +8,12 @@
     /** Whether it does what the others do, and whether any do. */
     synced: boolean
     together: boolean
+    /** The sessions that there are. */
+    sessions: string[]
     change: (part: Partial<Pane>) => Promise<void>
   }
 
-  let { pane, synced = $bindable(), together, change }: Props = $props()
+  let { pane, synced = $bindable(), together, sessions, change }: Props = $props()
 
   let panel: HTMLDetailsElement
   const name = $derived(`${pane.width} by ${pane.height}`)
@@ -112,7 +114,7 @@
       </label>
     </section>
     <section>
-      <h3>Its own site</h3>
+      <h3>Its own site and sign-in</h3>
       <label>
         Site
         <input placeholder="As the others" spellcheck="false" autocomplete="off" title="Such as staging.example.com" value={pane.own ?? ''} onchange={(event) => set(event, 'own')} />
@@ -121,6 +123,11 @@
         <input type="checkbox" disabled={!pane.own} checked={!pane.stays} onchange={(event) => change({ stays: !event.currentTarget.checked })} />
         On the same page as the others
       </label>
+      <label>
+        Sign-in
+        <input list="sessions-{pane.id}" placeholder="Shared" maxlength="60" spellcheck="false" autocomplete="off" title="Any name, such as Anna or Signed out" value={pane.session ?? ''} onkeydown={enter} onchange={(event) => set(event, 'session')} />
+      </label>
+      <p>Panes with the same name here share cookies and storage, and no others do. All of it is gone when the app closes, or when no pane has that name.</p>
     </section>
     <section>
       <h3>What a phone takes</h3>
@@ -227,6 +234,7 @@
 </details>
 
 {#if opened}
+<datalist id="sessions-{pane.id}">{#each sessions as name (name)}<option value={name}></option>{/each}</datalist>
 <datalist id="languages-{pane.id}">{#each LANGUAGES as { code, name } (code)}<option value={code}>{name}</option>{/each}</datalist>
 <datalist id="zones-{pane.id}">{#each ZONES as zone (zone)}<option value={zone}></option>{/each}</datalist>
 <datalist id="places-{pane.id}">{#each PLACES as { name, at } (at)}<option value={at}>{name}</option>{/each}</datalist>

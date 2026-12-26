@@ -822,6 +822,11 @@ export interface Pane {
     "rtl"?: boolean;
 
     /**
+     * Whose sign-ins it has. Panes with the same name share them. Empty is the profile, as most have.
+     */
+    "session"?: string;
+
+    /**
      * The site that it keeps to while the others go elsewhere, as it was typed.
      */
     "own"?: string;
@@ -1156,6 +1161,11 @@ export interface Speed {
  */
 export interface Stored {
     "site": string;
+
+    /**
+     * The one that the pane is in, or nothing if it is in none of its own.
+     */
+    "session": string;
     "items": Item[] | null;
 
     /**
