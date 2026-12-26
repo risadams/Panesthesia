@@ -83,6 +83,7 @@ type Service struct {
 	served       served
 	certificates certificates
 	sight        atomic.Pointer[setting] // How the pages are seen, if that isn't as they are.
+	strict       atomic.Bool             // Whether text needs the stricter contrast.
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
 	sayMu sync.Mutex

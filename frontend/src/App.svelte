@@ -144,6 +144,7 @@
       panes = (await Panes.Panes()) ?? []
       void Panes.Unpick()
       void Panes.See(browserSees(sight))
+      void Panes.Strictly(strict)
       void Panes.Mark(drawn)
       void recall()
       await Promise.all([choices(), Panes.Sets().then((all) => (sets = all ?? []), () => undefined)]) // Whoever saves or uses a set is told why not.
@@ -631,6 +632,15 @@
     attempt(Panes.Mark(drawn))
   }
 
+  // Whether text needs the stricter contrast, which stays for the next time.
+  const STRICT = 'strict'
+  let strict = $state(localStorage.getItem(STRICT) === 'on')
+  async function strictly(on: boolean) {
+    await Panes.Strictly(on)
+    strict = on
+    localStorage.setItem(STRICT, on ? 'on' : 'off')
+  }
+
   // What the pages say in the console. Only how many errors there are is told, and the rest is asked
   // for while it shows.
   let errors = $state(0)
@@ -816,6 +826,7 @@
       all.push({ name: 'Save a report of what needs a look', at: 'as Markdown', words: 'check findings faults export file audit', go: () => attempt(withCheck('save')) })
     }
     if (browser === 'ready') {
+      all.push({ name: strict ? 'Check text for the usual contrast' : 'Check text for the stricter contrast', at: strict ? '4.5:1' : '7:1', words: 'wcag aaa aa accessibility faint colour color', go: () => attempt(strictly(!strict)) })
       for (const { kind, name, about } of MARKS) all.push({ name: `${drawn.includes(kind) ? 'Stop drawing' : 'Draw'} ${name.toLowerCase()} on the pages`, words: `${about} outline debug layout overlay focus contrast`, go: () => draw(kind) })
       for (const [key, { name, words }] of Object.entries(SIGHTS)) {
         if (key !== sight) all.push({ name: `See the pages ${name.toLowerCase()}`, words: `${words} colour color blind blindness vision sight simulate`, go: () => attempt(see(key)) })
@@ -1217,6 +1228,8 @@
       {strengthen}
       {drawn}
       {draw}
+      {strict}
+      strictly={(on) => attempt(strictly(on))}
       {say}
       {attempt}
       close={() => (bench = undefined)}

@@ -54,6 +54,20 @@ test('what needs a look is listed once, and shown where it is', async ({ page, o
   await expect.poll(unpicked).toBe(before + 1)
 })
 
+test('text can need the stricter contrast, and a colour that would do is shown', async ({ page, open }) => {
+  const backend = await open({ ...answers, 'panes.Check': [checked(1, { findings: [finding('faint', 11, { what: '#595959' }), finding('lost', 14, { name: 'label', what: 'for town' })] }), checked(2)] })
+  const asked = () => backend.calls.filter(([name]) => name === 'panes.Strictly').map(([, on]) => on)
+  await flip(page)
+  const items = page.getByRole('region', { name: 'What needs a look' }).getByRole('listitem')
+  await expect(items.first()).toContainText('The nearest colour that passes is #595959.')
+  await expect(items.first().locator('i')).toHaveCSS('background-color', 'rgb(89, 89, 89)')
+  await expect(items.last()).toContainText('Its for leads to town, and nothing has that id.')
+  await page.getByRole('checkbox', { name: 'Text needs 7:1' }).check()
+  await expect.poll(asked).toEqual([false, true])
+  await page.reload()
+  await expect.poll(asked).toEqual([false, true, true])
+})
+
 test('the outline is of the pane that is picked', async ({ page, open }) => {
   await open(answers)
   await flip(page)

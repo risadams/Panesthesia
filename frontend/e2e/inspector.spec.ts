@@ -111,3 +111,25 @@ test('what can not be picked is said, and another can be tried', async ({ page, 
   await expect(inspector(page).getByText("In a frame from another site, so it can't be picked.")).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pick an element' })).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('the inspector says what a screen reader is told, or why it is told nothing', async ({ page, open }) => {
+  const heard = { problem: '', left: '', role: 'button', name: 'More', from: 'contents', about: '', value: '', states: ['not expanded', 'opens menu'] }
+  let answer = heard
+  let picks = 0
+  await open({ ...answers, 'panes.Heard': () => answer, 'panes.Point': () => ({ ...shelf, name: `button#b${picks++}` }) })
+  await page.getByRole('button', { name: 'Build' }).click()
+  await page.locator('main canvas').first().click()
+  const told = page.getByRole('region', { name: 'What a screen reader is told' })
+  await expect(told).toContainText('More')
+  await expect(told).toContainText('from its words')
+  await expect(told).toContainText('not expanded, opens menu')
+
+  answer = { ...heard, name: '', from: '', states: [] }
+  await page.getByRole('button', { name: 'Pick an element' }).click()
+  await page.locator('main canvas').first().click({ position: { x: 9, y: 9 } })
+  await expect(told).toContainText('None, and it needs one')
+  answer = { ...heard, left: 'ariaHiddenElement' }
+  await page.getByRole('button', { name: 'Pick an element' }).click()
+  await page.locator('main canvas').first().click({ position: { x: 5, y: 5 } })
+  await expect(told).toContainText('Nothing. Its aria-hidden hides it.')
+})

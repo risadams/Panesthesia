@@ -27,6 +27,7 @@ export type {
     Found,
     Head,
     Heading,
+    Heard,
     Item,
     Layer,
     Layers,

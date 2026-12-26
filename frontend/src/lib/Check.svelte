@@ -30,13 +30,16 @@
     /** What is drawn over the pages. */
     drawn: string[]
     draw: (kind: string) => void
+    /** Whether text needs the stricter contrast. */
+    strict: boolean
+    strictly: (on: boolean) => void
     say: (what: string) => void
     /** Says so if it fails. */
     attempt: (work: Promise<unknown>) => void
     close: () => void
   }
 
-  const { panes, pane, at, tabs, address, show, sight, see, strength, strengthen, drawn, draw, say, attempt, close }: Props = $props()
+  const { panes, pane, at, tabs, address, show, sight, see, strength, strengthen, drawn, draw, strict, strictly, say, attempt, close }: Props = $props()
 
   // A page that never holds still is looked at this often at most.
   const REST = 1500
@@ -67,7 +70,7 @@
   })
   const sizes = $derived(panes.map(({ id, width, height, scheme, touch }) => [id, width, height, scheme, touch].join()).join(' '))
   $effect(() => {
-    void [at, sizes]
+    void [at, sizes, strict]
     untrack(() => look(undefined))
   })
   $effect(() => Events.On('grown', () => look(undefined)))
@@ -167,6 +170,7 @@
         <div class="marks">
           {#each MARKS as { kind, name, about } (kind)}<button aria-pressed={drawn.includes(kind)} title={about} onclick={() => draw(kind)}>{name}</button>{/each}
         </div>
+        <label class="strict" title="WCAG 1.4.6: 4.5:1 for large text"><input type="checkbox" checked={strict} onchange={({ currentTarget }) => strictly(currentTarget.checked)} /> Text needs 7:1</label>
       </section>
       <section aria-label="What needs a look">
         <div class="top">
@@ -179,7 +183,7 @@
           {#each found as fault (fault.key)}
             <li>
               <div>
-                <p class:bad={fault.bad}>{fault.about}</p>
+                <p class:bad={fault.bad}>{fault.about}{#if fault.colour}<i style:background={fault.colour}></i>{/if}</p>
                 <p class="where">
                   <code>{fault.name}</code>{#if fault.text}<q title={fault.text}>{fault.text}</q>{/if}{#if times(fault) > 1}<span>{times(fault)} times</span>{/if}
                 </p>
@@ -242,7 +246,20 @@
     font-weight: 500;
   }
 
-  input {
+  .strict {
+    margin-block-start: 12px;
+  }
+
+  i {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-inline-start: 6px;
+    border: 1px solid var(--edge);
+    vertical-align: -2px;
+  }
+
+  input[type='range'] {
     width: 100px;
     accent-color: var(--ink);
   }

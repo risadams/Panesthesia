@@ -2,6 +2,7 @@
   import { Clipboard } from '@wailsio/runtime'
   import { Service as Panes, type Changed, type Element, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import { nameOf } from './devices'
+  import Heard from './Heard.svelte'
   import Icon from './Icon.svelte'
   import { cssOf, differences, telling } from './inspect'
   import Over from './Over.svelte'
@@ -133,6 +134,7 @@
     {#if shape}
       {@const { pane, box } = shape}
       <Over {pane} stamp="{stamp} {box.x} {box.y} {box.width} {box.height}" show={(layer) => show(pane, layer)} {apart} />
+      <Heard {pane} stamp="{stamp} {undone} {saves}" />
     {/if}
 
     {#if shape}
