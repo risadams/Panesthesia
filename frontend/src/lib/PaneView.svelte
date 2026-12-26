@@ -46,6 +46,8 @@
     /** Where the pane is, if it isn't where the address says. */
     elsewhere: string
     crashed: boolean
+    /** Loads its page again, and no other pane's. */
+    revive: () => void
     /** How many errors its page has had, and what shows them. */
     errors: number
     hear: () => void
@@ -87,7 +89,7 @@
     remove: () => void
   }
 
-  const { pane, at, put, zoom, lies, turns, resize, widen, hold, add, look, pictures, setting, settings, note, elsewhere, crashed, errors, hear, wide, keyboard, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, sight, laid, scrolled, alone, focus, remove }: Props = $props()
+  const { pane, at, put, zoom, lies, turns, resize, widen, hold, add, look, pictures, setting, settings, note, elsewhere, crashed, revive, errors, hear, wide, keyboard, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, sight, laid, scrolled, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -103,7 +105,7 @@
   }
 
   const status = $derived.by(() => {
-    if (crashed) return 'This page crashed. Reload to try again'
+    if (crashed) return '' // It says so by itself.
     if (note?.problem === 'download') return `Not downloaded: ${note.name || 'a file'}`
     if (note?.problem) return NOTES[note.problem] ?? 'Not followed here'
     return elsewhere && `At ${elsewhere}`
@@ -219,6 +221,12 @@
       <Taken {pane} scale={pixels.width / density / pane.width} keyboard={keyboard?.height ?? 0} putAway={() => void Panes.PutAway(pane.id)} />
       <span class="status" role="status">{status}</span>
     </Glass>
+    {#if crashed}
+      <div class="fell" style:height="{pixels.height / density}px">
+        <strong role="alert">This page crashed</strong>
+        <button aria-label="Reload the {pane.width} by {pane.height} pane" onclick={revive}>Reload</button>
+      </div>
+    {/if}
     {#if drawn.height < pixels.height}<div style:height="{(pixels.height - drawn.height) / density}px"></div>{/if}
   </div>
   {#if wide > 0 && !alone}<p class="note" title="The page is {wide} wide">Scrolls sideways</p>{/if}
@@ -364,6 +372,32 @@
   .wide:not(.alone) .frame,
   .wide:not(.alone) .frame:has(:global(textarea:focus)) {
     outline: 3px dashed var(--wrong);
+  }
+
+  /* The picture of a page that crashed is of what was there before. */
+  .fell {
+    position: absolute;
+    inset-block-end: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    overflow: hidden;
+    background: var(--deep);
+    text-align: center;
+  }
+
+  .fell strong {
+    flex: none;
+    max-width: 100%;
+    color: var(--wrong);
+    white-space: normal;
+  }
+
+  .fell button {
+    flex: none;
   }
 
   /* In the room there is below every pane (BELOW, in lib/layout.ts). */

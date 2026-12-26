@@ -17,19 +17,20 @@ const strip = (page: Page) => page.getByRole('contentinfo')
 const begin = async (page: Page, name: string) => {
   await page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Share' }).click()
   await page.getByRole('group', { name: 'Share shows' }).getByRole('button', { name: 'Pictures' }).click()
-  await page.getByRole('group', { name: 'Record' }).getByRole('button', { name }).click()
+  await page.getByRole('group', { name: 'Record', exact: true }).getByRole('button', { name }).click()
 }
 
-test('the strip says that the panes are recorded, and a press ends it', async ({ page, open }) => {
+const film = (page: Page) => page.getByRole('group', { name: 'Recording' })
+
+test('a recording shows its time above the panes, and Stop ends it', async ({ page, open }) => {
   const backend = await open(answers)
   await begin(page, 'Every pane')
-  const stop = strip(page).getByRole('button', { name: /^Recording, 0:0\d\. Stop$/ })
-  await expect(stop).toBeVisible()
-  await expect(strip(page).getByRole('button', { name: 'Recording, 0:02. Stop' })).toBeVisible()
-  await expect(page.getByRole('group', { name: 'Record' }).getByRole('button').first()).toBeDisabled()
-  await stop.click()
+  await expect(film(page)).toContainText(/Recording\s*0:0\d/)
+  await expect(film(page)).toContainText('0:02')
+  await expect(page.getByRole('group', { name: 'Record', exact: true }).getByRole('button').first()).toBeDisabled()
+  await film(page).getByRole('button', { name: 'Stop recording' }).click()
   await expect(strip(page)).toContainText('Saved the recording')
-  await expect(stop).toHaveCount(0)
+  await expect(film(page)).toHaveCount(0)
   expect(backend.calls.map(([name]) => name).filter((name) => name.endsWith('Recording') || name === 'panes.Record')).toEqual(['panes.Record', 'panes.StopRecording', 'panes.SaveRecording'])
 })
 
@@ -37,18 +38,18 @@ test('a recording that is saved nowhere waits for a word', async ({ page, open }
   let wanted = false
   const backend = await open({ ...answers, 'panes.SaveRecording': () => wanted })
   await begin(page, '400')
-  await expect(strip(page).getByRole('button', { name: /^Recording/ })).toBeVisible()
+  await expect(film(page).getByRole('button', { name: 'Stop recording' })).toBeVisible()
   await say(page, 'ended', true) // It ends by itself after ten minutes.
-  const save = strip(page).getByRole('button', { name: 'Save the recording' })
+  const save = film(page).getByRole('button', { name: 'Save the recording' })
   await expect(save).toBeEnabled()
   wanted = true
   await save.click()
   await expect(strip(page)).toContainText('Saved the recording')
 
   wanted = false
-  await page.getByRole('group', { name: 'Record' }).getByRole('button', { name: '400' }).click()
-  await strip(page).getByRole('button', { name: /^Recording/ }).click()
-  await strip(page).getByRole('button', { name: 'Throw it away' }).click()
+  await page.getByRole('group', { name: 'Record', exact: true }).getByRole('button', { name: '400' }).click()
+  await film(page).getByRole('button', { name: 'Stop recording' }).click()
+  await film(page).getByRole('button', { name: 'Throw it away' }).click()
   await expect(save).toHaveCount(0)
   expect(backend.calls.filter(([name]) => name === 'panes.DropRecording')).toHaveLength(1)
 })

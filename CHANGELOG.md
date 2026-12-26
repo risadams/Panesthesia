@@ -59,6 +59,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - The app's own text and buttons from 80% to 200%, without a change to what the pages see. Ctrl with the wheel zooms the panes. (#229)
 - Every tool opens in one panel, at the right or at the bottom, where you left it. (#230)
 - A pane's settings and the inspector are in groups that fold, and say what is set while they are closed. (#231)
+- What an agent, a link or a stopped browser asks is a card over the panes, and moves none of them. A pane whose page crashed can be loaded again by itself. (#232)
 - One key hides the tools and leaves the panes, and the window can stay above the others. (#185)
 - `panesthesia` with an address or a folder opens it, in the window that's there if one is. A `panesthesia://` link does too, and asks first if the site isn't on this computer. (#183)
 - **Find a tool**, with Ctrl K, does anything the window can by name. (#51, #56)
