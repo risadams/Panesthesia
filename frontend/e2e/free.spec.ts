@@ -77,6 +77,7 @@ test('the arrow keys move a pane, and the canvas', async ({ page, open }) => {
   await canvas.focus()
   await page.keyboard.press('ArrowRight')
   await expect.poll(() => canvas.evaluate((main) => main.scrollLeft)).toBeGreaterThan(0)
+  await box(page, 2) // The browser eases into place after a key.
   await canvas.evaluate((main) => main.scrollTo(0, 0))
   const at = await canvas.boundingBox()
   if (!at) throw new Error('there is no canvas')
