@@ -4,7 +4,7 @@ A pane is one page at one width. You can have as many as you need, down to none,
 
 ## Add a pane
 
-Press **Add a pane** and choose from:
+Press the plus in the dock and choose from:
 
 - **Where the site changes.** One pane for each width at which the open page's CSS changes, so you see both sides of every breakpoint.
 - **Phones, tablets and desktops,** from 360 to 1920 wide.
@@ -21,9 +21,9 @@ A new pane opens on the page the others are on.
 
 - **Wrap** fills the canvas row by row. **Row** puts every pane side by side.
 - **Free** lets you put each pane anywhere. [More below](#put-them-anywhere).
-- **Fit** draws them as large as shows them all. The minus and plus set a zoom of your own, from 10% to 200%.
+- **Fit** draws them as large as shows them all. The minus and plus set a zoom of your own, from 10% to 200%. So does <kbd>Ctrl</kbd> with the wheel, or a pinch on a touchpad, about where the pointer is.
 
-The zoom only changes how large a pane is drawn. A pane of 390 is 390 wide to the page, however small it looks. Once a page stops moving it's drawn again for your screen's own pixels, so its text stays sharp.
+The zoom only changes how large a pane is drawn. A pane of 390 is 390 wide to the page, however small it looks. Once a page stops moving it's drawn again for your screen's own pixels, so its text stays sharp. To make the app's own text and buttons larger, see [Size](options.md#size).
 
 ## Put them anywhere
 
@@ -43,13 +43,13 @@ Press the corners on a pane, and it fills the canvas. The others sleep: their pa
 ![One pane filling the canvas, with buttons to turn to the others or show all three](../img/focus-dark.webp#gh-dark-mode-only)
 
 - **Fill** gives the page the whole canvas, whatever its own width is. **Its own width** keeps the pane's.
-- The names along the top turn to another pane without going back.
+- The names in the dock turn to another pane without going back.
 
 ## Remove one, and bring it back
 
 Press the cross on a pane. If it was a slip, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> or **Bring it back** in the strip. It returns to its place with its settings, and loads its page anew. Each press brings back the one before that.
 
-**Keep only the picked pane**, in the same menu as Add a pane, removes all the others. They come back together.
+**Keep only the picked pane**, where you add a pane, removes all the others. They come back together.
 
 ## The next time you start
 

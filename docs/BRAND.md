@@ -81,6 +81,8 @@ The window has the four themes of Git Revenge, each light and dark. Everything a
 - **Each pane has its own ruler,** inside its outline and at its own scale. Teal marks where the site changes, and the rose dot at its end is dragged to change the width. A pane that fills the canvas has none.
 - **Fields are 36 tall** with corners of 4, and buttons 34. An icon in a pane's caption is 24, and nothing to press is smaller. A caption too narrow for them shows them while it is pointed at or its pane is picked. There is one rose button to a view.
 - **The rail is dark in either window.** It holds only what works.
+- **The dock floats over the canvas** and holds what is done to the panes together. What is fitted stays clear of it. With little room its words become icons, and their names stay for a screen reader.
+- **The app has a size of its own,** and the panes never take part in it.
 - **Focus** is a 2 pixel rose outline, 3 away.
 - **The window can be dark while the page is light.** A pane only goes dark when that pane is asked to.
 

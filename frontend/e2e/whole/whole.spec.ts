@@ -66,12 +66,13 @@ test('a page opens in six panes, moves together, and an agent tries CSS in it', 
     }).toPass()
 
     // The browser's own tools are drawn as large as they are, which only a picture of them can be.
+    await page.getByRole('button', { name: /^Debug/ }).click()
     await page.getByRole('button', { name: 'DevTools', exact: true }).click()
     const tools = page.getByLabel(/^DevTools for the/)
     await expect.poll(() => tools.evaluate((canvas: HTMLCanvasElement) => canvas.width === canvas.clientWidth)).toBe(true)
 
     // Every pane's console is one, and a script is run in all of them.
-    await page.getByRole('button', { name: /^Debug/ }).click()
+    await page.getByRole('button', { name: 'Console', exact: true }).click()
     await page.getByLabel('Script').fill('console.warn(document.title), innerWidth > 700')
     await page.keyboard.press('Enter')
     const said = page.getByRole('log')

@@ -68,7 +68,7 @@ test('panes that were removed come back where they were', async ({ page, open })
   const [narrow, middle, broad] = ['The page at 390 by 844', 'The page at 1280 by 800', 'The page at 1920 by 1080']
   await say(page, 'went', { pane: 2, address: 'http://localhost:5173/hours', title: '', loading: false, back: false, forward: false })
   await page.getByRole('button', { name: 'Panes', exact: true }).click()
-  const list = page.getByRole('complementary', { name: 'Panes' })
+  const list = page.getByRole('dialog', { name: 'Panes' })
   await page.keyboard.press('Control+Shift+T') // There is nothing to bring back yet.
 
   await list.getByRole('button', { name: 'Remove Laptop' }).click()
@@ -167,7 +167,7 @@ test('all the panes are in sight, wrapped or in a row, unless a zoom is chosen',
 test('the list picks, focuses and removes, and says how each pane is', async ({ page, open }) => {
   await open(answers)
   await page.getByRole('button', { name: 'Panes', exact: true }).click()
-  const list = page.getByRole('complementary', { name: 'Panes' })
+  const list = page.getByRole('dialog', { name: 'Panes' })
   await expect(list.getByRole('listitem')).toHaveText([/Phone.*390/, /Laptop.*1280/, /Wide.*1920/])
   await say(page, 'went', { pane: 3, address: 'http://localhost/', loading: false, back: false, forward: false, crashed: true, turn: 1 })
   await expect(list.getByRole('listitem').nth(2)).toContainText('crashed')

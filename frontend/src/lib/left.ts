@@ -10,12 +10,11 @@ export interface Left {
   focus?: number
   alone: number[]
   together: boolean
-  lists: boolean
   /** What the tray showed. */
   bench?: Bench
 }
 
-export const BENCHES = ['Console', 'Network', 'Speed', 'Stored', 'Source', 'agent', 'devtools', 'share', 'check', 'compare', 'Depth', 'Flashing', 'Many pages'] as const
+export const BENCHES = ['Console', 'Network', 'Speed', 'Stored', 'Source', 'agent', 'DevTools', 'share', 'check', 'compare', 'Depth', 'Flashing', 'Many pages'] as const
 export type Bench = (typeof BENCHES)[number]
 
 const KEPT = 'left'
@@ -36,7 +35,6 @@ export function understand(text: string | null, panes: number): Left {
     focus: isPane(was.focus) ? was.focus : undefined,
     alone: Array.isArray(was.alone) ? was.alone.filter(isPane) : [],
     together: was.together !== false,
-    lists: was.lists === true,
     bench: BENCHES.find((name) => name === was.bench),
   }
 }

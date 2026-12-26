@@ -288,7 +288,7 @@ kbd {
 
 /* Only the app's own names. Other buttons hold what is the page's, such as a line of its CSS, where
    a capital is another letter. */
-:root[data-ui-theme='phosphor'] :is(h1, h2, nav button, .group button, button.main) {
+:root[data-ui-theme='phosphor'] :is(h1, h2, nav button, .group button, [role='toolbar'] button, button.main) {
   letter-spacing: 0;
   text-transform: uppercase;
 }

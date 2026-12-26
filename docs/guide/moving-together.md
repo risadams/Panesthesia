@@ -19,7 +19,7 @@ A menu that only exists on phones is the usual case. Open it in a phone pane, an
 ## Let one go its own way
 
 - **One pane:** open its [settings](devices.md) and clear **Moves with the others**.
-- **All of them:** clear **Move together** at the top right of the canvas.
+- **All of them:** clear **Move together** in the dock.
 
 ## Each pane is a real visitor
 

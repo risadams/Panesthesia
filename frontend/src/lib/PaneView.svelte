@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { devicePixelRatio } from 'svelte/reactivity/window'
   import { Service as Panes, type Ask, type Keyboard, type Pane, type Marks as MarksOf, type Note, type Scrolled, type Shape, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import type { Picture } from './frames'
   import { across, EDGE, ROOMY, type Spot } from './layout'
@@ -12,6 +11,7 @@
   import type { Laid } from './overlay'
   import Overlay from './Overlay.svelte'
   import { siteOf } from './own'
+  import { density as screenDensity } from './size.svelte'
   import Ruler from './Ruler.svelte'
   import Veil from './Veil.svelte'
   import Taken from './Taken.svelte'
@@ -115,7 +115,7 @@
 
   // The pane is drawn over a whole number of the screen's own pixels. A picture stretched by even
   // half of one is blurred.
-  const density = $derived(devicePixelRatio.current ?? 1)
+  const density = $derived(screenDensity())
   const name = $derived(nameOf(pane))
   const pixels = $derived({ width: Math.round(pane.width * zoom * density), height: Math.round(pane.height * zoom * density) })
   // A page that makes room for a keyboard is less high meanwhile.

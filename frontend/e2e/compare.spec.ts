@@ -50,7 +50,7 @@ test('a design lies over the panes, goes along with the page, and is read by nob
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await expect(phone).toHaveCount(0)
   await expect(desk).toBeVisible()
-  await page.getByRole('button', { name: 'Laid over. Clear the panes' }).click()
+  await page.getByRole('button', { name: 'Stop showing: What Compare lays over' }).click()
   await expect(desk).toHaveCount(0)
   // The picture went nowhere: the window only asked to hear of scrolling, and stopped.
   const calls = backend.calls.filter(([name]) => name === 'panes.FollowScrolling').map(([, on]) => on)

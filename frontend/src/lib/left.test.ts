@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest'
 import { understand } from './left'
 
-const fresh = { row: false, free: false, zoom: undefined, focus: undefined, alone: [], together: true, lists: false, bench: undefined }
+const fresh = { row: false, free: false, zoom: undefined, focus: undefined, alone: [], together: true, bench: undefined }
 
 test('a window is as it was left', () => {
-  const left = { row: true, free: true, zoom: 0.5, focus: 2, alone: [0, 1], together: false, lists: true, bench: 'Network' as const }
+  const left = { row: true, free: true, zoom: 0.5, focus: 2, alone: [0, 1], together: false, bench: 'Network' as const }
   expect(understand(JSON.stringify(left), 3)).toEqual(left)
 })
 

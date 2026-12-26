@@ -14,8 +14,11 @@ test('a set is saved with its page, and one that is there is replaced', async ({
   const saved = { name: 'Bakery', row: false, address: place.address, panes }
   const backend = await open({ ...answers, 'panes.SaveSet': [saved, phones] })
   const calls = () => backend.calls.filter(([name]) => name === 'panes.SaveSet').map(([, ...given]) => given)
-  const opener = page.getByRole('button', { name: 'Sets', exact: true })
-  await opener.click()
+  const opener = async () => {
+    await page.getByRole('button', { name: 'Panes', exact: true }).click()
+    await page.getByRole('button', { name: 'Sets', exact: true }).click()
+  }
+  await opener()
   const menu = page.getByRole('dialog', { name: 'Sets of panes' })
   const name = menu.getByRole('textbox', { name: 'Save these 2 panes as' })
   await name.fill('phones')
@@ -27,7 +30,7 @@ test('a set is saved with its page, and one that is there is replaced', async ({
   expect(calls()).toEqual([['Bakery', '', true]])
 
   // Saved again, it keeps its name and what it is saved with.
-  await opener.click()
+  await opener()
   await expect(menu.getByRole('button', { name: /^Bakery 390, 1280 at localhost:5173/ })).toBeVisible()
   await expect(name).toHaveValue('Bakery')
   await menu.getByRole('checkbox').uncheck()
@@ -37,6 +40,7 @@ test('a set is saved with its page, and one that is there is replaced', async ({
 
 test('using a set has its panes be there, in its layout', async ({ page, open }) => {
   const backend = await open({ ...answers, 'panes.UseSet': phones.panes })
+  await page.getByRole('button', { name: 'Panes', exact: true }).click()
   await page.getByRole('button', { name: 'Sets', exact: true }).click()
   await page.getByRole('dialog', { name: 'Sets of panes' }).getByRole('button', { name: /^Phones/ }).first().click()
   await expect(page.getByRole('figure')).toHaveCount(3)
@@ -58,6 +62,7 @@ test('a set is renamed and removed, and says why it can not be', async ({ page, 
     },
     'panes.RemoveSet': [],
   })
+  await page.getByRole('button', { name: 'Panes', exact: true }).click()
   await page.getByRole('button', { name: 'Sets', exact: true }).click()
   const menu = page.getByRole('dialog', { name: 'Sets of panes' })
   await menu.getByRole('button', { name: 'Rename Phones' }).click()
@@ -87,6 +92,7 @@ test('a set is saved to a file, and those of a file join the others', async ({ p
       return { sets: [phones, theirs], added: ['Theirs'] }
     },
   })
+  await page.getByRole('button', { name: 'Panes', exact: true }).click()
   await page.getByRole('button', { name: 'Sets', exact: true }).click()
   const menu = page.getByRole('dialog', { name: 'Sets of panes' })
   await menu.getByRole('button', { name: 'Save Phones to a file' }).click()

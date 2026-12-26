@@ -11,14 +11,12 @@
     open: boolean
     /** Removes every pane but the one that was used last. Missing if there is nothing to remove. */
     keepOne?: () => void
-    close: () => void
   }
 
-  const { add, turns, open, keepOne, close }: Props = $props()
+  const { add, turns, open, keepOne }: Props = $props()
 
   let width = $state(1100)
   let height = $state(800)
-  let menu: HTMLElement
   let typed = $state('')
 
   function own(event: SubmitEvent) {
@@ -26,24 +24,9 @@
     add(ownSize(width, height))
   }
 
-  function leave(event: Event) {
-    // The button that opens it closes it as well.
-    if (event.target instanceof Element && !menu.contains(event.target) && !event.target.closest('[aria-expanded]')) close()
-  }
-
-  // The keys go here once it is open, and back to the button when it closes.
-  function take(element: HTMLElement) {
-    const before = document.activeElement
-    element.querySelector('button')?.focus()
-    return () => {
-      if (before instanceof HTMLElement && (document.activeElement === document.body || element.contains(document.activeElement))) before.focus()
-    }
-  }
 </script>
 
-<svelte:window onpointerdown={leave} onkeydown={(event) => event.key === 'Escape' && close()} />
-
-<div class="menu" style:width="{(DEVICES.length + (open ? 1 : 0) + (mine.devices.length > 0 ? 1 : 0)) * 240}px" role="dialog" aria-label="Add a pane" bind:this={menu} {@attach take}>
+<div class="menu">
   {#if open}
     <section>
       <h3>Where the site changes</h3>
@@ -94,21 +77,9 @@
 
 <style>
   .menu {
-    position: absolute;
-    z-index: 6;
-    inset-block-start: var(--bar, 48px);
-    inset-inline-start: 12px;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 12px 20px;
-    box-sizing: border-box;
-    max-width: calc(100% - 24px);
-    max-height: calc(100% - var(--bar, 48px) - 12px);
-    padding: 16px;
-    overflow: auto;
-    border: var(--stroke) solid var(--edge);
-    border-radius: var(--corner-large);
-    background: var(--paper);
   }
 
   h3 {

@@ -19,46 +19,22 @@
   const { panes, used, focus, state, pick, focusOn, remove }: Props = $props()
 </script>
 
-<aside aria-label="Panes">
-  <header>
-    <h2>Panes</h2>
-    <span class="number">{focus ? `1 awake, ${panes.length - 1} asleep` : `${panes.length} awake`}</span>
-  </header>
-  <ul>
-    {#each panes as pane (pane.id)}
-      {@const name = nameOf(pane)}
-      <li class:on={pane.id === used} class:asleep={focus !== undefined && focus !== pane.id}>
-        <button class="name" aria-pressed={pane.id === used} onclick={() => pick(pane.id)}>
-          <span class="dot"></span><span class="words">{name}</span><span class="number">{state(pane)}</span>
-        </button>
-        <button class="icon small" aria-label="Focus on {name}" title="Focus" onclick={() => focusOn(pane.id)}><Icon name="focus" size={14} /></button>
-        <button class="icon small" aria-label="Remove {name}" title="Remove" onclick={() => remove(pane.id)}><Icon name="close" size={14} /></button>
-      </li>
-    {:else}
-      <li>There are none.</li>
-    {/each}
-  </ul>
-</aside>
+<ul>
+  {#each panes as pane (pane.id)}
+    {@const name = nameOf(pane)}
+    <li class:on={pane.id === used} class:asleep={focus !== undefined && focus !== pane.id}>
+      <button class="name" aria-pressed={pane.id === used} onclick={() => pick(pane.id)}>
+        <span class="dot"></span><span class="words">{name}</span><span class="number">{state(pane)}</span>
+      </button>
+      <button class="icon small" aria-label="Focus on {name}" title="Focus" onclick={() => focusOn(pane.id)}><Icon name="focus" size={14} /></button>
+      <button class="icon small" aria-label="Remove {name}" title="Remove" onclick={() => remove(pane.id)}><Icon name="close" size={14} /></button>
+    </li>
+  {:else}
+    <li>There are none.</li>
+  {/each}
+</ul>
 
 <style>
-  aside {
-    flex: none;
-    box-sizing: border-box;
-    width: 264px;
-    padding: 12px;
-    overflow: auto;
-    border-inline-end: 1px solid var(--line);
-    background: var(--warm);
-  }
-
-  header {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-block-end: 8px;
-    padding-inline: 6px;
-  }
-
   ul {
     display: grid;
     gap: 2px;

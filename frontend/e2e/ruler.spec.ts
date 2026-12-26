@@ -107,7 +107,7 @@ test('a page that scrolls sideways is said on its pane, in the list and at the b
   await say(page, 'fitted', { pane: 2, room: 1280, wide: 1400 })
   await expect(strip).toContainText('Scrolls sideways in 2 panes')
   await page.getByRole('button', { name: 'Panes', exact: true }).click()
-  await expect(page.getByRole('complementary').getByRole('listitem')).toHaveText([/too wide/, /too wide/])
+  await expect(page.getByRole('dialog', { name: 'Panes' }).getByRole('listitem')).toHaveText([/too wide/, /too wide/])
   await say(page, 'fitted', { pane: 1, room: 390, wide: 0 })
   await say(page, 'fitted', { pane: 2, room: 1280, wide: 0 })
   await expect(page.getByText('Scrolls sideways')).toHaveCount(0)

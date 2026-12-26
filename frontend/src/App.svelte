@@ -48,10 +48,12 @@
   import { answers, matching, recall as recallRecent, type Offer, remember as rememberRecent, withNewest } from './lib/recent'
   import { recall as recallLeft, remember, type Bench } from './lib/left'
   import PaneList from './lib/PaneList.svelte'
+  import PanesMenu, { type Part as MenuPart } from './lib/PanesMenu.svelte'
   import PaneView from './lib/PaneView.svelte'
   import Questions from './lib/Questions.svelte'
   import { added, called, closed, moved, MOST as MOST_TABS, recall as recallTabs, remember as rememberTabs, type Tabs as Opened } from './lib/tabs'
   import { onMac, shortcut } from './lib/shortcuts'
+  import { density, size, sized, usualSize } from './lib/size.svelte'
   import { flipTheme, isDark, look as worn, LOOKS, useLook } from './lib/theme.svelte'
 
   const version = About.Version()
@@ -185,8 +187,7 @@
     focus = used = left.focus === undefined ? undefined : panes[left.focus].id
     for (const at of left.alone) alone.add(panes[at].id)
     together = left.together
-    lists = left.lists
-    if (left.bench !== 'devtools') bench = left.bench
+    if (left.bench !== 'DevTools') bench = left.bench
     if (debugs) debug = DEBUG.find((name) => name === bench) ?? debug
     resumed = true
     return left.bench
@@ -194,7 +195,7 @@
   $effect(() => {
     if (!resumed || browser !== 'ready') return
     const at = (id: number) => panes.findIndex((pane) => pane.id === id)
-    remember({ row, free, zoom: chosen, focus: focus && at(focus), alone: [...alone].map(at), together, lists, bench })
+    remember({ row, free, zoom: chosen, focus: focus && at(focus), alone: [...alone].map(at), together, bench })
   })
 
   /** Starts the browser, and goes where the panes were if it had stopped. */
@@ -233,7 +234,7 @@
         }
       }
       // The browser's own tools are for a page that is there.
-      if (tray === 'devtools' && !bench) devtools()
+      if (tray === 'DevTools' && !bench) tabs.turn('DevTools')
     } catch (error) {
       if (browser === 'ready') problem = reason(error)
       else browser = { failed: reason(error) }
@@ -349,7 +350,7 @@
   let returning: Promise<void> = Promise.resolve()
   /** Brings back what was removed last. Asked for twice, it brings back what went before that as well. */
   function bringBack() {
-    adding = false
+    if (menu === 'add') menu = undefined // The list stays, and shows it.
     returning = returning.then(async () => {
       const back = gone.at(-1)
       if (!back) return
@@ -376,7 +377,7 @@
   }
 
   function keepOne() {
-    adding = false
+    if (menu === 'add') menu = undefined // The list stays, and shows it.
     void remove(...panes.map(({ id }) => id).filter((id) => id !== used))
   }
 
@@ -413,7 +414,7 @@
 
   function focusOn(id: number) {
     focus = used = id
-    adding = false
+    if (menu !== 'panes') menu = undefined
     const others = panes.length - 1
     const pane = panes.find((pane) => pane.id === id)
     if (pane) say(`Focused on ${nameOf(pane)}.${others ? ` ${others === 1 ? 'The other is' : `The other ${others} are`} asleep.` : ''}`)
@@ -425,6 +426,9 @@
     document.getElementById(`pane-${id}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
 
+  /** Whether the tools are hidden, and only the panes are there. */
+  let bare = $state(false)
+
   // How the panes lie on the canvas. Unless a zoom is chosen, it is the largest that shows them all.
   let layout = $state<'' | 'row' | 'free'>('')
   const row = $derived(layout === 'row')
@@ -435,7 +439,10 @@
   // would run from under the pointer.
   let held = $state.raw<Pane>()
   const lying = $derived(panes.map((pane) => (pane.id === held?.id ? held : pane)))
-  const room = $derived({ width: canvas.width - 2 * EDGE, height: canvas.height - 2 * EDGE })
+  // The dock floats over the canvas, and what is fitted stays clear of it.
+  let dock = $state(44)
+  const below = $derived(bare ? EDGE : Math.ceil((dock + 20) / 4) * 4 + EDGE)
+  const room = $derived({ width: canvas.width - 2 * EDGE, height: canvas.height - EDGE - below })
   // While a pane is moved the zoom stays, though it may go farther than all of them reached.
   let moving = $state.raw<{ id: number; spot: Spot; zoom: number }>()
   const spots = $derived.by(() => {
@@ -447,6 +454,25 @@
   const zoom = $derived(alight?.zoom ?? chosen ?? moving?.zoom ?? (free ? fitting(room, (at) => reach(lying, spots, at)) : fit(lying, room, row)))
   const packed = $derived(free ? reach(lying, spots, zoom) : pack(lying, zoom, Math.min(inside, canvas.width) - 2 * EDGE, row))
   const margin = $derived(free ? 0 : Math.max(0, Math.floor((inside - 2 * EDGE - packed.width) / 8) * 4))
+
+  // Control and the wheel zoom the panes, as a pinch on a touchpad does, about where the pointer is.
+  let exact = 0
+  async function pinch(event: WheelEvent & { currentTarget: HTMLElement }) {
+    if (!event.ctrlKey) return
+    event.preventDefault()
+    event.stopPropagation() // The page under it doesn't scroll.
+    if (focus || panes.length === 0) return
+    const main = event.currentTarget
+    const box = main.getBoundingClientRect()
+    const [x, y, before] = [event.clientX - box.x, event.clientY - box.y, zoom]
+    // A touchpad's steps are too small to show, one by one.
+    if (Math.abs(exact - before) > 0.006) exact = before
+    exact = Math.min(MOST, Math.max(LEAST, exact * Math.exp(-event.deltaY * (event.deltaMode ? 0.05 : 0.002))))
+    chosen = Math.round(exact * 100) / 100
+    const [left, top] = [main.scrollLeft + x, main.scrollTop + y]
+    await tick()
+    main.scrollTo((left * zoom) / before - x, (top * zoom) / before - y)
+  }
 
   /** Lets every pane be put anywhere. The first time, they begin where they are. */
   function loosen() {
@@ -503,9 +529,8 @@
   // Panes that were saved under a name.
   let sets = $state.raw<Saved[]>([])
   let lastSet = $state('')
-  let choosing = $state(false)
   async function useSet(name: string) {
-    choosing = false
+    menu = undefined
     problem = ''
     const set = sets.find((one) => one.name === name)
     focus = undefined
@@ -555,13 +580,17 @@
     if (watched.folder) say(`The pages load again when something in ${folder} changes.`)
   }
 
-  let adding = $state(false)
-  let lists = $state(false)
+  /** What the menu over the dock shows, if it is open. */
+  let menu = $state<MenuPart>()
+  function show(part: MenuPart) {
+    menu = menu ? undefined : part
+    looking = false
+    if (menu === 'add') void look()
+  }
 
-  // With the tools hidden there are only the panes. A tool that is opened brings the rest back.
-  let bare = $state(false)
+  // A tool that is opened brings the rest back.
   $effect(() => {
-    void [bench, lists, inspects, adding, choosing]
+    void [bench, inspects, menu]
     untrack(() => (bare = false))
   })
 
@@ -599,20 +628,21 @@
   )
 
   let agent = $state.raw<State>()
-  /** How tall the canvas's toolbar is. It takes two rows when there is little room. */
-  let bar = $state(48)
   /** What the bench shows, if it is open. It is at the bottom or at the right. */
   let bench = $state<Bench>()
   const flip = (which: typeof bench) => (bench = bench === which ? undefined : which)
   // Debug opens the one that was open last.
-  const DEBUG = ['Console', 'Network', 'Speed', 'Stored', 'Source'] as const
+  const DEBUG = ['Console', 'Network', 'Speed', 'Stored', 'Source', 'DevTools'] as const
   let debug = $state<(typeof DEBUG)[number]>('Console')
   let sharing = $state<Part>('link')
   const debugs = $derived(DEBUG.some((name) => name === bench))
   const tabs: Tabs = {
     label: 'Debug shows',
     names: [...DEBUG],
-    turn: (to) => (bench = debug = DEBUG.find((name) => name === to) ?? 'Console'),
+    turn: (to) => {
+      bench = debug = DEBUG.find((name) => name === to) ?? 'Console'
+      if (bench === 'DevTools') tooled = usual?.id
+    },
   }
   $effect(() => {
     const stop = Events.On('agent', ({ data }) => void (agent = data))
@@ -723,17 +753,13 @@
 
   // The browser's own tools stay with their pane while others are used.
   let tooled = $state<number>()
-  function devtools() {
-    tooled = usual?.id
-    flip('devtools')
-  }
   $effect(() =>
     Events.On('walked', ({ data }) => {
       if (data.done) walk.end = data
       else walk.walked = [...walk.walked, data]
     }),
   )
-  $effect(() => Events.On('untooled', () => void (bench = bench === 'devtools' ? undefined : bench)))
+  $effect(() => Events.On('untooled', () => void (bench = bench === 'DevTools' ? undefined : bench)))
   let picks = $state(0)
 
   function took(element: Element) {
@@ -880,6 +906,19 @@
     else delete next[id]
     laid = next
   }
+  /** Everything that changes how the pages look, and what ends each. */
+  const over = $derived([
+    ...MARKS.filter(({ kind }) => drawn.includes(kind)).map(({ kind, name }) => ({ name, stop: () => draw(kind) })),
+    ...STRAINS.filter(({ kind }) => strained.includes(kind)).map(({ kind, name }) => ({ name, stop: () => attempt(strain(kind)) })),
+    ...(sight ? [{ name: SIGHTS[sight].name, stop: () => attempt(see('')) }] : []),
+    ...(lays ? [{ name: 'What Compare lays over', stop: () => void (laid = {}) }] : []),
+  ])
+  function asTheyAre() {
+    if (drawn.length > 0) draw()
+    if (strained.length > 0) attempt(strain())
+    if (sight) attempt(see(''))
+    laid = {}
+  }
   $effect(() => Events.On('scrolled', ({ data }) => void (scrolled = { ...scrolled, [data.pane]: data })))
   $effect(() => {
     if (!lays || browser !== 'ready') return
@@ -916,7 +955,7 @@
 
   /** What the picked element is called, if it shows in a pane. */
   const pickedIn = (id?: number) => (picked?.shapes?.some((shape) => shape.pane === id && !shape.problem) ? picked.name : undefined)
-  const shoot = (id: number, element: boolean) => Panes.Shoot(id, element, devicePixelRatio)
+  const shoot = (id: number, element: boolean) => Panes.Shoot(id, element, density())
   async function copyShot(id: number, element: boolean) {
     await copyPicture(shoot(id, element).then(({ number }) => takeShot(number)))
     say('Copied the picture.')
@@ -996,7 +1035,7 @@
   })
 
   // What is pinned to the right leaves the panes room beside these.
-  $effect.pre(() => void (tray.beside = (lists ? 264 : 0) + (inspects ? 340 : 0) + (inspects && layered && usual ? 264 : 0)))
+  $effect.pre(() => void (tray.beside = (inspects ? 340 : 0) + (inspects && layered && usual ? 264 : 0)))
 
   /** What the list says of a pane. */
   function standing({ id, width }: Pane) {
@@ -1045,6 +1084,8 @@
     if (does === 'restore') return browser === 'ready' && !event.repeat ? void bringBack() : undefined
     if (does === 'tab') return event.repeat ? undefined : newTab()
     if (does === 'next' || does === 'previous') return nextTab(does === 'next' ? 1 : -1)
+    if (does === 'larger' || does === 'smaller') return sized(does === 'larger')
+    if (does === 'usual') return usualSize()
     if (does === 'tools') return event.repeat ? undefined : void (bare = !bare)
     if (does === 'address') return void toAddress()
     if (does === 'inspect') return browser === 'ready' ? (inspects ? aim(!aiming) : inspect(true)) : undefined
@@ -1106,7 +1147,7 @@
       all.push({ name: folder ? `Stop watching ${folder}` : 'Watch a folder', at: folder ? '' : 'reload when files change', words: 'live hot reload refresh files save', go: () => attempt(watch()) })
       for (const { name } of sets) all.push({ name: `Save the set ${name} to a file`, words: 'export share pass send colleague json', go: () => attempt(passSet(name)) })
       all.push({ name: 'Open a file of sets', words: 'import load take json panes', go: () => attempt(takeSets()) })
-      if (!focus) all.push({ name: 'Save or change sets of panes', words: 'workspace name rename remove keep', go: () => (choosing = true) })
+      if (!focus) all.push({ name: 'Save or change sets of panes', words: 'workspace name rename remove keep', go: () => (menu = 'sets') })
       if (panes.length > 0) {
         all.push({ name: 'Every pane dark', words: 'night theme colour color scheme', go: () => everyPane({ scheme: 'dark' }) })
         all.push({ name: 'Every pane light', words: 'day theme colour color scheme', go: () => everyPane({ scheme: 'light' }) })
@@ -1144,7 +1185,7 @@
     }
     all.push({ name: together ? 'Stop moving together' : 'Move together', words: 'sync scroll', go: () => (together = !together) })
     all.push(atRight() ? { name: 'Pin the tray to the bottom', words: 'dock devtools console tools side panel layout', go: () => pin('bottom') } : { name: 'Pin the tray to the right', words: 'dock devtools console tools side panel layout', go: () => pin('right') })
-    all.push({ name: lists ? 'Hide the list of panes' : 'List the panes', words: 'show side', go: () => (lists = !lists) })
+    all.push({ name: 'List the panes', words: 'show open now awake asleep', go: () => (menu = 'panes') })
     if (browser === 'ready') all.push({ name: 'Pick an element', at: mac ? '⇧⌘C' : 'Ctrl Shift C', words: 'inspect inspector build css styles', go: () => (inspects ? aim(true) : inspect(true)) })
     if (browser === 'ready') all.push({ name: 'Pick a colour', words: 'color eyedropper hex rgb hsl oklch contrast build', go: () => take(0) })
     if (inspects && picked?.name) for (const [as, name] of Object.entries(POSES)) all.push({ name: `${posed.includes(as) ? 'Stop holding' : 'Hold'} it as ${name.toLowerCase()}`, at: picked.name, words: 'hover focus active visited state pseudo force element', go: () => attempt(pose(as)) })
@@ -1154,7 +1195,7 @@
     }
     if (place?.address) all.push({ name: 'Drop a sample file on the page', words: 'upload drag attach form test picture pdf', go: drop })
     const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls inp load largest jumps', Stored: 'debug cookies local session storage indexeddb clear', Source: 'debug html markup view sent server difference diff' }
-    for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name === 'Source' ? 'the source of the page' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
+    for (const name of DEBUG) if (name !== 'DevTools') all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name === 'Source' ? 'the source of the page' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
     if (usual) {
       const { id, width } = usual
       if (wrongIn(id) > 0) all.push({ name: "Show this pane's errors", at: String(width), words: 'debug console log javascript wrong', go: () => hear(id) })
@@ -1214,7 +1255,7 @@
       all.push({ name: 'Save a picture of the whole page', at: String(usual.width), words: 'screenshot capture full png export', go: () => attempt(picture(id)) })
       if (shown.length > 1) all.push({ name: 'Save a picture of every whole page', words: 'screenshot capture full png export all panes', go: () => attempt(picture()) })
     }
-    if (browser === 'ready') all.push({ name: `${bench === 'devtools' ? 'Hide' : 'Show'} DevTools`, words: 'debug chrome edge browser elements sources breakpoint performance memory lighthouse', go: devtools })
+    if (browser === 'ready') all.push({ name: `${bench === 'DevTools' ? 'Hide' : 'Show'} DevTools`, words: 'debug chrome edge browser elements sources breakpoint performance memory lighthouse', go: () => (bench === 'DevTools' ? (bench = undefined) : tabs.turn('DevTools')) })
     if (agent) {
       all.push({ name: bench === 'agent' ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => flip('agent') })
       if (agent.on) all.push({ name: 'Stop the agent', words: 'claude mcp', go: () => attempt(AgentService.Stop()) })
@@ -1224,6 +1265,9 @@
     all.push({ name: bare ? 'Show the tools' : 'Hide the tools', at: mac ? '⇧⌘H' : 'Ctrl Shift H', words: 'only panes present full clean chrome toolbar rail', go: () => (bare = !bare) })
     all.push({ name: above ? 'Let other windows cover this one' : 'Keep the window on top', words: 'always above pin float', go: () => attempt(rise()) })
     all.push({ name: isDark() ? 'Light window' : 'Dark window', words: 'theme night', go: flipTheme })
+    if (size() < 200) all.push({ name: 'Larger text and buttons', at: `${command}+`, words: 'size zoom scale app window accessibility', go: () => sized(true) })
+    if (size() > 80) all.push({ name: 'Smaller text and buttons', at: `${command}-`, words: 'size zoom scale app window', go: () => sized(false) })
+    if (size() !== 100) all.push({ name: 'Text and buttons as they were made', at: `${command}0`, words: 'size zoom scale app window reset usual', go: usualSize })
     for (const { id, name } of LOOKS) if (id !== worn()) all.push({ name: `Look: ${name}`, words: 'theme colours font appearance', go: () => useLook(id) })
     return all
   })
@@ -1358,14 +1402,12 @@
         <circle cx="456" cy="512" r="168" fill="#e24a8a" />
       </g>
     </svg>
-    <button aria-pressed={lists} onclick={() => (lists = !lists)}><Icon name="panes" size={24} />Panes</button>
     <button aria-pressed={inspects} aria-label={changes.length > 0 ? `Build, ${countOf(changes)}` : 'Build'} disabled={browser !== 'ready'} onclick={() => inspect(!inspects)}>
       <Icon name="build" size={24} />Build{#if changes.length > 0}<b class="count">{changes.length}</b>{/if}
     </button>
     <button aria-pressed={debugs} aria-label={errors.lines > 0 ? `Debug, ${errors.lines === 1 ? '1 error' : `${errors.lines} errors`}` : 'Debug'} onclick={() => (bench = debugs ? undefined : debug)}>
       <Icon name="debug" size={24} />Debug{#if errors.lines > 0}<b class="count">{errors.lines > 99 ? '99+' : errors.lines}</b>{/if}
     </button>
-    <button aria-pressed={bench === 'devtools'} disabled={browser !== 'ready'} onclick={devtools}><Icon name="devtools" size={24} />DevTools</button>
     <button aria-pressed={checks} onclick={() => (bench = checks ? undefined : 'check')}><Icon name="check" size={24} />Check</button>
     <button aria-pressed={bench === 'compare'} onclick={() => flip('compare')}><Icon name="compare" size={24} />Compare</button>
     <button aria-pressed={bench === 'share'} onclick={() => flip('share')}><Icon name="share" size={24} />Share</button>
@@ -1374,10 +1416,20 @@
         <Icon name="agent" size={24} />Agent{#if agent.on}<b aria-hidden="true"></b>{/if}
       </button>
     {/if}
+    <button class="last" aria-haspopup="dialog" aria-expanded={looking} onclick={() => {
+        looking = !looking
+        menu = undefined
+      }}>
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7" />
+        <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
+      </svg>Look
+    </button>
+    <button aria-haspopup="dialog" disabled={!options} onclick={() => (optioning = true)}><Icon name="settings" size={24} />Options</button>
   </nav>
 
   <header>
-    <h1>Panesthesia</h1>
+    <h1 class="spoken">Panesthesia</h1>
     <form onsubmit={open}>
       <button type="button" class="icon" aria-label="Back" title="Back" disabled={!place?.back} onclick={() => go('back')}><Icon name="back" /></button>
       <button type="button" class="icon" aria-label="Forward" title="Forward" disabled={!place?.forward} onclick={() => go('forward')}><Icon name="forward" /></button>
@@ -1412,6 +1464,14 @@
         spellcheck="false"
         required
       />
+      {#if !place?.address && !folder}
+        <button type="button" class="by" disabled={browser !== 'ready'} title="Shows a folder of pages as a site, without a server" onclick={() => void openFolder()}>Open a folder</button>
+      {/if}
+      {#if folder}
+        <button type="button" class="by on" aria-pressed="true" title="{watched?.folder}. Press to stop" onclick={() => attempt(watch())}><Icon name="watch" size={16} /><span>Watching {folder}</span></button>
+      {:else}
+        <button type="button" class="icon" aria-label="Watch a folder" aria-pressed="false" title="Watch a folder, and load the pages again when a file in it changes" onclick={() => attempt(watch())}><Icon name="watch" /></button>
+      {/if}
       <button type="button" class="icon" aria-label="Open in your everyday browser" title="Open in your everyday browser" disabled={!place?.address} onclick={outside}><Icon name="outside" /></button>
       <button type="button" class="icon" aria-label="New tab" title="New tab ({command}T)" disabled={!place?.address || opened.all.length >= MOST_TABS} onclick={newTab}><Icon name="plus" /></button>
       {#if offered.length > 0}
@@ -1426,21 +1486,12 @@
         />
       {/if}
     </form>
-    <button aria-haspopup="dialog" onclick={() => (finding = true)}>Find a tool <kbd>{command}K</kbd></button>
-    <button class="icon" aria-label="Look" title="Look" aria-haspopup="dialog" aria-expanded={looking} onclick={() => (looking = !looking)}>
-      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8" />
-        <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
-      </svg>
-    </button>
-    <button class="icon" aria-label="Keep the window on top" title="Keep the window on top" aria-pressed={above} onclick={() => attempt(rise())}><Icon name="above" size={20} /></button>
-    <button class="icon" aria-label="Hide the tools" title="Hide the tools ({mac ? '⇧⌘H' : 'Ctrl Shift H'})" onclick={() => (bare = true)}><Icon name="bare" size={20} /></button>
-    <button class="icon" aria-label="Options" title="Options" aria-haspopup="dialog" disabled={!options} onclick={() => (optioning = true)}><Icon name="settings" size={20} /></button>
+    <button class="find" aria-haspopup="dialog" onclick={() => (finding = true)}><Icon name="find" size={16} /><span>Find a tool</span> <kbd>{command}K</kbd></button>
   </header>
 
   {#if optioning && options}<OptionsDialog {options} {sets} {address} changed={(now) => (options = now)} close={() => (optioning = false)} />{/if}
   {#if marking}<Marker {...marking} {say} close={() => (marking = undefined)} />{/if}
-  {#if looking}<LookMenu close={() => (looking = false)} />{/if}
+  {#if looking}<LookMenu {above} rise={() => attempt(rise())} hide={() => ((bare = true), (looking = false))} keys={mac ? '⇧⌘H' : 'Ctrl Shift H'} close={() => (looking = false)} />{/if}
   {#if finding}<FindTool {tools} close={() => (finding = false)} />{/if}
 
   {#if bare}<button class="back" onclick={() => (bare = false)}>Show the tools <kbd>{mac ? '⇧⌘H' : 'Ctrl Shift H'}</kbd></button>{/if}
@@ -1499,14 +1550,10 @@
   </div>
 
   <div class="middle">
-    {#if lists}
-      <PaneList {panes} {used} {focus} state={standing} {pick} {focusOn} remove={(id) => void remove(id)} />
-    {/if}
     {#if inspects && layered && usual}
       <Tree pane={usual} {picks} point={(layer) => point(usual.id, layer ? { layer, pick: false } : undefined)} pick={(layer) => point(usual.id, { layer, pick: true })} close={() => layer(false)} />
     {/if}
-    <div class="stage" style:--bar="{bar}px">
-      <div bind:offsetHeight={bar}>
+    <div class="stage" style:--below="{below}px">
       {#if opened.all.length > 1}
         <div class="tabs" role="navigation" aria-label="Tabs">
           {#each opened.all as one, at (at)}
@@ -1517,77 +1564,12 @@
           {/each}
         </div>
       {/if}
-      <div class="toolbar" role="toolbar" aria-label="Canvas">
-        {#if focus}
-          <button class="main" onclick={() => (focus = undefined)}>{panes.length === 1 ? 'Back to the canvas' : `Show all ${panes.length} panes`}</button>
-          <div class="group chips" role="group" aria-label="Focus on">
-            {#each panes as pane (pane.id)}
-              <button aria-pressed={pane.id === focus} onclick={() => focusOn(pane.id)}>{nameOf(pane)}</button>
-            {/each}
-          </div>
-          <div class="group" role="group" aria-label="Its size">
-            <button aria-pressed={!keeps} onclick={() => (keeps = false)}>Fill</button>
-            <button aria-pressed={keeps} onclick={() => (keeps = true)}>Its own width</button>
-          </div>
-          {#if alight}<span class="number">{alight.width} × {alight.height}</span>{/if}
-        {:else}
-          <button aria-expanded={adding} disabled={browser !== 'ready'} onclick={() => {
-              adding = !adding
-              choosing = false
-              void look()
-            }}><Icon name="plus" size={16} />Add a pane</button>
-          <button aria-expanded={choosing} disabled={browser !== 'ready'} onclick={() => {
-              choosing = !choosing
-              adding = false
-            }}>Sets</button>
-          <div class="group" role="group" aria-label="Layout">
-            <button aria-pressed={!layout} onclick={() => (layout = '')}>Wrap</button>
-            <button aria-pressed={row} onclick={() => (layout = 'row')}>Row</button>
-            <button aria-pressed={free} title="Each pane is wherever you put it" onclick={loosen}>Free</button>
-          </div>
-          {#if free}<button title="Puts them beside and under each other again" onclick={tidy}>Tidy up</button>{/if}
-          <div class="group zoom" role="group" aria-label="Zoom">
-            <button aria-label="Smaller" title="Smaller" disabled={zoom <= LEAST} onclick={() => (chosen = step(zoom, false))}><Icon name="minus" size={14} /></button>
-            <output class="number">{Math.round(zoom * 100)}%</output>
-            <button aria-label="Larger" title="Larger" disabled={zoom >= MOST} onclick={() => (chosen = step(zoom, true))}><Icon name="plus" size={14} /></button>
-            <button aria-pressed={!chosen} title="As large as shows them all" onclick={() => (chosen = undefined)}>Fit</button>
-          </div>
-        {/if}
-        {#if !place?.address && !folder}<button class="end" disabled={browser !== 'ready'} title="Shows a folder of pages as a site, without a server" onclick={() => void openFolder()}>Open a folder</button>{/if}
-        <button class:end={place?.address || folder} aria-pressed={folder !== ''} title={folder ? `${watched?.folder}. Press to stop` : 'Loads the pages again when a file of the site changes'} onclick={() => attempt(watch())}>{folder ? `Watching ${folder}` : 'Watch a folder'}</button>
-        <label><input type="checkbox" bind:checked={together} /> Move together</label>
-      </div>
-      </div>
-      {#if adding && !focus}
-        <AddMenu
-          add={(wanted) => void add(wanted)}
-          turns={turns.map(({ width }) => width)}
-          open={settled !== '' || turns.length > 0}
-          keepOne={used && panes.length > 1 ? keepOne : undefined}
-          close={() => (adding = false)}
-        />
-      {/if}
-      {#if choosing && !focus}
-        <Sets
-          {sets}
-          changed={(all) => {
-            sets = all
-            void choices() // One of them may be what the app starts with.
-          }}
-          last={lastSet}
-          {layout}
-          at={place?.address ?? ''}
-          count={panes.length}
-          use={(name) => void useSet(name)}
-          pass={passSet}
-          bring={takeSets}
-          saved={(name) => {
-            lastSet = name.trim()
-            choosing = false
-            say(`Saved as ${name.trim()}.`)
-          }}
-          close={() => (choosing = false)}
-        />
+      {#if over.length > 0}
+        <div class="over" role="group" aria-label="What changes how the pages look">
+          <span>Shown with</span>
+          {#each over as { name, stop } (name)}<button aria-label="Stop showing: {name}" title="Stop" onclick={stop}>{name}<Icon name="close" size={12} /></button>{/each}
+          {#if over.length > 1}<button class="all" onclick={asTheyAre}>Put it all back</button>{/if}
+        </div>
       {/if}
       <!-- What scrolls has to be within reach of the keys. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -1595,6 +1577,7 @@
         class:focused={focus}
         class:free={free && !focus}
         class:panning
+        onwheelcapture={pinch}
         data-stop={free && !focus ? '' : undefined}
         tabindex={free && !focus ? 0 : undefined}
         aria-label={free && !focus ? 'Canvas' : undefined}
@@ -1672,6 +1655,83 @@
           </div>
         {/if}
       </main>
+      <div class="docked" class:still={focus}>
+        <div class="dock" role="toolbar" aria-label="Canvas" bind:offsetHeight={dock}>
+          <button data-panes aria-expanded={menu !== undefined && menu !== 'add'} disabled={browser !== 'ready'} title="The panes there are, and sets of them" onclick={() => show('panes')}><Icon name="panes" size={16} /><span>Panes</span><span class="number" aria-hidden="true">{panes.length}</span></button>
+          {#if focus}
+            <button class="main" onclick={() => (focus = undefined)}>{panes.length === 1 ? 'Back to the canvas' : `Show all ${panes.length} panes`}</button>
+            <div class="group chips" role="group" aria-label="Focus on">
+              {#each panes as pane (pane.id)}
+                <button aria-pressed={pane.id === focus} onclick={() => focusOn(pane.id)}>{nameOf(pane)}</button>
+              {/each}
+            </div>
+            <div class="group" role="group" aria-label="Its size">
+              <button aria-pressed={!keeps} onclick={() => (keeps = false)}>Fill</button>
+              <button aria-pressed={keeps} onclick={() => (keeps = true)}>Its own width</button>
+            </div>
+            {#if alight}<span class="number">{alight.width} × {alight.height}</span>{/if}
+          {:else}
+            <button class="icon" data-panes aria-label="Add a pane" title="Add a pane" aria-expanded={menu === 'add'} disabled={browser !== 'ready'} onclick={() => show('add')}><Icon name="plus" /></button>
+            <i></i>
+            <div class="group" role="group" aria-label="Layout">
+              <button aria-label="Wrap" title="Beside and under each other" aria-pressed={!layout} onclick={() => (layout = '')}><Icon name="wrap" size={16} /><span>Wrap</span></button>
+              <button aria-label="Row" title="All in one row" aria-pressed={row} onclick={() => (layout = 'row')}><Icon name="row" size={16} /><span>Row</span></button>
+              <button aria-label="Free" title="Each pane is wherever you put it" aria-pressed={free} onclick={loosen}><Icon name="free" size={16} /><span>Free</span></button>
+            </div>
+            {#if free}<button title="Puts them beside and under each other again" onclick={tidy}>Tidy up</button>{/if}
+            <i></i>
+            <div class="zoom" role="group" aria-label="Zoom">
+              <button class="icon" aria-label="Smaller" title="Smaller" disabled={zoom <= LEAST} onclick={() => (chosen = step(zoom, false))}><Icon name="minus" size={16} /></button>
+              <output class="number">{Math.round(zoom * 100)}%</output>
+              <button class="icon" aria-label="Larger" title="Larger" disabled={zoom >= MOST} onclick={() => (chosen = step(zoom, true))}><Icon name="plus" size={16} /></button>
+              <button aria-pressed={!chosen} title="As large as shows them all" onclick={() => (chosen = undefined)}>Fit</button>
+            </div>
+          {/if}
+          <i></i>
+          <label title="What you do in one pane is done in all of them"><input type="checkbox" aria-label="Move together" bind:checked={together} /> <span>Move together</span></label>
+        </div>
+      </div>
+      {#if menu}
+        <PanesMenu
+          part={focus ? 'panes' : menu}
+          turn={focus ? undefined : (to) => {
+            menu = to
+            if (to === 'add') void look()
+          }}
+          close={() => (menu = undefined)}
+        >
+          {#if menu === 'panes' || focus}
+            <PaneList {panes} {used} {focus} state={standing} {pick} {focusOn} remove={(id) => void remove(id)} />
+          {:else if menu === 'add'}
+            <AddMenu
+              add={(wanted) => void add(wanted)}
+              turns={turns.map(({ width }) => width)}
+              open={settled !== '' || turns.length > 0}
+              keepOne={used && panes.length > 1 ? keepOne : undefined}
+            />
+          {:else}
+            <Sets
+              {sets}
+              changed={(all) => {
+                sets = all
+                void choices() // One of them may be what the app starts with.
+              }}
+              last={lastSet}
+              {layout}
+              at={place?.address ?? ''}
+              count={panes.length}
+              use={(name) => void useSet(name)}
+              pass={passSet}
+              bring={takeSets}
+              saved={(name) => {
+                lastSet = name.trim()
+                menu = undefined
+                say(`Saved as ${name.trim()}.`)
+              }}
+            />
+          {/if}
+        </PanesMenu>
+      {/if}
     </div>
     {#if inspects}
       <Inspector panes={shown} {used} element={picked} {picks} held={posed} hold={(as) => attempt(pose(as))} {changes} {saves} {attempt} {layered} {layer} {aiming} {aim} {taking} {take} {pick} show={(id, layer) => point(id, { layer, pick: true })} apart={() => (bench = 'Depth')} at={place?.address ?? ''} {showNoted} {visit} close={() => inspect(false)} />
@@ -1732,7 +1792,7 @@
     <Compare panes={shown} pane={usual} {pick} {earlier} turn={(to) => (earlier = to)} {laid} {lay} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'share'}
     <Share pane={usual} part={sharing} turn={(part) => (sharing = part)} element={pickedIn(usual?.id)} copy={(element) => usual && attempt(copyShot(usual.id, element))} mark={(element) => usual && attempt(markShot(usual.id, element))} recording={recording !== undefined} record={(id) => attempt(record(id))} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} visit={(where) => void arrive(() => Panes.Open(where), false)} {attempt} close={() => (bench = undefined)} />
-  {:else if bench === 'devtools' && browser === 'ready'}
+  {:else if bench === 'DevTools' && browser === 'ready'}
     <Tools
       panes={shown}
       pane={shown.find(({ id }) => id === tooled) ?? usual}
@@ -1741,6 +1801,7 @@
       ask={ask?.pane === 0 && ask.kind ? ask : undefined}
       answered={() => (ask = undefined)}
       tip={tip?.pane === 0 ? tip.text : ''}
+      {tabs}
       close={() => (bench = undefined)}
     />
   {:else if agent && bench === 'agent'}
@@ -1758,10 +1819,6 @@
       <button onclick={() => (bench = 'agent')}>Agent: {agent.agent || 'waiting'}</button>
       {#if bench !== 'agent'}<button onclick={() => attempt(AgentService.Stop())}>Stop the agent</button>{/if}
     {/if}
-    {#if sight}<button onclick={() => attempt(see(''))}>Seen {SIGHTS[sight].name.toLowerCase()}. Go back</button>{/if}
-    {#if drawn.length > 0}<button onclick={() => draw()}>Drawn on. Clear the pages</button>{/if}
-    {#if strained.length > 0}<button onclick={() => attempt(strain())}>Strained. Put it all back</button>{/if}
-    {#if lays}<button onclick={() => (laid = {})}>Laid over. Clear the panes</button>{/if}
     {#if crashed.length > 0}
       <button class="wrong" onclick={() => pick(crashed[0].id)}>{crashed.length === 1 ? 'A page crashed' : `${crashed.length} pages crashed`}</button>
     {/if}
@@ -1782,7 +1839,7 @@
 <style>
   .window {
     display: grid;
-    grid-template: 52px auto minmax(0, 1fr) auto 28px / 72px minmax(0, 1fr) auto;
+    grid-template: 48px auto minmax(0, 1fr) auto 28px / 72px minmax(0, 1fr) auto;
     height: 100%;
     overflow: hidden;
   }
@@ -1834,17 +1891,25 @@
     gap: 4px;
     align-items: center;
     padding-block: 8px;
+    overflow-y: auto;
     background: var(--rail);
+    scrollbar-width: none;
     color: var(--rail-quiet);
   }
 
   .mark {
+    flex: none;
     margin-block-end: 12px;
+  }
+
+  nav .last {
+    margin-block-start: auto;
   }
 
   nav button {
     position: relative;
     display: grid;
+    flex: none;
     justify-items: center;
     gap: 2px;
     width: 68px;
@@ -1857,11 +1922,11 @@
   }
 
   nav button:hover,
-  nav button[aria-pressed='true'] {
+  nav button:is([aria-pressed='true'], [aria-expanded='true']) {
     color: var(--rail-ink);
   }
 
-  nav button[aria-pressed='true'] {
+  nav button:is([aria-pressed='true'], [aria-expanded='true']) {
     background: var(--rail-on);
   }
 
@@ -1905,15 +1970,15 @@
   header {
     display: flex;
     grid-column: 2 / -1;
-    gap: 16px;
+    gap: 12px;
     align-items: center;
-    padding-inline: 20px 12px;
+    padding-inline: 12px;
     background: var(--warm);
   }
 
-  h1 {
-    font-size: 18px;
-    line-height: 24px;
+  .spoken {
+    position: absolute;
+    clip-path: inset(50%);
   }
 
   form {
@@ -1948,6 +2013,60 @@
     outline: 0;
     background: none;
     font: 400 14px/20px var(--code);
+  }
+
+  .by {
+    display: flex;
+    flex: 0 1 auto;
+    gap: 6px;
+    align-items: center;
+    min-width: 32px;
+    min-height: 28px;
+    margin-inline: 4px;
+    padding: 0 8px;
+    border-color: transparent;
+    background: none;
+    color: var(--quiet);
+    font-size: var(--small);
+  }
+
+  .by.on {
+    background: var(--deep);
+    color: var(--good);
+  }
+
+  .by :global(svg),
+  .find :global(svg) {
+    flex: none;
+  }
+
+  .by span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .find {
+    display: flex;
+    flex: none;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .find kbd {
+    margin: 0;
+  }
+
+  @media (width < 900px) {
+    .by.on span,
+    .find span {
+      display: none;
+    }
+  }
+
+  @media (width < 560px) {
+    .find kbd {
+      display: none;
+    }
   }
 
   .notices {
@@ -2034,24 +2153,128 @@
     color: var(--ink);
   }
 
-  .toolbar {
+  .over {
     display: flex;
     flex: none;
     flex-wrap: wrap;
-    gap: 6px 12px;
+    gap: 6px;
     align-items: center;
-    box-sizing: border-box;
-    min-height: 48px;
-    padding: 5px 16px 5px 12px;
+    padding: 6px 12px;
     border-block-end: 1px solid var(--line);
-    white-space: nowrap;
+    background: var(--warm);
   }
 
-  .toolbar > button {
+  .over span {
+    color: var(--quiet);
+    font-size: var(--small);
+  }
+
+  .over button {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-height: 26px;
+    padding: 0 8px;
+    font-size: var(--small);
+  }
+
+  .over .all {
+    border-color: transparent;
+    background: none;
+  }
+
+  /* The dock lies over the canvas. Beside a pane that fills it there is no room to float in. */
+  .docked {
+    position: absolute;
+    z-index: 4;
+    inset: auto 12px 12px;
+    display: grid;
+    justify-items: center;
+    container: docked / inline-size;
+    pointer-events: none;
+  }
+
+  .docked.still {
+    position: static;
+    margin: 8px 12px;
+  }
+
+  .dock {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 4px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner-large);
+    background: var(--paper);
+    box-shadow: 0 6px 20px #0003;
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+
+  .dock > button:not(.main),
+  .dock .zoom button {
     display: flex;
     flex: none;
     gap: 8px;
     align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    border-color: transparent;
+    background: none;
+  }
+
+  .dock > button:not(.main):is(:hover, [aria-expanded='true']),
+  .dock .zoom button:is(:hover, [aria-pressed='true']) {
+    background: var(--deep);
+  }
+
+  .dock > i {
+    width: 1px;
+    height: 20px;
+    margin-inline: 4px;
+    background: var(--line);
+  }
+
+  .dock .group {
+    border-color: transparent;
+    background: none;
+  }
+
+  /* With room they say what they are, and without it they show it. */
+  .dock .group :global(svg) {
+    display: none;
+  }
+
+  @container docked (width < 700px) {
+    .dock .group :global(svg) {
+      display: block;
+    }
+
+    .dock .group:not(.chips) button {
+      padding-inline: 8px;
+    }
+
+    .dock .group span,
+    .dock label span {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+  }
+
+  @container docked (width < 440px) {
+    .dock > i {
+      display: none;
+    }
+
+    .dock > button > span:not(.number) {
+      position: absolute;
+      clip-path: inset(50%);
+    }
   }
 
   .chips {
@@ -2062,6 +2285,7 @@
   }
 
   .zoom {
+    display: flex;
     align-items: center;
   }
 
@@ -2070,15 +2294,13 @@
     text-align: center;
   }
 
-  .toolbar label {
+  .dock label {
     display: flex;
     flex: none;
     gap: 8px;
     align-items: center;
-  }
-
-  .end {
-    margin-inline-start: auto;
+    min-height: 32px;
+    padding-inline: 8px;
   }
 
   main {
@@ -2089,7 +2311,7 @@
   }
 
   main:not(.focused) .panes {
-    padding: 24px;
+    padding: 24px 24px var(--below);
   }
 
   main.focused {
