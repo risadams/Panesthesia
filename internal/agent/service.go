@@ -53,8 +53,10 @@ type Did struct {
 	Problem string `json:"problem"` // Why it failed.
 	Why     string `json:"why"`     // What the agent says a change is for.
 	CSS     string `json:"css"`     // The change itself.
-	style   int    // The panes' number for it.
-	going   bool   // It is being undone.
+	style   int    // The panes' number for it. Zero if it isn't CSS.
+	pane    int    // The pane whose settings it changed, if it isn't.
+	turned  []turned
+	going   bool // It is being undone.
 }
 
 // The window keeps this much of what was done. Changes that can still be undone are always kept.
@@ -215,17 +217,29 @@ func (s *Service) Undo(ctx context.Context, id int) error {
 }
 
 func (s *Service) undo(ctx context.Context, id int, from ...string) error {
-	style := 0
+	var change *Did
 	s.change(func() {
 		if did := s.did(id); did != nil && !did.going && slices.Contains(from, did.State) {
-			did.going, style = true, did.style
+			did.going = true
+			copied := *did
+			change = &copied
 		}
 	})
-	if style == 0 {
+	if change == nil {
 		return errNoChange
 	}
+	if change.pane != 0 {
+		err := s.unset(ctx, id, change.pane, change.turned)
+		s.end(id, func(did *Did) {
+			did.going = false
+			if err == nil {
+				did.State = "undone"
+			}
+		})
+		return err
+	}
 	// It is out of the pages before anyone is told that it is.
-	err := s.panes.Undress(ctx, style)
+	err := s.panes.Undress(ctx, change.style)
 	s.end(id, func(did *Did) { did.State = "undone" })
 	return err
 }

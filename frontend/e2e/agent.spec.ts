@@ -165,6 +165,8 @@ test('a pane that the agent adds or removes is so in the window', async ({ page,
   await say(page, 'arranged', [pane, { ...pane, id: 2, width: 700 }])
   await expect(page.getByLabel('The page at 700 by 844')).toBeVisible()
   await expect(page.getByRole('contentinfo')).toContainText('The agent added a pane.')
+  await say(page, 'arranged', [pane, { ...pane, id: 2, width: 800 }])
+  await expect(page.getByText('The agent changed a pane.')).toBeVisible()
   await say(page, 'arranged', [pane])
   await expect(page.getByRole('figure')).toHaveCount(1)
 })

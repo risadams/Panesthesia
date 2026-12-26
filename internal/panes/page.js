@@ -1298,6 +1298,21 @@
   }
 
   // Brings the first element that a selector finds into sight.
+  /** Whether something shows that an agent waits for: what a selector finds, some words, or those in it. */
+  function shows(selector, text) {
+    let all = [document.body].filter(Boolean)
+    if (selector) {
+      try {
+        all = [...document.querySelectorAll(selector)]
+      } catch {
+        return { problem: 'selector' }
+      }
+    }
+    const words = text.replace(/\s+/g, ' ').trim()
+    // innerText has only the words that show, as they are written on the page.
+    return { problem: '', shows: all.some((element) => (!selector || shown(element)) && (!words || (element.innerText ?? element.textContent).replace(/\s+/g, ' ').includes(words))) }
+  }
+
   function bring(selector) {
     let element
     try {
@@ -2620,6 +2635,7 @@
     choose: afresh(patiently(choose)),
     read,
     bring,
+    shows,
     handle: afresh(handle),
     wind,
     tellPlace: afresh(tellPlace),
