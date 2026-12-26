@@ -97,7 +97,7 @@ test('a sight that the browser has not got is drawn over the panes, as strong as
     const box = (await page.locator('#pane-1 canvas').boundingBox())!
     const picture = await page.screenshot({ clip: { x: Math.round(box.x + box.width * x), y: Math.round(box.y + box.height * y), width: 1, height: 1 } })
     return page.evaluate(async (bytes) => {
-      const canvas = new OffscreenCanvas(1, 1).getContext('2d')!
+      const canvas = document.createElement('canvas').getContext('2d')!
       canvas.drawImage(await createImageBitmap(new Blob([new Uint8Array(bytes)])), 0, 0)
       return canvas.getImageData(0, 0, 1, 1).data[1]
     }, [...picture])
