@@ -26,6 +26,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - Network shows the headers of a request and its answer, with cookies and keys covered until you ask. Network and Console can be narrowed by words and by kind. (#171)
 - Speed says how long a page takes to answer a press, and names the largest item and what jumped. Press a name to see it outlined in the panes. (#172)
 - Change what a site has stored, or add to it, and clear the caches without signing anyone out. Cookies and keys are covered until you ask to see them. (#174)
+- The source of a page as it was sent and as it is now, side by side or only what differs, with a field to find something in it. (#175)
 - **DevTools**, the browser's own, for one pane at a time. Tools open below the panes or beside them. (#64, #82, #100, #101)
 - **Check** lists faint text, small targets, what scrolls sideways, skipped headings, missing names and broken links. It draws them over the page, and shows a page as others see it. (#87, #88, #89, #90, #91, #95, #96, #97)
 - **Share** shows how a link to the page looks in eight places, with the tags to add, and saves pictures of whole pages. (#83, #84, #85, #86)

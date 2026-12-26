@@ -434,6 +434,13 @@ export function ShowTools(width: number, height: number, density: number): $Canc
 }
 
 /**
+ * Source returns both for a pane.
+ */
+export function Source(id: number): $CancellablePromise<$models.Source> {
+    return $Call.ByID(994154850, id);
+}
+
+/**
  * Speeds returns that of every pane that is awake, in the order of the panes.
  */
 export function Speeds(): $CancellablePromise<$models.Speed[] | null> {

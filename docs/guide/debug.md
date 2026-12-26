@@ -1,6 +1,6 @@
-# Debug: console to storage
+# Debug: console to source
 
-Press **Debug** in the rail. Four lists open in the tray, and each covers every pane.
+Press **Debug** in the rail. Five views open in the tray.
 
 ## Console
 
@@ -45,3 +45,9 @@ Cookies are covered, and so is anything named like a key or a token, until you p
 **Clear the caches** empties the files the browser has kept, and this site's own caches. The cookies stay, so nobody is signed out.
 
 The panes share all of it but session storage, which belongs to one pane.
+
+## Source
+
+The HTML of the pane you're using, as your server sent it and as it is now that its scripts have run. **What differs** lists only the lines that aren't the same. A line that's very long is broken between its tags, so a page that was made small can be read too.
+
+Type in **Find in the source** to look in both, and press <kbd>Enter</kbd> for the next line and <kbd>Shift</kbd>+<kbd>Enter</kbd> for the one before. A page can hold what's only for whoever is signed in, so no [agent](agent.md) gets its source.

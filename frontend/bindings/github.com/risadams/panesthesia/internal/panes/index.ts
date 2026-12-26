@@ -53,6 +53,7 @@ export type {
     Saved,
     Set,
     Shape,
+    Source,
     Speed,
     Stored,
     Style,

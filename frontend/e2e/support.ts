@@ -101,6 +101,7 @@ export const test = base.extend<Fixtures>({
         'panes.Links': [],
         'panes.Requests': [],
         'panes.Speeds': [],
+        'panes.Source': { sent: '', now: '', cut: false },
         'panes.Stored': { site: '', items: [], left: 0, sizes: [] },
         'panes.Changes': [],
         'panes.Rules': [],
