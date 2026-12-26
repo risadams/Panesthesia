@@ -19,7 +19,7 @@
   const sideways = $derived(pane.width > pane.height)
   const notch = $derived((pane.notch ?? 0) * scale)
   const strip = $derived((sideways ? Math.trunc(((pane.strip ?? 0) * 3) / 5) : (pane.strip ?? 0)) * scale)
-  const bars = $derived((pane.bars ?? 0) * scale)
+  const bars = $derived(pane.installed ? 0 : (pane.bars ?? 0) * scale)
 
   const ROWS = [10, 9, 9]
 </script>

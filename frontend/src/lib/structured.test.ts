@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Icon, Manifest } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
-import { iconNote, manifestRows, pieces } from './structured'
+import { cuts, iconNote, keptBy, manifestRows, pieces, startOf } from './structured'
 
 const block = (what: unknown, from = 'JSON-LD') => ({ from, text: typeof what === 'string' ? what : JSON.stringify(what), cut: false })
 const one = (what: unknown) => pieces([block(what)])[0]
@@ -27,10 +27,31 @@ test('what cannot be read comes first, and says why', () => {
   expect(all.map(({ problem }) => problem?.split('.')[0])).toEqual(["It isn't JSON that can be read", 'There is nothing in it', undefined, "It doesn't say what it is, with @type"])
 })
 
-const icon = (more: Partial<Icon> = {}): Icon => ({ address: 'a.png', sizes: '192x192', purpose: '', problem: '', status: 200, width: 192, height: 192, ...more })
+const icon = (more: Partial<Icon> = {}): Icon => ({ address: 'a.png', sizes: '192x192', purpose: '', problem: '', status: 200, width: 192, height: 192, drawn: null, ...more })
 const manifest = (more: Partial<Manifest> = {}): Manifest => ({
-  address: 'https://a.example/m', problem: '', faults: [], name: 'Corner', short: 'Corner', start: '/', display: 'standalone', theme: '#fff', back: '#fff', icons: [icon(), icon({ sizes: '512x512', width: 512, height: 512 })], ...more,
+  address: 'https://a.example/m', problem: '', faults: [], kept: [], touch: icon({ address: '' }), name: 'Corner', short: 'Corner', start: '/', display: 'standalone', theme: '#fff', back: '#fff', icons: [icon(), icon({ sizes: '512x512', width: 512, height: 512 })], ...more,
 })
+const drawn = (more: Partial<Icon> = {}) => icon({ drawn: 'AAAA', ...more })
+
+test('each system takes the icon that is meant for it', () => {
+  const [plain, large, cut, touch] = [drawn(), drawn({ width: 512, height: 512 }), drawn({ purpose: 'maskable monochrome' }), drawn({ address: 'touch.png' })]
+  const taken = (more: Partial<Manifest>) => cuts(manifest(more)).map(({ icon: one, inset }) => [one, inset ?? false])
+  expect(taken({ icons: [plain, large, cut], touch })).toEqual([[touch, false], [cut, false], [large, false]])
+  expect(taken({ icons: [plain, drawn({ problem: 'status' })] })).toEqual([[plain, false], [plain, true], [plain, false]])
+  expect(taken({ icons: [] })).toEqual([[undefined, false], [undefined, true], [undefined, false]])
+})
+
+test('what the browser says keeps it from being installed is put in words', () => {
+  expect(keptBy(['no-acceptable-icon:144', 'something-new'])).toEqual(['No icon is a square of at least 144 pixels', 'The browser says something-new'])
+  expect(keptBy(null)).toEqual([])
+})
+
+test('an app starts at its own site or not at all', () => {
+  expect(startOf(manifest({ address: 'https://a.example/app/m', start: '../in' }))).toBe('https://a.example/in')
+  expect(startOf(manifest({ start: 'https://b.example/' }))).toBeUndefined()
+  expect(startOf(manifest({ start: '' }))).toBeUndefined()
+})
+
 const wrong = (more: Partial<Manifest>) => manifestRows(manifest(more)).filter((row) => row.wrong).map(({ tag, note }) => note && `${tag}: ${note}`)
 
 test('a site that can be installed has nothing wrong', () => {

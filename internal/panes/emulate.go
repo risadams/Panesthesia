@@ -195,6 +195,9 @@ func (p Pane) check() error {
 	if err := checkSession(p.Session); err != nil {
 		return err
 	}
+	if p.Installed && p.Session != "" {
+		return errors.New("a pane that is an installed app can't have a sign-in of its own: the browser has no apps there")
+	}
 	if err := checkOwn(p.Own); err != nil {
 		return err
 	}
@@ -338,23 +341,39 @@ func (p *page) cut() bool {
 
 // begin has every page that the pane opens from now on begin as the pane says. It comes after page.js.
 func (p *page) begin(ctx context.Context, pane Pane) error {
-	if p.opening != "" {
-		if err := p.Call(ctx, "Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": p.opening}, nil); err != nil {
+	for _, given := range p.opening {
+		if err := p.Call(ctx, "Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": given}, nil); err != nil {
 			return err
 		}
-		p.opening = ""
 	}
-	if !pane.RTL {
-		return nil
+	p.opening = nil
+	var scripts []map[string]any
+	if pane.RTL {
+		scripts = append(scripts, map[string]any{"source": "panesthesia.turn('rtl')", "worldName": world})
 	}
-	var made struct {
-		ID string `json:"identifier"`
+	// Safari on a phone or a tablet has a word of its own for it, and pages ask for that. It is for the page itself.
+	if pane.Agent == "iphone" || pane.Agent == "safari" && pane.Touch {
+		scripts = append(scripts, map[string]any{"source": fmt.Sprintf(
+			"Object.defineProperty(Navigator.prototype, 'standalone', { get: () => %t, enumerable: true, configurable: true })", pane.Installed)})
 	}
-	if err := p.Call(ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": "panesthesia.turn('rtl')", "worldName": world}, &made); err != nil {
-		return err
+	for _, script := range scripts {
+		var made struct {
+			ID string `json:"identifier"`
+		}
+		if err := p.Call(ctx, "Page.addScriptToEvaluateOnNewDocument", script, &made); err != nil {
+			return err
+		}
+		p.opening = append(p.opening, made.ID)
 	}
-	p.opening = made.ID
 	return nil
+}
+
+// bars returns by how much the browser's bars make the page less high. An installed app has none.
+func (p Pane) bars() int {
+	if p.Installed {
+		return 0
+	}
+	return p.Bars
 }
 
 // density returns how many of its screen's pixels make one of the page's.
@@ -401,7 +420,7 @@ func (p *page) sizeAbove(ctx context.Context, pane Pane, keyboard int) error {
 	p.told.dense.Store(math.Float64bits(pane.density()))
 	taken := []setting{
 		{"Emulation.setSafeAreaInsetsOverride", map[string]any{"insets": insets}},
-		{"Emulation.setSmallViewportHeightDifferenceOverride", map[string]any{"difference": pane.Bars}},
+		{"Emulation.setSmallViewportHeightDifferenceOverride", map[string]any{"difference": pane.bars()}},
 	}
 	p.told.mu.Lock()
 	p.told.taken = taken
@@ -498,9 +517,9 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 	}
 	page.mu.Lock()
 	before := page.pane
-	if pane.Session != before.Session {
+	if pane.Session != before.Session || pane.Installed != before.Installed {
 		page.mu.Unlock()
-		return s.changeSession(ctx, browser, page, pane, shown)
+		return s.exchange(ctx, browser, page, pane, shown)
 	}
 	defer page.mu.Unlock()
 	if shown != before {

@@ -1764,6 +1764,13 @@
     return all.slice(0, MOST).map(({ from, text }) => ({ from, text: text.slice(0, LONGEST), cut: text.length > LONGEST }))
   }
 
+  /** The icon that the page has for a phone from Apple: the largest, or the last of those that don't say. */
+  function touchIcon() {
+    const side = (link) => parseInt(link.sizes.value, 10) || 0
+    const [icon] = [...document.querySelectorAll('link[rel~="apple-touch-icon" i], link[rel~="apple-touch-icon-precomposed" i]')].reverse().sort((a, b) => side(b) - side(a))
+    return { address: icon?.href.slice(0, 2000) ?? '', sizes: icon?.sizes.value ?? '' }
+  }
+
   /** What the page says about itself to whoever shows a link to it. */
   function head() {
     const LONGEST = 2000
@@ -1787,7 +1794,7 @@
       canonical: document.querySelector('link[rel~="canonical" i]')?.getAttribute('href')?.trim().slice(0, LONGEST) ?? '',
       metas: [...metas].map(([name, content]) => ({ name, content })),
       picture,
-      rest: hash(JSON.stringify([structured(), document.querySelector('link[rel~="manifest" i]')?.href])),
+      rest: hash(JSON.stringify([structured(), document.querySelector('link[rel~="manifest" i]')?.href, touchIcon()])),
     }
   }
 
@@ -2063,6 +2070,7 @@
     unstore,
     head,
     structured,
+    touchIcon,
     framed,
     pose,
     restyle,

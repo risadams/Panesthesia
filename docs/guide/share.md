@@ -22,7 +22,9 @@ Each place decides for itself how a link looks, and can change that at any time.
 **Search and install**, at the top of the panel, shows what else a page says about itself.
 
 - **Structured data** lists the page's JSON-LD and microdata. Each piece has what it is, whether it can be read, and what it lacks to be shown in a form of its own in search results.
-- **Manifest** has what a system needs to install the site as an app, and what's wrong with it. Every icon is fetched, to see that it's there and as large as the manifest says.
+- **Manifest** has what a system needs to install the site as an app, and what's wrong with it. Every icon is fetched, to see that it's there and as large as the manifest says. It also has what keeps your Chrome or Edge from installing the site, in the browser's own judgement.
+
+Under **Manifest** you see the icon and the name as an iPhone, Android and a desktop show them, and what Android shows while the app opens. An iPhone takes the page's `apple-touch-icon`. Android cuts a `maskable` icon to a shape, and puts any other on white. The shapes are close, not exact, because every phone maker has its own. To see the page itself that way, make a pane [an installed app](devices.md#as-an-installed-app).
 
 What each kind needs comes from what Google writes about its own results. Having all of it doesn't promise that a page is shown that way.
 

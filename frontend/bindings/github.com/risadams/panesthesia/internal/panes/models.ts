@@ -534,6 +534,11 @@ export interface Icon {
      */
     "width": number;
     "height": number;
+
+    /**
+     * A PNG of it that the browser made, no larger than it is shown. Nothing the site sent is in it but the colours.
+     */
+    "drawn": string | null;
 }
 
 /**
@@ -754,6 +759,17 @@ export interface Manifest {
     "theme": string;
     "back": string;
     "icons": Icon[] | null;
+
+    /**
+     * What the browser says keeps the page from being installed, by its own names for that. It may have the least
+     * size of an icon after a colon.
+     */
+    "kept": string[] | null;
+
+    /**
+     * The icon that the page has for a phone from Apple. Its address is empty if there is none.
+     */
+    "touch": Icon;
 }
 
 /**
@@ -984,6 +1000,12 @@ export interface Pane {
      * Whether a keyboard comes up for a field.
      */
     "keys"?: boolean;
+
+    /**
+     * Whether the page is shown as an app that was installed: without the browser's bars, and with a display mode
+     * of standalone.
+     */
+    "installed"?: boolean;
 
     /**
      * What it runs on. The panes share this computer, so it is no more than like it.

@@ -19,6 +19,7 @@ Press the sliders in a pane's caption.
 | Strip | What's kept free at the bottom for swiping |
 | Bars | By how much the browser's bars make the page less high. `100svh` is what's left with them out, and `100lvh` the whole pane |
 | A keyboard for its fields | One comes up when you press a field, and covers the page as a phone's does |
+| As an installed app | The page is shown as if it had been installed. See [below](#as-an-installed-app) |
 | Colours | Light, dark, or as your computer has it. It's what `prefers-color-scheme` answers |
 | Motion | Reduced or not, for `prefers-reduced-motion` |
 | Contrast | More, less or as your computer has it, for `prefers-contrast` |
@@ -62,13 +63,23 @@ The browser keeps it in memory. **It's gone when the app closes,** or when no pa
 
 Give a pane a notch and it's drawn over the page, with the strip at the bottom. A dashed line shows where the page ends while the browser's bars are out. None of it gets into the pictures you save.
 
-A phone held upright only gives a page the part under the notch, unless the site is opened as an app. So for a site in a browser, the notch matters when the pane is on its side.
+A phone held upright only gives a page the part under the notch if the site is opened [as an installed app](#as-an-installed-app). For a site in a browser, the notch matters when the pane is on its side.
 
 The keyboard comes up when you press a field, and goes when you leave it, or with **Put it away**. You still type on your own. It does what a phone's does:
 
 - The page stays as high as it was, and the field is scrolled into sight. What's fixed to the bottom is under the keyboard. `visualViewport` says how much can be seen.
 - A page that says `interactive-widget=resizes-content` is made less high instead, as Chrome on Android does. An iPhone may not do that.
 - A page that is already at its end can't scroll further, so a field there may stay covered. A phone would push the whole page up.
+
+## As an installed app
+
+Tick **As an installed app** and the pane shows the page as if it had been installed: the browser's bars are gone, and `@media (display-mode: standalone)` counts. A pane that says it's Safari on an iPhone or an iPad has `navigator.standalone` as well. Nothing is installed on your computer.
+
+- The display mode is always `standalone`, whatever the manifest asks for. The browser can't be made to show `fullscreen` or `minimal-ui`.
+- The app shares cookies and storage with the other panes. A pane with a sign-in of its own can't be one.
+- A phone from Apple keeps an app's cookies apart from Safari's, so you'd be signed out there at first. Here you aren't.
+
+**Share** has [the icon, the splash screen and what keeps the site from being installed](share.md#search-and-install).
 
 ## Where you really are
 
