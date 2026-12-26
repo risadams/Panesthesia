@@ -26,7 +26,16 @@ func TestAPaneIsAnInstalledApp(t *testing.T) {
 	const look = "[getComputedStyle(document.querySelector('b')).top, navigator.standalone, localStorage.kept, document.querySelectorAll('i')[0].offsetHeight - document.querySelectorAll('i')[1].offsetHeight].join()"
 	is := func(want string) {
 		t.Helper()
-		eventually(ctx, t, "pane 1 is "+want, func() bool { return ask(ctx, t, s, 1, look) == `"`+want+`"` })
+		eventually(ctx, t, "pane 1 is "+want, func() bool {
+			page, err := s.page(1)
+			if err != nil {
+				return false
+			}
+			var got struct{ Result struct{ Value string } }
+			// It may be loading again, and then the page that is asked goes away.
+			err = page.Call(ctx, "Runtime.evaluate", map[string]any{"expression": look, "returnByValue": true}, &got)
+			return err == nil && got.Result.Value == want
+		})
 	}
 	ask(ctx, t, s, 2, "localStorage.kept = 'yes'")
 	pane := reference[0]
