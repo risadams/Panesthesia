@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -135,10 +136,17 @@ func ask(ctx context.Context, t *testing.T, s *Service, id int, expression strin
 	var answer struct {
 		Result struct{ Value json.RawMessage }
 	}
-	if err := page.Call(ctx, "Runtime.evaluate", map[string]any{"expression": expression, "returnByValue": true}, &answer); err != nil {
-		t.Fatal(err)
+	for {
+		err := page.Call(ctx, "Runtime.evaluate", map[string]any{"expression": expression, "returnByValue": true}, &answer)
+		if err == nil {
+			return string(answer.Result.Value)
+		}
+		// The page that was asked has gone, and what was done in it as well. So the next one is asked.
+		if !strings.Contains(err.Error(), "navigated or closed") {
+			t.Fatal(err)
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
-	return string(answer.Result.Value)
 }
 
 func eventually(ctx context.Context, t *testing.T, what string, happened func() bool) {
