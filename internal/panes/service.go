@@ -90,6 +90,7 @@ type Service struct {
 	edits        edits
 	tools        tools
 	card         card
+	walking      walking
 	scrolling    atomic.Bool // Whether the window follows how far the panes are scrolled.
 	shot         card        // What was asked for last to be copied or drawn on.
 	earliers     earliers
@@ -214,6 +215,8 @@ type Tell struct {
 	Watched func(Watched)
 	// Shaped is called when what is picked has moved or changed in a pane.
 	Shaped func(Shape)
+	// Walked is called with each page of a site that was looked at, and once the walk has ended.
+	Walked func(Walked)
 	// Grown is called when a pane's page has other elements than Layers last said, or is new.
 	Grown func(pane int)
 	// Changed is called when a rule was changed or put back, or a page has it or not. Changes says
@@ -475,6 +478,7 @@ func (s *Service) page(id int) (*page, error) {
 // Open goes to an address in every pane that is awake, and returns the address in full. It doesn't wait for
 // the pages to load.
 func (s *Service) Open(ctx context.Context, typed string) (string, error) {
+	s.walking.end(errOvertook)
 	if folder, page, is := onDisk(typed); is {
 		return s.openPath(ctx, folder, page)
 	}

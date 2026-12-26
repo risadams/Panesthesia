@@ -2081,6 +2081,12 @@
     return found
   }
 
+  /** Where the pane has come to, what the server answered, and whether it is a page at all. */
+  function arrived() {
+    const [way] = performance.getEntriesByType('navigation')
+    return { address: location.href, status: way?.responseStatus ?? 0, page: /html/.test(document.contentType) }
+  }
+
   /** Where the page's links go, each place once, and those that lead to no part of this page. */
   function links() {
     const MOST = 300
@@ -2474,6 +2480,7 @@
     restyle,
     check: afresh(check),
     links,
+    arrived,
     stack: afresh(stack),
     overPicked: afresh(overPicked),
     holding: afresh(holding),

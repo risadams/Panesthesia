@@ -1675,6 +1675,73 @@ export interface Usage {
 }
 
 /**
+ * Walk is which pages of a site are looked at, one after the other.
+ */
+export interface Walk {
+    /**
+     * The page to begin at, and to go back to. Its site is the one that is walked.
+     */
+    "from": string;
+
+    /**
+     * "links" to go where the pages lead, "sitemap" for those that the site lists, and "list" for List.
+     */
+    "by": string;
+
+    /**
+     * As someone types them, one in each.
+     */
+    "list": string[] | null;
+
+    /**
+     * How many at most.
+     */
+    "most": number;
+}
+
+/**
+ * Walked is what was found on one page, or how the walk stands once there is no more.
+ */
+export interface Walked {
+    /**
+     * Where the panes were, which may be another page than was asked for.
+     */
+    "address": string;
+
+    /**
+     * "status", "elsewhere" if it led to another site, "file" if it is no page, or "unreachable".
+     */
+    "problem": string;
+    "status": number;
+    "found": Checked[] | null;
+
+    /**
+     * How many pages are known by now, this one and those before it with them.
+     */
+    "known": number;
+
+    /**
+     * Done is true once, when it ends, and then only these are said.
+     */
+    "done": boolean;
+
+    /**
+     * "stopped", "sitemap" if there is none that can be read, or empty if it came to its end.
+     */
+    "why": string;
+
+    /**
+     * How many pages robots.txt asks to be left alone.
+     */
+    "refused": number;
+
+    /**
+     * How many there were beyond the most.
+     */
+    "left": number;
+}
+
+/**
  * Wants is what a page asks for when it wants files.
  */
 export interface Wants {
