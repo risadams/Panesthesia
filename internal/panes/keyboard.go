@@ -74,7 +74,7 @@ func (s *Service) typing(p *page, on bool) {
 	if on {
 		now.Height = p.pane.keyboard()
 	}
-	if p.inWorld(ctx, "cover", &now.Room, now.Height) != nil {
+	if p.inWorld(ctx, "wantsRoom", &now.Room) != nil {
 		return
 	}
 	if !on {

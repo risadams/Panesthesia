@@ -702,7 +702,7 @@
   addEventListener('focusout', typed, true)
 
   /** Says whether the page wants to be made less high for a keyboard, rather than be covered. */
-  function cover() {
+  function wantsRoom() {
     return /interactive-widget\s*=\s*resizes-content/.test(document.querySelector('meta[name=viewport]')?.content ?? '')
   }
 
@@ -2013,7 +2013,7 @@
     tellPlace: afresh(tellPlace),
     dress,
     turn,
-    cover,
+    wantsRoom,
     uncover,
     leave,
     sideways,
