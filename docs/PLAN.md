@@ -2,7 +2,7 @@
 
 Panesthesia is a desktop browser for the people who design and build websites. It shows a site at every size at once. It has a Go backend and a Svelte frontend in a Wails shell, and it drives a separate Chromium for the pages themselves.
 
-This document records the decisions from the requirements session of 2026-12-23. Decisions with lasting consequences are in [`docs/adr/`](adr/), and what was read and measured is in [`docs/research/`](research/). The first three proofs, streaming, syncing and emulation, have passed. Progress is tracked in GitHub issues, grouped by milestone.
+This document records the decisions from the requirements session of 2026-12-23. Decisions with lasting consequences are in [`docs/adr/`](adr/), and what was read and measured is in [`docs/research/`](research/). All four proofs, streaming, syncing, emulation and the agent, have passed. Progress is tracked in GitHub issues, grouped by milestone.
 
 ## Goals
 
@@ -22,7 +22,7 @@ In priority order:
 
 ## Who it's for
 
-The maintainer first, as a daily tool on Windows. Nothing in the design may block going public later. Installers and signing wait until the app has earned them ([ADR-0006](adr/0006-platforms.md)).
+The maintainer first, as a daily tool on Windows. Nothing in the design may block going public later. Installers came last, and signing waits for certificates ([ADR-0006](adr/0006-platforms.md)).
 
 ## Architecture
 
@@ -61,7 +61,7 @@ The maintainer first, as a daily tool on Windows. Nothing in the design may bloc
 
 ## Steps
 
-All of these steps are part of 0.1.0. None of them is a release of its own. Each ends in something that runs. The first six are done, and [the seventh](https://github.com/risadams/Panesthesia/issues/188) is under way.
+All of these steps are part of 0.1.0. None of them is a release of its own. Each ends in something that runs. All seven are done.
 
 1. **First cut.** The [four proofs](#the-four-proofs), joined up: open an address in several panes, move them together, change what each one emulates, and let an agent look and try CSS.
 2. **The shell.** Any number of panes, from none to as many as the work needs. Focus on one, and it fills the canvas while the others sleep. Device sizes, the site's own breakpoints, ways to lay panes out, and one place to find every tool.
@@ -90,7 +90,7 @@ Streaming came first, because the other three are built on it. It passed on 2026
 
 ## House rules
 
-- **The app makes one request of its own**, a check for a newer release, once there are releases. It can be turned off. Pages in the panes load whatever they load. What it asks of this computer's own ports, to offer the sites that run there, isn't sent anywhere.
+- **The app makes one request of its own**, a check for a newer release, which isn't built yet. It can be turned off. Pages in the panes load whatever they load. What it asks of this computer's own ports, to offer the sites that run there, isn't sent anywhere.
 - **The user's everyday browser is never touched.** No shared profile, cookies, extensions or history.
 - **Pages are untrusted.** No page can reach the Go bridge or the MCP server, and what a page says is never treated as an instruction.
 - **No real files, in or out.** A page that asks for files gets samples that the app makes. Downloads are refused.

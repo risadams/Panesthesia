@@ -4,7 +4,7 @@ import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 
 const source = 'https://github.com/risadams/Panesthesia';
 const groups = [
-  ['Use it', [['Docs', '/docs'], ['Building it', '/docs/guide/install'], ['Walkthroughs', '/docs/walkthroughs']]],
+  ['Use it', [['Docs', '/docs'], ['Getting it', '/docs/guide/install'], ['Walkthroughs', '/docs/walkthroughs']]],
   ['Build on it', [['Internals', '/internals'], ['Source', source], ['Issues', `${source}/issues`]]],
   ['Trust it', [['Privacy', '/docs/privacy'], ["What it doesn't do", '/docs/guide/limits'], ['Security', `${source}/security/policy`]]],
 ];

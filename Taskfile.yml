@@ -87,7 +87,8 @@ tasks:
           frontend/dist isn't there yet, and the Go code embeds it. Run `wails3 build` once, or
           build the frontend by hand: `npm run build` in frontend.
     cmds:
-      - go test -p 1 -parallel {{.SHARE}} {{.PKG}}
+      # On a quarter of the machine the panes' own tests take longer than Go's ten minutes.
+      - go test -p 1 -parallel {{.SHARE}} -timeout 30m {{.PKG}}
 
   test:unit:
     summary: Runs the frontend's unit tests, and those of the build's scripts

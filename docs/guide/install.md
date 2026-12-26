@@ -1,17 +1,37 @@
-# Building it
+# Getting it
 
-There is no release yet, so you build Panesthesia from its source, or [make an installer](#make-an-installer) for it. It's made for Windows first. Linux passes the same tests. On macOS it's only built so far, and hasn't been tried by hand.
+Install Panesthesia from a release, or [build it](#build-it) from its source. It's made for Windows first. Linux passes the same tests. On macOS it's only built so far, and hasn't been tried by hand.
 
-## What you need
+## Install it
 
-| | |
+The panes are drawn by Chrome or Edge, so you need one of them. Then take the file for your system from [the newest release](https://github.com/risadams/Panesthesia/releases/latest):
+
+| System | File |
+|---|---|
+| Windows | `panesthesia-amd64-installer.exe`, for you alone, so it needs no administrator |
+| macOS | `panesthesia.dmg`, for both kinds of Mac |
+| Linux | `panesthesia.deb` or `panesthesia.rpm`, for a 64-bit Intel or AMD processor |
+
+An installer puts the app where your system keeps its apps, and has [`panesthesia://` links](opening.md#from-a-link) open in it.
+
+### What your system asks
+
+The installers aren't signed yet, so your system can't tell who made them:
+
+- **Windows** may say that it protected your PC. **More info** shows a button to run it anyway. Where Smart App Control is on, there's no such button and it won't run.
+- **macOS** says that it can't check the app. Close that, then go to **Privacy & Security** in System Settings, and press **Open Anyway** there.
+- **Linux** may say that the package comes from no known source, and asks for your password as it does for any package.
+
+Only go on if you know where the file came from. One that you [made yourself](#make-an-installer) opens without a question.
+
+## Build it
+
+| You need | |
 |---|---|
 | Go | 1.27.5 or newer |
 | Node | 24 |
 | Chrome or Edge | Already installed. Panesthesia uses it to draw the panes |
 | On Linux | GTK 4 and WebKitGTK 6.0, with their headers |
-
-## Build it
 
 1. Get the source.
 
@@ -36,9 +56,9 @@ The app is `bin/panesthesia`, or `bin\panesthesia.exe` on Windows. If the build 
 
 On Windows, `./run-dev.ps1` does all of this after the first step: it checks the tools, builds and starts the app. Add `-Restart` to close a running copy first.
 
-## Make an installer
+### Make an installer
 
-An installer puts the app where your system keeps its apps, and has [`panesthesia://` links](opening.md#from-a-link) open in it. This makes one for the system you're on:
+This makes one for the system you're on:
 
 ```sh
 wails3 task installer
@@ -52,24 +72,14 @@ wails3 task installer
 
 The same are built on GitHub for each change to how the app is built. Whoever is signed in there finds them at the end of [a run](https://github.com/risadams/Panesthesia/actions/workflows/installers.yml), for two weeks.
 
-### What your system asks
-
-The installers aren't signed yet, so your system can't tell who made them. One that you built yourself opens without a question. For one that you downloaded:
-
-- **Windows** may say that it protected your PC. **More info** shows a button to run it anyway. Where Smart App Control is on, there's no such button and it won't run.
-- **macOS** says that it can't check the app. Close that, then go to **Privacy & Security** in System Settings, and press **Open Anyway** there.
-- **Linux** may say that the package comes from no known source, and asks for your password as it does for any package.
-
-Only go on if you know where the file came from.
-
 ## Get a newer one
 
-Pull the source and build again. Close the app first, because Windows won't replace a program that's running.
+Install the newer release over the one you have, or pull the source and build again. The app doesn't tell you when there is one. Close the app first, because Windows won't replace a program that's running.
 
 Your panes, sets and options stay as they are. They're in a folder of the app's own, which [Privacy](../privacy.md#where-it-keeps-things) names.
 
 ## Take it away
 
-Delete the source folder, and then the app's own folder. Nothing else was put on your computer.
-
 If you installed it, take it away as you would any other app. That leaves the app's own folder, with your panes and sets, for you to delete.
+
+If you built it, delete the source folder, and then the app's own folder. Nothing else was put on your computer.

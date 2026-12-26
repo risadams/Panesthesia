@@ -18,10 +18,10 @@ Most of the work of a responsive page is looking at it again. You change a line,
 
 It isn't your everyday browser. There are no bookmarks, no history beyond the last ten addresses, and no extensions. It drives the Chrome or Edge you already have, in a profile of its own, so your everyday one is never touched.
 
-It's also an alpha. There's no release yet, and [some things don't work](limits.md).
+It's also an alpha, and [some things don't work](limits.md).
 
 ## Where to start
 
-1. [Build it](install.md). It takes Go, Node and one command.
+1. [Get it](install.md). There is an installer for each system.
 2. Take [the tour](tour.md), so you know what's where.
 3. Do [the first walkthrough](../walkthroughs/find-what-sticks-out.md). It uses a small site that comes with the source and is broken on purpose.

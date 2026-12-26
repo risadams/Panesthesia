@@ -23,7 +23,7 @@ const sidebars = {
       items: [
         doc('README', 'All the docs'),
         doc('guide/README', 'What it is'),
-        doc('guide/install', 'Building it'),
+        doc('guide/install', 'Getting it'),
         doc('guide/tour', 'A tour of the window'),
       ],
     },

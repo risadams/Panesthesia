@@ -39,7 +39,7 @@ panesthesia ./dist
 
 An address opens as if you had typed it, and so does a folder or a page in one. If the app is running already, its window comes forward and opens it there. A folder with that name comes before an address, so add `https://` if you mean the site.
 
-`panesthesia` is the program you [built](install.md), such as `bin\panesthesia.exe`. An installed one is at `%LOCALAPPDATA%\Programs\Panesthesia\panesthesia.exe` on Windows, and on Linux the name is enough.
+`panesthesia` is the program. One you [built](install.md#build-it) is in the source, such as `bin\panesthesia.exe`. An installed one is at `%LOCALAPPDATA%\Programs\Panesthesia\panesthesia.exe` on Windows, and on Linux the name is enough.
 
 ## From a link
 
@@ -49,7 +49,7 @@ A link in your own tools or notes can open a page here:
 panesthesia://open?url=http%3A%2F%2Flocalhost%3A5173%2Fmenu
 ```
 
-What comes after `url=` is the page's address, encoded as in any link. For that to work, the app has to be [installed](install.md#make-an-installer), because the installer is what tells your system about `panesthesia://`.
+What comes after `url=` is the page's address, encoded as in any link. For that to work, the app has to be [installed](install.md#install-it), because the installer is what tells your system about `panesthesia://`.
 
 Anyone can write such a link, so it can do nothing but open a web address. It can't open a folder, sign in or change a setting. If the site isn't on this computer, the app shows the address and asks you first.
 
