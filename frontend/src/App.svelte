@@ -3,7 +3,7 @@
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Changed, type Element, type Keyboard, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Shot, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Keyboard, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Scrolled, type Set as Saved, type Shot, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
   import { NAMED } from './lib/named'
@@ -13,6 +13,7 @@
   import Agent from './lib/Agent.svelte'
   import { MARKS, SIGHTS } from './lib/check'
   import Check from './lib/Check.svelte'
+  import Compare from './lib/Compare.svelte'
   import Console from './lib/Console.svelte'
   import { DEVICES, nameOf, NETWORKS, ownSize, type Wanted } from './lib/devices'
   import type { Tool } from './lib/find'
@@ -33,6 +34,7 @@
   import Tree from './lib/Tree.svelte'
   import { atRight, pin, tray, type Tabs } from './lib/Bench.svelte'
   import { fit, focused, LEAST, MOST, pack, step, EDGE } from './lib/layout'
+  import { isNothing, nothing, usualGrid, type Laid } from './lib/overlay'
   import Recent from './lib/Recent.svelte'
   import { matching, recall as recallRecent, remember as rememberRecent, withNewest } from './lib/recent'
   import { recall as recallLeft, remember, type Bench } from './lib/left'
@@ -618,6 +620,23 @@
     attempt(Panes.Mark(drawn))
   }
 
+  // What the window lays over the panes to compare them with. It stays when the bench is closed.
+  let laid = $state.raw<Record<number, Laid>>({})
+  let scrolled = $state.raw<Record<number, Scrolled>>({})
+  const lays = $derived(panes.some(({ id }) => laid[id]))
+  function lay(id: number, what: Laid | undefined) {
+    const next = { ...laid }
+    if (what && !isNothing(what)) next[id] = what
+    else delete next[id]
+    laid = next
+  }
+  $effect(() => Events.On('scrolled', ({ data }) => void (scrolled = { ...scrolled, [data.pane]: data })))
+  $effect(() => {
+    if (!lays || browser !== 'ready') return
+    void Panes.FollowScrolling(true)
+    return () => void Panes.FollowScrolling(false)
+  })
+
   // What the pages say in the console. Only how many errors there are is told, and the rest is asked
   // for while it shows.
   let errors = $state(0)
@@ -821,6 +840,15 @@
         if (key !== sight) all.push({ name: `See the pages ${name.toLowerCase()}`, words: `${words} colour color blind blindness vision sight simulate`, go: () => attempt(see(key)) })
       }
     }
+    all.push({ name: `${bench === 'compare' ? 'Hide' : 'Show'} what lies over the panes`, words: 'compare design overlay mockup picture pixel perfect difference guides rulers', go: () => flip('compare') })
+    if (panes.length > 0) {
+      const has = shown.every(({ id }) => laid[id]?.grid)
+      const grid = () => {
+        for (const { id, width } of shown) lay(id, { ...(laid[id] ?? nothing()), grid: has ? undefined : usualGrid(width) })
+        if (!has) bench = 'compare'
+      }
+      all.push({ name: `${has ? 'Hide' : 'Show'} a grid of columns over the panes`, words: 'compare design overlay layout twelve gutter', go: grid })
+    }
     all.push({ name: `${bench === 'share' ? 'Hide' : 'Show'} how a link looks`, words: 'share social preview card og open graph twitter title description tags seo robots', go: () => flip('share') })
     all.push({ name: 'Show structured data and the manifest', words: 'share json-ld microdata schema.org rich results search google install pwa icons webmanifest', go: () => ((bench = 'share'), (sharing = 'data')) })
     if (place?.address && usual) {
@@ -942,6 +970,7 @@
     </button>
     <button aria-pressed={bench === 'devtools'} disabled={browser !== 'ready'} onclick={devtools}><Icon name="devtools" size={24} />DevTools</button>
     <button aria-pressed={checks} onclick={() => flip('check')}><Icon name="check" size={24} />Check</button>
+    <button aria-pressed={bench === 'compare'} onclick={() => flip('compare')}><Icon name="compare" size={24} />Compare</button>
     <button aria-pressed={bench === 'share'} onclick={() => flip('share')}><Icon name="share" size={24} />Share</button>
     {#if agent}
       <button aria-pressed={bench === 'agent'} onclick={() => flip('agent')}>
@@ -1185,6 +1214,8 @@
                 pointedName={pointed?.pane === pane.id ? pointed.element.name : undefined}
                 shape={picked?.shapes?.find((shape) => shape.pane === pane.id)}
                 marks={marks[pane.id]}
+                laid={laid[pane.id]}
+                scrolled={scrolled[pane.id]}
                 focus={() => focusOn(pane.id)}
                 remove={() => void remove(pane.id)}
                 bind:synced={() => !alone.has(pane.id), (synced) => void (synced ? alone.delete(pane.id) : alone.add(pane.id))}
@@ -1222,6 +1253,8 @@
       {draw}
       close={() => (bench = undefined)}
     />
+  {:else if bench === 'compare'}
+    <Compare panes={shown} {laid} {lay} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'share'}
     <Share pane={usual} part={sharing} turn={(part) => (sharing = part)} element={pickedIn(usual?.id)} copy={(element) => usual && attempt(copyShot(usual.id, element))} mark={(element) => usual && attempt(markShot(usual.id, element))} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'devtools' && browser === 'ready'}
@@ -1246,6 +1279,7 @@
     {/if}
     {#if sight}<button onclick={() => attempt(see(''))}>Seen {SIGHTS[sight].name.toLowerCase()}. Go back</button>{/if}
     {#if drawn.length > 0}<button onclick={() => draw()}>Drawn on. Clear the pages</button>{/if}
+    {#if lays}<button onclick={() => (laid = {})}>Laid over. Clear the panes</button>{/if}
     {#if crashed.length > 0}
       <button class="wrong" onclick={() => pick(crashed[0].id)}>{crashed.length === 1 ? 'A page crashed' : `${crashed.length} pages crashed`}</button>
     {/if}

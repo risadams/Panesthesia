@@ -42,6 +42,7 @@ func init() {
 	application.RegisterEvent[panes.Question]("questioned")
 	application.RegisterEvent[panes.Place]("went")
 	application.RegisterEvent[panes.Fits]("fitted")
+	application.RegisterEvent[panes.Scrolled]("scrolled")
 	application.RegisterEvent[panes.Keyboard]("raised")
 	application.RegisterEvent[int]("logged")
 	application.RegisterEvent[panes.Shape]("shaped")
@@ -72,6 +73,7 @@ func main() {
 		Went:         func(place panes.Place) { app.Event.Emit("went", place) },
 		Stopped:      func() { app.Event.Emit("stopped", true) },
 		Tipped:       func(tip panes.Tip) { app.Event.Emit("tipped", tip) },
+		Scrolled:     func(now panes.Scrolled) { app.Event.Emit("scrolled", now) },
 		Fitted:       func(fits panes.Fits) { app.Event.Emit("fitted", fits) },
 		Raised:       func(keyboard panes.Keyboard) { app.Event.Emit("raised", keyboard) },
 		Marked:       func(marks panes.Marks) { app.Event.Emit("marked", marks) },

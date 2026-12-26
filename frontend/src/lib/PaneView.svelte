@@ -1,6 +1,6 @@
 <script lang="ts">
   import { devicePixelRatio } from 'svelte/reactivity/window'
-  import { Service as Panes, type Ask, type Keyboard, type Pane, type Marks as MarksOf, type Note, type Shape, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Keyboard, type Pane, type Marks as MarksOf, type Note, type Scrolled, type Shape, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import type { Picture } from './frames'
   import { across, ROOMY } from './layout'
   import { nameOf } from './devices'
@@ -9,6 +9,8 @@
   import PaneSettings from './PaneSettings.svelte'
   import Marks from './Marks.svelte'
   import Outline from './Outline.svelte'
+  import type { Laid } from './overlay'
+  import Overlay from './Overlay.svelte'
   import { siteOf } from './own'
   import Ruler from './Ruler.svelte'
   import Taken from './Taken.svelte'
@@ -70,13 +72,16 @@
     shape?: Shape
     /** What is marked here, if anything is. */
     marks?: MarksOf
+    /** What the window lays over it to compare it with, and how far down its page it is. */
+    laid?: Laid
+    scrolled?: Scrolled
     /** Whether it has the canvas to itself. */
     alone: boolean
     focus: () => void
     remove: () => void
   }
 
-  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, sessions, synced = $bindable(), note, elsewhere, crashed, wide, keyboard, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, alone, focus, remove }: Props = $props()
+  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, sessions, synced = $bindable(), note, elsewhere, crashed, wide, keyboard, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, laid, scrolled, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -166,8 +171,9 @@
       {aiming}
       {point}
     >
-      {#if marks || shape || pointed}
+      {#if marks || shape || pointed || laid}
         <div class="over">
+          {#if laid}<Overlay {laid} pane={pane.width} zoom={pixels.width / density / pane.width} {scrolled} />{/if}
           {#if marks}<Marks {marks} scale={pixels.width / density / pane.width} />{/if}
           {#if shape && !shape.problem}<Outline {shape} scale={pixels.width / density / pane.width} />{/if}
           {#if pointed && !pointed.problem}<Outline shape={pointed} scale={pixels.width / density / pane.width} name={pointedName} parts />{/if}

@@ -69,6 +69,11 @@ export const Questioned = "questioned";
 export const Raised = "raised";
 
 /**
+ * Name of the custom event "scrolled".
+ */
+export const Scrolled = "scrolled";
+
+/**
  * Name of the custom event "shaped".
  */
 export const Shaped = "shaped";

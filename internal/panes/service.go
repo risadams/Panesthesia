@@ -87,7 +87,8 @@ type Service struct {
 	edits        edits
 	tools        tools
 	card         card
-	shot         card // What was asked for last to be copied or drawn on.
+	scrolling    atomic.Bool // Whether the window follows how far the panes are scrolled.
+	shot         card        // What was asked for last to be copied or drawn on.
 	marked       marked
 	sets         sets
 	folder       folderWatch
@@ -181,6 +182,8 @@ type Tell struct {
 	Went func(Place)
 	// Stopped is called when the browser has gone and nobody closed it. Panes starts it again.
 	Stopped func()
+	// Scrolled is called when a pane is scrolled, while FollowScrolling is on.
+	Scrolled func(Scrolled)
 	// Tipped is called when what the pointer is on has other words to say for itself, or none.
 	Tipped func(Tip)
 	// Fitted is called when a pane's page begins or stops scrolling sideways.
@@ -397,6 +400,8 @@ func (s *Service) draw(made *page) {
 			ID   int    `json:"sessionId"`
 			Of   struct {
 				Scale  float64 `json:"pageScaleFactor"`
+				X      float64 `json:"scrollOffsetX"`
+				Y      float64 `json:"scrollOffsetY"`
 				Width  float64 `json:"deviceWidth"` // Of what is drawn.
 				Height float64 `json:"deviceHeight"`
 			} `json:"metadata"`
@@ -419,6 +424,7 @@ func (s *Service) draw(made *page) {
 			return
 		}
 		made.told.scale.Store(math.Float64bits(picture.Of.Scale))
+		s.scrolled(made, Scrolled{Pane: made.id, X: picture.Of.X, Y: picture.Of.Y, Scale: picture.Of.Scale})
 		made.settler.stream(picture.Data, rest)
 	})
 }

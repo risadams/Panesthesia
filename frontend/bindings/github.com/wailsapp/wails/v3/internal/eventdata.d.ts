@@ -27,6 +27,7 @@ declare module "@wailsio/runtime" {
             "marked": panes$0.Marks;
             "questioned": panes$0.Question;
             "raised": panes$0.Keyboard;
+            "scrolled": panes$0.Scrolled;
             "shaped": panes$0.Shape;
             "stopped": boolean;
             "tipped": panes$0.Tip;

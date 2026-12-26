@@ -34,9 +34,10 @@ type told struct {
 	sight    setting                   // How the page is seen, or empty.
 	frames   map[string]*chromium.Page // Frames from other sites, by session. Each is told by itself.
 
-	touch atomic.Bool
-	scale atomic.Uint64 // How far the browser has shrunk the page to fit, as the bits of a float.
-	dense atomic.Uint64 // How many of its screen's pixels make one of its own, as the bits of a float.
+	touch    atomic.Bool
+	scale    atomic.Uint64            // How far the browser has shrunk the page to fit, as the bits of a float.
+	scrolled atomic.Pointer[Scrolled] // How far down its page the last picture was from.
+	dense    atomic.Uint64            // How many of its screen's pixels make one of its own, as the bits of a float.
 }
 
 type setting struct {

@@ -1145,6 +1145,24 @@ export interface Saved {
 }
 
 /**
+ * Scrolled is how far down its page a pane is, so that what the window lays over it can go along.
+ */
+export interface Scrolled {
+    "pane": number;
+
+    /**
+     * In the page's pixels.
+     */
+    "x": number;
+    "y": number;
+
+    /**
+     * How many of the pane's pixels make one of the page's.
+     */
+    "scale": number;
+}
+
+/**
  * Set is panes that were given a name, to be had again.
  */
 export interface Set {
