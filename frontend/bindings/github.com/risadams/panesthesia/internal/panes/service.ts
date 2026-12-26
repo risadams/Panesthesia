@@ -99,6 +99,13 @@ export function CloseTools(): $CancellablePromise<void> {
 }
 
 /**
+ * Compare takes a picture of the whole page in a pane, and says what differs from one that is kept.
+ */
+export function Compare(id: string, pane: number): $CancellablePromise<$models.Compared> {
+    return $Call.ByID(1871530822, id, pane);
+}
+
+/**
  * Console returns what the pages have said, oldest first.
  */
 export function Console(): $CancellablePromise<$models.Line[] | null> {
@@ -119,6 +126,13 @@ export function Described(id: number): $CancellablePromise<$models.Described> {
  */
 export function Drop(id: number, x: number, y: number): $CancellablePromise<void> {
     return $Call.ByID(1837349742, id, x, y);
+}
+
+/**
+ * Earliers returns what is kept, the newest first.
+ */
+export function Earliers(): $CancellablePromise<$models.Earlier[] | null> {
+    return $Call.ByID(1998135878);
 }
 
 /**
@@ -206,6 +220,13 @@ export function InFront(is: boolean): $CancellablePromise<void> {
  */
 export function Input(id: number, events: $models.Event[] | null): $CancellablePromise<void> {
     return $Call.ByID(3950251285, id, events);
+}
+
+/**
+ * KeepEarlier keeps a picture of the whole page in every pane that is awake, to compare it with later.
+ */
+export function KeepEarlier(): $CancellablePromise<$models.Earlier> {
+    return $Call.ByID(1787917230);
 }
 
 /**
@@ -304,6 +325,13 @@ export function PutAway(id: number): $CancellablePromise<void> {
  */
 export function Remove(id: number): $CancellablePromise<void> {
     return $Call.ByID(3958338299, id);
+}
+
+/**
+ * RemoveEarlier removes the pictures of one that is kept, or of all of them if none is named.
+ */
+export function RemoveEarlier(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1347498549, id);
 }
 
 /**

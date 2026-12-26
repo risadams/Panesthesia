@@ -89,6 +89,8 @@ type Service struct {
 	card         card
 	scrolling    atomic.Bool // Whether the window follows how far the panes are scrolled.
 	shot         card        // What was asked for last to be copied or drawn on.
+	earliers     earliers
+	was, now     card // The two that were compared last.
 	marked       marked
 	sets         sets
 	folder       folderWatch
@@ -227,7 +229,8 @@ type Tell struct {
 func NewService(find func() (chromium.Installed, error), folder string, tell Tell) *Service {
 	s := &Service{find: find, profile: filepath.Join(folder, "browser"), tell: tell, frames: newFrames()}
 	s.network.clear()
-	s.shot.kind = "image/png"
+	s.shot.kind, s.was.kind, s.now.kind = "image/png", "image/png", "image/png"
+	s.earliers.folder = filepath.Join(folder, "earlier")
 	s.kept.path = filepath.Join(folder, "panes.json")
 	s.sets.path = filepath.Join(folder, "sets.json")
 	s.served.path = filepath.Join(folder, "folders.json")
@@ -241,16 +244,18 @@ func NewService(find func() (chromium.Installed, error), folder string, tell Tel
 	return s
 }
 
-// ServeHTTP serves the panes' pictures, the one that a link to a page shows, and the one that was asked
-// for last to be copied.
+// ServeHTTP serves the panes' pictures, the one that a link to a page shows, and those that were
+// asked for last to be copied or compared.
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if number := r.URL.Query().Get("card"); number != "" {
 		s.card.serve(w, number)
 		return
 	}
-	if number := r.URL.Query().Get("shot"); number != "" {
-		s.shot.serve(w, number)
-		return
+	for name, picture := range map[string]*card{"shot": &s.shot, "was": &s.was, "now": &s.now} {
+		if number := r.URL.Query().Get(name); number != "" {
+			picture.serve(w, number)
+			return
+		}
 	}
 	s.frames.ServeHTTP(w, r)
 }

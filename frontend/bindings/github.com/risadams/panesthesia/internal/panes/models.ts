@@ -158,6 +158,33 @@ export interface Checked {
 }
 
 /**
+ * Compared is how a pane's page differs from how it was. The window gets both pictures from /frames?was=
+ * and /frames?now= with their numbers.
+ */
+export interface Compared {
+    "was": number;
+    "now": number;
+    "wasSize": Size;
+    "nowSize": Size;
+
+    /**
+     * The parts that differ, from the top, in the pictures' pixels.
+     */
+    "boxes": Box[] | null;
+
+    /**
+     * Whether there are more than are told.
+     */
+    "more": boolean;
+
+    /**
+     * How much of the page differs, from 0 to 1.
+     */
+    "part": number;
+    "elsewhere": boolean;
+}
+
+/**
  * Declaration is a line of a rule.
  */
 export interface Declaration {
@@ -188,6 +215,26 @@ export interface Device {
     "width": number;
     "height": number;
     "touch": boolean;
+}
+
+/**
+ * Earlier is a page as it was, with a picture of the whole of it for each size it was kept at. The
+ * pictures are in the app's own folder until they are removed.
+ */
+export interface Earlier {
+    "id": string;
+
+    /**
+     * In milliseconds, as a page's clock has it.
+     */
+    "at": number;
+    "address": string;
+    "sizes": Size[] | null;
+
+    /**
+     * How much room it takes.
+     */
+    "bytes": number;
 }
 
 /**
@@ -1229,6 +1276,14 @@ export interface Shot {
     /**
      * In the page's pixels.
      */
+    "width": number;
+    "height": number;
+}
+
+/**
+ * Size is that of a pane.
+ */
+export interface Size {
     "width": number;
     "height": number;
 }

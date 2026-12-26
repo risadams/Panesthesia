@@ -1,10 +1,10 @@
-# Compare: the page and its design
+# Compare: with a design, and with how it was
 
-Press **Compare** in the rail. What you choose here lies over the panes, and scrolls along with the page.
-
-Only the window draws it. The page can't tell that it's there, and never gets the picture.
+Press **Compare** in the rail. **With a design** lays things over the panes. **With how it was** shows what else moved after a change.
 
 ## A design over the page
+
+It lies over the pane and scrolls along with the page. Only the window draws it. The page can't tell that it's there, and never gets the picture.
 
 **Choose a picture** takes a PNG, JPEG, WebP or GIF. It starts out as wide as the pane and half see-through. Change where it is, how wide it is and how strong.
 
@@ -23,3 +23,15 @@ Only the window draws it. The page can't tell that it's there, and never gets th
 **Clear** takes away what lies over the pane you chose, and **Laid over**, in the strip, clears them all. Closing Compare leaves it there. It's gone when you close the app.
 
 A page that scrolls inside a box of its own leaves the design behind, because it's the page that Compare follows.
+
+## The page as it was
+
+1. Press **With how it was**, and then **Keep how it is now**. It takes a picture of the whole page in every pane.
+2. Change something, and let the page load again.
+3. Press a pane to compare it.
+
+The parts that differ are outlined, and **Next** goes from one to the next. Drag over the pictures, or use the slider above them, to go from the page as it was to the page as it is.
+
+A pane is compared only with a picture of its own size. If something near the top has grown, everything under it has moved, so all of that differs as well. Start with the first part.
+
+The pictures stay on this computer, in [the app's own folder](../privacy.md#where-it-keeps-things), until you remove them. They show whatever the page showed, so remove those of a page that others shouldn't see.
