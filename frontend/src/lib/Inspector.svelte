@@ -1,10 +1,12 @@
 <script lang="ts">
   import { Clipboard } from '@wailsio/runtime'
   import { Service as Panes, type Changed, type Element, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { untrack } from 'svelte'
   import { nameOf } from './devices'
   import Heard from './Heard.svelte'
   import Icon from './Icon.svelte'
-  import { cssOf, differences, POSES, telling } from './inspect'
+  import OwnRule from './OwnRule.svelte'
+  import { countOf, cssOf, differences, POSES, telling } from './inspect'
   import Over from './Over.svelte'
   import Rules from './Rules.svelte'
 
@@ -15,6 +17,8 @@
     used?: number
     /** What is picked, if anything is. */
     element?: Element
+    /** Counts up each time something is picked. */
+    picks: number
     /** What it is held as, such as hovered, whatever the pointer does. */
     held: string[]
     hold: (as: string) => void
@@ -38,7 +42,7 @@
     close: () => void
   }
 
-  const { panes, used, element, held, hold, changes, saves, attempt, layered, layer, aiming, aim, pick, show, apart, close }: Props = $props()
+  const { panes, used, element, picks, held, hold, changes, saves, attempt, layered, layer, aiming, aim, pick, show, apart, close }: Props = $props()
 
   const PROBLEMS: Record<string, string> = {
     missing: 'Not in this pane',
@@ -79,6 +83,30 @@
     await Panes.Revert(id)
     undone++
   }
+  // The words of what is picked, unless it has none of its own. What it says is changed once the field is
+  // left, in every pane.
+  let words = $state<string>()
+  let draft = $state('')
+  let ruled = $state(0)
+  const speaks = $derived(shape && `${shape.pane} ${picks} ${changes.map(({ id, to }) => `${id} ${to}`).join()}`)
+  $effect(() => {
+    void speaks
+    const pane = untrack(() => shape?.pane)
+    if (!pane) return void (words = undefined)
+    void Panes.Words(pane).then(
+      (text) => {
+        if (pane !== shape?.pane) return
+        words = text
+        draft = text.replace(/\s+/g, ' ')
+      },
+      () => (words = undefined),
+    )
+  })
+  function reword() {
+    if (!shape || words === undefined || draft === words.replace(/\s+/g, ' ')) return
+    words = draft
+    attempt(Panes.Reword(shape.pane, draft))
+  }
   const inner = (whole: number, scale: number, from: number, to: number) => round(whole / scale - from - to)
 </script>
 
@@ -91,11 +119,11 @@
   </header>
   {#if changes.length > 0}
     <section aria-label="Changes">
-      <h3>{changes.length === 1 ? '1 rule changed' : `${changes.length} rules changed`}</h3>
+      <h3>{countOf(changes)}</h3>
       <p>In the panes only, until you undo it. No file is changed.</p>
-      {#each changes as { id, file, line, selector, missing } (id)}
+      {#each changes as { id, kind, file, line, selector, missing, to, around } (id)}
         <div class="change">
-          <code title="{file}{line ? `:${line}` : ''}">{selector}</code>
+          <code title={kind === 'words' ? `The words of ${selector}` : kind === 'own' ? [...(around ?? []), 'A rule of yours'].join(', ') : `${file}${line ? `:${line}` : ''}`}>{kind === 'words' ? `“${to}”` : selector}</code>
           {#if missing?.length}<span class="wrong">{missing.length === panes.length ? "This page doesn't have it" : `Not in ${missing.map((pane) => paneOf(pane)?.width).join(', ')}`}</span>{/if}
           <button aria-label="Undo the change to {selector}" onclick={() => attempt(revert(id))}>Undo</button>
         </div>
@@ -117,6 +145,22 @@
         <span>Hold it as</span>
         {#each Object.entries(POSES) as [as, name] (as)}<button aria-pressed={held.includes(as)} onclick={() => hold(as)}>{name}</button>{/each}
       </div>
+      {#if words !== undefined}
+        <label class="words">
+          Its words
+          <input
+            type="text"
+            bind:value={draft}
+            autocomplete="off"
+            onkeydown={(event) => {
+              if (event.isComposing) return
+              if (event.key === 'Enter') reword()
+              if (event.key === 'Escape') draft = words ?? ''
+            }}
+            onblur={reword}
+          />
+        </label>
+      {/if}
     </section>
 
     {#if shape}
@@ -147,7 +191,7 @@
     {#if shape}
       <section aria-label="Its CSS">
         <h3>Its CSS <span class="number">{paneOf(shape.pane)?.width}</span></h3>
-        <Rules pane={shape.pane} stamp="{stamp} {held.join()} {undone} {saves}" {attempt} />
+        <Rules pane={shape.pane} stamp="{stamp} {held.join()} {undone} {saves} {ruled}" {attempt} />
       </section>
     {/if}
 
@@ -193,6 +237,7 @@
       </section>
     {/if}
   {/if}
+  {#if panes.length > 0}<OwnRule pane={shape?.pane ?? (panes.find(({ id }) => id === used) ?? panes[0]).id} name={element?.name ?? ''} {attempt} added={() => ruled++} />{/if}
 </aside>
 
 <style>
@@ -299,6 +344,19 @@
   .poses [aria-pressed='true'] {
     background: var(--ink);
     color: var(--paper);
+  }
+
+  .words {
+    display: grid;
+    gap: 4px;
+    margin-block-start: 8px;
+    font-size: 14px;
+  }
+
+  .words input {
+    width: 100%;
+    height: 30px;
+    padding: 0 8px;
   }
 
   .wrong {

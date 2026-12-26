@@ -32,10 +32,15 @@ Everything here happens in every pane at once:
 - Press a line to rewrite it. <kbd>Enter</kbd> takes it, and <kbd>Esc</kbd> leaves it as it was.
 - Press **Add a line** to add one to the rule.
 
+Two more things to try:
+
+- **A rule of your own**, at the end of the inspector, takes a selector, the widths it holds between if you give any, and its lines. It counts after your site's own rules.
+- **Its words**, under the element's name, changes what the element says, in every pane that has it. See what a long German word or a longer name does to the layout. An element with other elements between its words has no field, so pick the words themselves.
+
 A line that's struck out is overruled by another. One marked as wrong is something the browser doesn't understand.
 
 ## Keep it
 
-No file is changed. **Copy the CSS** gives you all your changes, each with its media query, to paste into your source. **Undo** takes one back.
+No file is changed. **Copy the CSS** gives you all your changes, each with its media query, to paste into your source. Changed words are in it as a comment, since they belong in the page. **Undo** takes one back.
 
 Your changes survive a reload, and the next launch. If you change a rule in your own file, the file wins, and the change is no longer applied.

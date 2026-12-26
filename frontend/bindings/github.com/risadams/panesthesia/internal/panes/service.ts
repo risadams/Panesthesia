@@ -24,6 +24,14 @@ export function Add(pane: $models.Pane): $CancellablePromise<$models.Pane> {
 }
 
 /**
+ * AddRule puts a rule of the user's own into every pane on the site that one of them is on. It holds
+ * from a width and up to another. Zero is no limit.
+ */
+export function AddRule(id: number, selector: string, $from: number, to: number, text: string): $CancellablePromise<void> {
+    return $Call.ByID(3218570660, id, selector, $from, to, text);
+}
+
+/**
  * Answer answers a question in every pane that asked it. Those that follow and are about to ask it
  * get the same answer.
  */
@@ -433,6 +441,14 @@ export function Revert(id: number): $CancellablePromise<void> {
 }
 
 /**
+ * Reword gives what is picked other words, in every pane that has it. They are only ever words, and
+ * never made into elements.
+ */
+export function Reword(id: number, text: string): $CancellablePromise<void> {
+    return $Call.ByID(3746180522, id, text);
+}
+
+/**
  * Rules returns the rules of the site's own CSS that have a say in what is picked, as they are in
  * one pane. The one that wins is first.
  */
@@ -687,4 +703,11 @@ export function Watch(): $CancellablePromise<$models.Watched> {
  */
 export function Watched(): $CancellablePromise<$models.Watched> {
     return $Call.ByID(1610538127);
+}
+
+/**
+ * Words returns those of what is picked, as they are in one pane.
+ */
+export function Words(id: number): $CancellablePromise<string> {
+    return $Call.ByID(1426655000, id);
 }

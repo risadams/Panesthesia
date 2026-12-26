@@ -1347,6 +1347,104 @@
     return own.map(({ id }, at) => ({ id, rules: rulesOf(made[at], true) }))
   }
 
+  // The user's own rules, and the words that were changed. The rules come before what is being tried.
+  let ownSheet = null
+  const reworded = new Map()
+  let wordings = []
+
+  function tryRule(selector, lines) {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(`${selector} {}`)
+    return {
+      selector: !/[{}]/.test(selector) && sheet.cssRules.length === 1 && sheet.cssRules[0] instanceof CSSStyleRule,
+      bad: lines.findIndex(({ name, value }) => !CSS.supports(name, value.replace(/\s*!\s*important$/i, ''))),
+    }
+  }
+
+  function adorn(rules, words) {
+    const here = ({ site }) => site === location.origin
+    const own = rules.filter(here)
+    const others = [...document.adoptedStyleSheets].filter((sheet) => sheet !== ownSheet)
+    ownSheet = null
+    if (own.length > 0) {
+      ownSheet = new CSSStyleSheet()
+      ownSheet.replaceSync(own.map(({ id, css }) => `panesthesia-own-${id} {}\n${css}`).join('\n'))
+    }
+    const tried = others.filter((sheet) => sheets.includes(sheet))
+    document.adoptedStyleSheets = [...others.filter((sheet) => !tried.includes(sheet)), ...(ownSheet ? [ownSheet] : []), ...tried]
+
+    wordings = words.filter((one) => here(one) && one.path === location.pathname)
+    for (const [id, one] of reworded) {
+      if (wordings.some((other) => other.id === id)) continue
+      if (one.node.isConnected && one.node.data.trim() === one.now) say(one.node, one.was)
+      reworded.delete(id)
+    }
+    const done = reword()
+    has = done.join()
+    // A page can write its words late, or again.
+    rewording.disconnect()
+    if (wordings.length > 0) rewording.observe(document, { subtree: true, childList: true, characterData: true })
+    return [...own.map(({ id }) => id), ...done]
+  }
+
+  let again
+  let has = ''
+  const rewording = new MutationObserver(() => {
+    again ??= setTimeout(() => {
+      again = undefined
+      const worded = afresh(reword)()
+      if (worded.join() !== has) report(JSON.stringify({ worded }))
+      has = worded.join()
+    }, 200)
+  })
+
+  function say(node, text) {
+    const had = node.data.trim()
+    node.data = had ? node.data.replace(had, () => text) : node.data + text
+    known = [new Map(), new Map()] // It looks different from here on.
+  }
+
+  /** The only words that are right in an element, if there is one such text. */
+  function wordsIn(element) {
+    const all = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.data.trim())
+    return all.length === 1 && !SILENT.test(element.localName) && element.localName !== 'textarea' ? all[0] : null
+  }
+
+  /** Puts in the words that were changed, and says which of them the page has. */
+  function reword() {
+    const done = []
+    for (const { id, wanted, from, to } of wordings) {
+      const before = reworded.get(id)
+      let node = before?.node.isConnected ? before.node : null
+      if (!node) {
+        let element = null
+        let root = document
+        for (const step of wanted?.steps ?? []) {
+          element = root ? findIn(root, step) : null
+          root = element && (element.shadowRoot ?? (/^i?frame$/.test(element.localName) ? inside(element) : null))
+        }
+        node = element && wordsIn(element)
+        if (!node) continue
+      }
+      const now = node.data.trim()
+      if (now !== to) {
+        if (now !== from && now !== before?.now) continue // The page has said something else since.
+        say(node, to)
+      }
+      reworded.set(id, { node, was: from, now: to })
+      done.push(id)
+    }
+    return done
+  }
+
+  function wordsOfPicked() {
+    const node = picked?.isConnected ? wordsIn(picked) : null
+    if (!node) return { problem: 'words' }
+    const box = picked.getBoundingClientRect()
+    const id = [...reworded].find(([, one]) => one.node === node)?.[0] ?? 0
+    return { problem: '', id, text: node.data.trim(), name: naming(picked), path: location.pathname, wanted: describeHit({ roots: rootsOf(picked), x: box.left + box.width / 2, y: box.top + box.height / 2 }) }
+  }
+
   // What a page is tried with that it wasn't made with: other words, wider spacing, or without its
   // stylesheets. All of it is gone once the page is loaded again, and the spacing before that.
   const SPACING = '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important } p { margin-block-end: 2em !important }'
@@ -1366,7 +1464,7 @@
   })
 
   /** Has every text of the page be another, and whatever text comes later. */
-  function reword(change) {
+  function stretch(change) {
     const ours = new WeakMap()
     // A page that puts its own back each time would go on forever.
     const tries = new Map()
@@ -1419,7 +1517,7 @@
     if (has('longer') || has('long')) {
       const change = (text) => (has('long') ? joined(has('longer') ? longer(text) : text) : longer(text))
       // Many pages compare what they were sent with what their scripts make, and start over if it isn't the same.
-      addEventListener('load', () => reword(change), { once: true })
+      addEventListener('load', () => stretch(change), { once: true })
     }
     return true
   }
@@ -2463,6 +2561,9 @@
     wind,
     tellPlace: afresh(tellPlace),
     dress,
+    adorn: afresh(adorn),
+    tryRule,
+    wordsOfPicked: afresh(wordsOfPicked),
     turn,
     strain,
     wantsRoom,

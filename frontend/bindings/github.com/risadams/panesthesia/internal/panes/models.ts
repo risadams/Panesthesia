@@ -122,6 +122,14 @@ export interface Changed {
      * The panes whose pages don't have the rule, of those that are awake.
      */
     "missing": number[] | null;
+
+    /**
+     * "own" for a rule of the user's own, and "words" for what an element says. Then From and To are
+     * the words, and Selector is what the element is called.
+     */
+    "kind"?: string;
+    "from"?: string;
+    "to"?: string;
 }
 
 /**
