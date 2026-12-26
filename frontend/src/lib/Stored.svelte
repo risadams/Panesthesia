@@ -32,6 +32,8 @@
   $effect(() => {
     const of = id
     sure = false // That was asked about another pane.
+    seen = {}
+    writing = undefined
     untrack(() => look(of))
     // A page stores things without saying so.
     const again = setInterval(() => look(of), 2000)
@@ -40,6 +42,41 @@
 
   const keyOf = ({ kind, name, domain, path }: Item) => [kind, name, domain, path].join('\n')
   let open = $state<string>()
+
+  // What was covered and was asked for, for as long as the pane stays the same.
+  let seen = $state<Record<string, string>>({})
+  async function uncover(item: Item) {
+    if (id) seen[keyOf(item)] = await Panes.StoredValue(id, item)
+  }
+
+  // What is being written: something that is there, or something new.
+  let writing = $state<{ item: Item; key: string; value: string }>()
+  const NEW = 'new'
+  async function write(item: Item) {
+    if (!id) return
+    // A new one is given its name first. Of one that is there, all of it is needed.
+    const value = await Panes.StoredValue(id, item)
+    writing = { item, key: keyOf(item), value }
+  }
+  const begin = () => (writing = { item: { kind: 'local', name: '', value: '', covered: false, size: 0, domain: '', path: '', expires: 0, flags: [] }, key: NEW, value: '' })
+  async function save() {
+    if (!writing || !id) return
+    const { item, key, value } = writing
+    await Panes.Store(id, item, value)
+    writing = undefined
+    if (key in seen) seen[key] = value
+  }
+  function keys(event: KeyboardEvent) {
+    if (event.key === 'Escape' && !event.isComposing) writing = undefined
+  }
+
+  let emptied = $state(false)
+  async function empty() {
+    if (!id) return
+    await Panes.ClearCaches(id)
+    emptied = true
+    setTimeout(() => (emptied = false), 3000)
+  }
 
   function change(work: Promise<unknown>) {
     attempt(work.finally(() => look(id)))
@@ -64,6 +101,8 @@
       >
       <button onclick={() => (sure = false)}>Keep it</button>
     {:else}
+      <button disabled={!stored} onclick={begin}>Add</button>
+      <button disabled={!stored} title="The files that the browser has kept, and the caches of this site. The cookies stay" onclick={() => change(empty())}>{emptied ? 'The caches are empty' : 'Clear the caches'}</button>
       <button disabled={items.length === 0 && !stored?.sizes?.length} onclick={() => (sure = true)}>Remove all</button>
     {/if}
   {/snippet}
@@ -72,6 +111,24 @@
     {#if !stored}
       <p>No site is open in this pane.</p>
     {:else}
+      {#if writing?.key === NEW}
+        <form
+          aria-label="Add something"
+          onsubmit={(event) => {
+            event.preventDefault()
+            change(save())
+          }}
+        >
+          <select aria-label="Its kind" bind:value={writing.item.kind}>
+            {#each Object.entries(KINDS) as [kind, name] (kind)}<option value={kind}>{name}</option>{/each}
+          </select>
+          <!-- svelte-ignore a11y_autofocus -->
+          <input type="text" aria-label="Its name" placeholder="Name" bind:value={writing.item.name} onkeydown={keys} autofocus autocomplete="off" spellcheck="false" />
+          <input type="text" aria-label="Its value" placeholder="Value" bind:value={writing.value} onkeydown={keys} autocomplete="off" spellcheck="false" />
+          <button disabled={!writing.item.name.trim()}>Store it</button>
+          <button type="button" onclick={() => (writing = undefined)}>Never mind</button>
+        </form>
+      {/if}
       {#if stored.sizes?.length}
         <p>It also has {stored.sizes.map(({ name, size }) => `${name} (${bytes(size)})`).join(', ')}.</p>
       {/if}
@@ -89,11 +146,26 @@
                 <th scope="row" title={item.name}>{item.name}</th>
                 <td>{KINDS[item.kind] ?? item.kind}</td>
                 <td class="value" class:open={open === key}>
-                  <button aria-expanded={open === key} onclick={() => (open = open === key ? undefined : key)}>{item.value || '(empty)'}</button>
-                  {#if open === key && item.size > item.value.length}<small>{item.size} characters in all</small>{/if}
+                  {#if writing?.key === key}
+                    <!-- svelte-ignore a11y_autofocus -->
+                    <textarea aria-label="Value of {item.name}" rows={writing.value.length > 80 ? 5 : 1} bind:value={writing.value} onkeydown={keys} autofocus spellcheck="false"></textarea>
+                    <div class="writes">
+                      <button onclick={() => change(save())}>Store it</button>
+                      <button onclick={() => (writing = undefined)}>Never mind</button>
+                    </div>
+                  {:else if item.covered && !(key in seen)}
+                    <button class="cover" aria-label="Show {item.name}" title="It may sign someone in" onclick={() => attempt(uncover(item))}>Show</button>
+                  {:else}
+                    <div class="shown">
+                      <button aria-expanded={open === key} onclick={() => (open = open === key ? undefined : key)}>{(item.covered ? seen[key] : item.value) || '(empty)'}</button>
+                      {#if item.covered}<button class="cover" aria-label="Cover {item.name}" onclick={() => delete seen[key]}>Cover</button>{/if}
+                    </div>
+                    {#if open === key && !item.covered && item.size > item.value.length}<small>{item.size} characters in all</small>{/if}
+                  {/if}
                 </td>
                 <td class="about">{about(item)}</td>
-                <td>
+                <td class="ends">
+                  <button class="icon small" aria-label="Change {item.name}" title="Change its value" onclick={() => attempt(write(item))}><Icon name="build" size={14} /></button>
                   <button class="icon small" aria-label="Remove {item.name}" title="Remove" onclick={() => pane && change(Panes.Unstore(pane.id, item))}><Icon name="close" size={14} /></button>
                 </td>
               </tr>
@@ -170,7 +242,55 @@
   }
 
   thead td {
-    width: 40px;
+    width: 64px;
+  }
+
+  .ends .icon {
+    display: inline-grid;
+  }
+
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 20px;
+    border-block-end: 1px solid var(--line);
+  }
+
+  form input:not([type='checkbox']) {
+    flex: 1 1 140px;
+    min-width: 0;
+    font: 400 14px/20px var(--code);
+  }
+
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 4px;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--paper);
+    color: inherit;
+    font: inherit;
+    resize: vertical;
+  }
+
+  .shown {
+    display: flex;
+    gap: 8px;
+    align-items: start;
+  }
+
+  .shown button:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .value .cover,
+  .value .writes button {
+    width: auto;
+    margin-inline-start: 0;
+    border-color: var(--edge);
   }
 
   .value button {

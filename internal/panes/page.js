@@ -1199,6 +1199,17 @@
     return { items, left }
   }
 
+  const storedValue = (kind, name) => shelfOf(kind)?.getItem(name) ?? null
+
+  function store(kind, name, value) {
+    try {
+      shelfOf(kind).setItem(name, value)
+      return true
+    } catch {
+      return false // There is no room left, or the page may keep nothing.
+    }
+  }
+
   /** Takes away one thing, or all of a kind. */
   function unstore(kind, name) {
     if (name === null) shelfOf(kind)?.clear()
@@ -2600,6 +2611,8 @@
     sideways,
     speed,
     stored,
+    storedValue,
+    store,
     unstore,
     head,
     structured,

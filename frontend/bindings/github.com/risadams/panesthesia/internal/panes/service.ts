@@ -85,6 +85,14 @@ export function Choose(wanted: $models.Options): $CancellablePromise<$models.Opt
 }
 
 /**
+ * ClearCaches empties what the browser has kept of any site's files, and the caches that the site in a
+ * pane has made itself. The cookies and all else stay, so nobody is signed out.
+ */
+export function ClearCaches(id: number): $CancellablePromise<void> {
+    return $Call.ByID(1809945475, id);
+}
+
+/**
  * ClearConsole forgets it.
  */
 export function ClearConsole(): $CancellablePromise<void> {
@@ -596,10 +604,25 @@ export function StopWalk(): $CancellablePromise<void> {
 }
 
 /**
+ * Store gives something another value, or adds it if the site has nothing of that kind and name. A
+ * cookie that is there keeps all else that it has. A new one goes with the browser.
+ */
+export function Store(id: number, item: $models.Item, value: string): $CancellablePromise<void> {
+    return $Call.ByID(1496255504, id, item, value);
+}
+
+/**
  * Stored returns what the site has stored that is open in a pane.
  */
 export function Stored(id: number): $CancellablePromise<$models.Stored> {
     return $Call.ByID(3641744028, id);
+}
+
+/**
+ * StoredValue returns all of a value, also one that is covered.
+ */
+export function StoredValue(id: number, item: $models.Item): $CancellablePromise<string> {
+    return $Call.ByID(238618549, id, item);
 }
 
 /**

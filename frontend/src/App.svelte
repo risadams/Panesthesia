@@ -991,6 +991,10 @@
       const { id, width } = usual
       if (wrongIn(id) > 0) all.push({ name: "Show this pane's errors", at: String(width), words: 'debug console log javascript wrong', go: () => hear(id) })
     }
+    if (place?.address && usual) {
+      const { id } = usual
+      all.push({ name: 'Clear the caches, and keep the cookies', words: 'debug stored cache storage empty refresh', go: () => attempt(Panes.ClearCaches(id).then(() => say('The caches are empty. The cookies are still there.'))) })
+    }
     all.push({ name: `${bench === 'check' ? 'Hide' : 'Show'} what needs a look`, words: 'check accessibility a11y contrast tap targets headings outline alt labels aria wcag overflow audit', go: () => flip('check') })
     if (browser === 'ready') all.push({ name: bench === 'Depth' ? 'Put the page together again' : 'Pull the page apart', words: 'depth layers 3d stacking context z-index over behind exploded', go: () => flip('Depth') })
     if (browser === 'ready') all.push({ name: `${bench === 'Many pages' ? 'Hide' : 'Look at'} many pages of the site`, words: 'check crawl whole site sitemap audit links all pages', go: () => flip('Many pages') })
