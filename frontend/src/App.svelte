@@ -12,7 +12,7 @@
   import { MARKS, SIGHTS } from './lib/check'
   import Check from './lib/Check.svelte'
   import Console from './lib/Console.svelte'
-  import { DEVICES, nameOf, ownSize, type Wanted } from './lib/devices'
+  import { DEVICES, nameOf, NETWORKS, ownSize, type Wanted } from './lib/devices'
   import type { Tool } from './lib/find'
   import FindTool from './lib/FindTool.svelte'
   import OptionsDialog from './lib/Options.svelte'
@@ -751,6 +751,8 @@
         all.push({ name: 'More contrast in every pane', words: 'high prefers accessibility', go: () => everyPane({ contrast: 'more' }) })
         all.push({ name: 'Less contrast in every pane', words: 'low prefers accessibility', go: () => everyPane({ contrast: 'less' }) })
         all.push({ name: 'Contrast as the system has it in every pane', words: 'prefers accessibility', go: () => everyPane({ contrast: '' }) })
+        for (const [network, name] of Object.entries({ '': "this computer's network", ...NETWORKS })) all.push({ name: `Every pane ${network === 'none' ? 'without a network' : `on ${name}`}`, words: 'slow throttle offline connection speed mobile', go: () => everyPane({ network }) })
+        for (const slowed of [0, 4]) all.push({ name: slowed ? `Every pane ${slowed} times slower` : "Every pane at this computer's speed", words: 'slow cpu processor throttle', go: () => everyPane({ slowed }) })
         // Each is turned on until every pane has it.
         const wish = (key: 'forced' | 'opaque' | 'saving' | 'print' | 'rtl', on: string, off: string, words: string) => {
           const had = panes.every((pane) => pane[key])

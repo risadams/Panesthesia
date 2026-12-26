@@ -786,6 +786,17 @@ export interface Pane {
      * Whether the page is laid out from right to left, whatever it says.
      */
     "rtl"?: boolean;
+
+    /**
+     * What it runs on. The panes share this computer, so it is no more than like it.
+     * "fair", "slow", "slower" or "none". Empty is this computer's own.
+     */
+    "network"?: string;
+
+    /**
+     * How many times slower its processor is, up to 20. Zero is as it is.
+     */
+    "slowed"?: number;
 }
 
 /**

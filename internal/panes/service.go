@@ -44,6 +44,9 @@ type Pane struct {
 	Zone     string `json:"zone,omitempty"`     // The time zone, such as "Africa/Cairo".
 	Place    string `json:"place,omitempty"`    // Latitude and longitude, such as "30.04, 31.24".
 	RTL      bool   `json:"rtl,omitempty"`      // Whether the page is laid out from right to left, whatever it says.
+	// What it runs on. The panes share this computer, so it is no more than like it.
+	Network string `json:"network,omitempty"` // "fair", "slow", "slower" or "none". Empty is this computer's own.
+	Slowed  int    `json:"slowed,omitempty"`  // How many times slower its processor is, up to 20. Zero is as it is.
 }
 
 // reference is the panes that the first launch begins with. Their sizes are those the performance targets are set for
@@ -427,6 +430,9 @@ func (s *Service) goTo(ctx context.Context, full string) (string, error) {
 			}
 			// A second Open while the first is still going ends the first, and isn't a fault.
 			// One that wants a name and a password is about to be asked for them.
+			if page.cut() {
+				answer.Problem = "" // It has no network because that was asked for.
+			}
 			if err == nil && answer.Problem != "" && answer.Problem != "net::ERR_ABORTED" && answer.Problem != "net::ERR_INVALID_AUTH_CREDENTIALS" {
 				err = failure(answer.Problem, full)
 			}

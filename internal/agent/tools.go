@@ -241,6 +241,12 @@ func called(pane panes.Pane) string {
 			parts = append(parts, wish.name)
 		}
 	}
+	if pane.Network != "" {
+		parts = append(parts, map[string]string{"fair": "fair network", "slow": "slow network", "slower": "very slow network", "none": "no network"}[pane.Network])
+	}
+	if pane.Slowed > 1 {
+		parts = append(parts, fmt.Sprintf("processor %d times slower", pane.Slowed))
+	}
 	for _, where := range []string{pane.Language, pane.Zone} {
 		if where != "" {
 			parts = append(parts, where)

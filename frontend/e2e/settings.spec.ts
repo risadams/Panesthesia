@@ -37,6 +37,10 @@ test('each setting changes its own pane and nothing else', async ({ page, open }
   await first(page).getByLabel('Place').fill('30.04, 31.24')
   await page.keyboard.press('Enter')
   await expect.poll(last).toMatchObject({ contrast: 'more', print: true, language: 'ar-EG', rtl: true, zone: 'Africa/Cairo', place: '30.04, 31.24' })
+  await first(page).getByLabel('Network').selectOption('3G')
+  await first(page).getByLabel('Processor').selectOption('4 times slower')
+  await expect.poll(last).toMatchObject({ zone: 'Africa/Cairo', network: 'slower', slowed: 4 })
+  await expect(first(page).getByText('390 × 300, dark, 3G, 4× slower')).toBeVisible()
   await first(page).getByLabel('Laid out for print').uncheck()
   await expect.poll(last).toMatchObject({ contrast: 'more', print: false })
 

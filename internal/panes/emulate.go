@@ -8,6 +8,7 @@ import (
 	"math"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -121,6 +122,23 @@ func identityOf(name string, own *chromium.Browser, system string) (identity, er
 	return identity{}, fmt.Errorf("there is no browser called %q to be", name)
 }
 
+// slowest is how many times slower a pane's processor can be.
+const slowest = 20
+
+// networks are those that a pane can be on, by name. Speeds are in bytes a second and the wait before
+// each answer is in milliseconds. They are what the browser's own tools take a phone on 4G, on a poor 4G and
+// on 3G to have.
+var networks = map[string]struct {
+	wait, down, up float64
+	none           bool
+}{
+	"":       {0, -1, -1, false},
+	"fair":   {165, 9e6 / 8 * 0.9, 1.5e6 / 8 * 0.9, false},
+	"slow":   {562.5, 1.6e6 / 8 * 0.9, 750e3 / 8 * 0.9, false},
+	"slower": {2000, 500e3 / 8 * 0.8, 500e3 / 8 * 0.8, false},
+	"none":   {0, 0, 0, true},
+}
+
 var (
 	aLanguage = regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$`)
 	aZone     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}$`)
@@ -166,6 +184,12 @@ func (p Pane) check() error {
 			return err
 		}
 	}
+	if _, known := networks[p.Network]; !known {
+		return fmt.Errorf("there is no network called %q", p.Network)
+	}
+	if p.Slowed < 0 || p.Slowed > slowest {
+		return fmt.Errorf("a pane's processor can be up to %d times slower", slowest)
+	}
 	switch p.Contrast {
 	case "", "more", "less":
 	default:
@@ -199,6 +223,7 @@ func (p Pane) settings(own *chromium.Browser) ([]setting, error) {
 			agent["acceptLanguage"] = p.Language + "," + short
 		}
 	}
+	network := networks[p.Network]
 	place := map[string]any{} // Without one, the browser says that there is no telling.
 	if p.Place != "" {
 		latitude, longitude, err := coordinates(p.Place)
@@ -230,6 +255,8 @@ func (p Pane) settings(own *chromium.Browser) ([]setting, error) {
 		{"Emulation.setDataSaverOverride", saving},
 		{"Network.setExtraHTTPHeaders", map[string]any{"headers": headers}},
 		{"Emulation.setUserAgentOverride", agent},
+		{"Network.emulateNetworkConditions", map[string]any{"offline": network.none, "latency": network.wait, "downloadThroughput": network.down, "uploadThroughput": network.up}},
+		{"Emulation.setCPUThrottlingRate", map[string]any{"rate": max(1, p.Slowed)}},
 		{"Emulation.setGeolocationOverride", place},
 		{"Emulation.setLocaleOverride", map[string]any{"locale": p.Language}},
 		{"Emulation.setTimezoneOverride", map[string]any{"timezoneId": p.Zone}},
@@ -277,6 +304,13 @@ func (p *page) emulate(ctx context.Context, pane Pane, own *chromium.Browser) er
 	// This is for every pane, because they share a profile. By now each has a place of its own, or
 	// none, so that no page is ever told where this computer is.
 	return own.Call(ctx, "Browser.setPermission", map[string]any{"permission": map[string]any{"name": "geolocation"}, "setting": "granted"}, nil)
+}
+
+// cut reports whether the pane is to have no network.
+func (p *page) cut() bool {
+	p.told.mu.Lock()
+	defer p.told.mu.Unlock()
+	return slices.ContainsFunc(p.told.settings, func(setting setting) bool { return setting.params["offline"] == true })
 }
 
 // begin has every page that the pane opens from now on begin as the pane says. It comes after page.js.

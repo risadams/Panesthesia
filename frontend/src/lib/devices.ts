@@ -46,7 +46,7 @@ export function ownSize(width: number, height: number): Wanted {
 export const ofDevice = ({ width, height, touch }: Device): Wanted => ({ width, height, ...plain, touch, density: usualDensity(Math.min(width, height), touch) })
 
 /** What to call a pane: the device it is the size of, whichever way that is held. */
-export function nameOf(pane: Pick<Pane, 'width' | 'height' | 'scheme'>): string {
+export function nameOf(pane: Pick<Pane, 'width' | 'height' | 'scheme' | 'network' | 'slowed'>): string {
   const { width, height } = pane
   // Someone's own name for a size comes before the usual one.
   const devices = [...mine.devices.map((device) => ({ name: device.name, pane: ofDevice(device) })), ...DEVICES.flatMap(({ all }) => all)]
@@ -54,5 +54,12 @@ export function nameOf(pane: Pick<Pane, 'width' | 'height' | 'scheme'>): string 
     devices.find((device) => device.pane.width === width && device.pane.height === height)?.name ??
     devices.find((device) => device.pane.touch && device.pane.width === height && device.pane.height === width)?.name.concat(', on its side')
   const name = found ?? `${width} × ${height}`
-  return pane.scheme ? `${name}, ${pane.scheme}` : name
+  return [name, pane.scheme, slowedBy(pane)].filter(Boolean).join(', ')
+}
+
+export const NETWORKS: Record<string, string> = { fair: '4G', slow: 'poor 4G', slower: '3G', none: 'no network' }
+
+/** What holds a pane back, if anything does. */
+export function slowedBy({ network, slowed }: Pick<Pane, 'network' | 'slowed'>): string {
+  return [network && NETWORKS[network], (slowed ?? 0) > 1 && `${slowed}× slower`].filter(Boolean).join(', ')
 }
