@@ -37,7 +37,7 @@ export default function Home() {
                 Read the docs
               </Link>
             </p>
-            {!newest && <p className="opening__state">It’s an alpha. There are no installers yet, so you build it from source.</p>}
+            {!newest && <p className="opening__state">It’s an alpha. There is no release yet, so you build it from source.</p>}
           </div>
         </section>
 

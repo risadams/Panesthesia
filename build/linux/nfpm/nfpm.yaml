@@ -6,7 +6,7 @@
 name: "panesthesia"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.1.0"
+version: "${APP_VERSION}" # The Taskfile says it, as it says GOARCH.
 section: "default"
 priority: "extra"
 # The asset updater writes `${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>` here, which the
@@ -22,7 +22,7 @@ release: "1"
 
 contents:
   - src: "./bin/panesthesia"
-    dst: "/usr/local/bin/panesthesia"
+    dst: "/usr/bin/panesthesia"
   - src: "./build/appicon.png"
     dst: "/usr/share/icons/hicolor/128x128/apps/panesthesia.png"
   - src: "./build/linux/panesthesia.desktop"

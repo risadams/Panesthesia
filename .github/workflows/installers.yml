@@ -1,0 +1,127 @@
+name: Installers
+
+# Builds an installer for each system, installs it on the runner and takes it away again. What it
+# builds is kept with the run for two weeks. Nothing is released by this, and nothing is signed: it
+# has no secrets, and may only read the repository.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - build/**
+      - scripts/**
+      - Taskfile.yml
+      - main.go
+      - go.mod
+      - .github/workflows/installers.yml
+
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    name: Installer (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # The version comes from the tags.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Install GTK and WebKitGTK
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev desktop-file-utils rpm
+      - name: Find NSIS, or install it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS"
+          if (-not (Test-Path "$nsis\makensis.exe")) { choco install nsis --version=3.11.0 --yes --no-progress }
+          $nsis >> $env:GITHUB_PATH
+      - name: Read the Wails version from go.mod
+        id: wails
+        shell: bash
+        run: echo "version=$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: wails3
+        with:
+          path: ~/go/bin/wails3*
+          key: wails3-${{ runner.os }}-${{ runner.arch }}-${{ steps.wails.outputs.version }}
+      - name: Install the wails3 command
+        if: steps.wails3.outputs.cache-hit != 'true'
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@${{ steps.wails.outputs.version }}
+      - name: Build it
+        run: wails3 task installer
+      - name: Building changed no committed file
+        shell: bash
+        run: |
+          git status --porcelain
+          git diff --exit-code
+          [ -z "$(git status --porcelain)" ]
+
+      - name: Install it, and take it away (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $folder = "$env:LOCALAPPDATA\Programs\Panesthesia"
+          $scheme = 'HKCU:\Software\Classes\panesthesia'
+          Start-Process (Get-Item bin\*-installer.exe) -ArgumentList '/S' -Wait
+          if (-not (Test-Path "$folder\panesthesia.exe")) { throw 'the app was not installed' }
+          $command = (Get-Item "$scheme\shell\open\command").GetValue('')
+          if ($command -ne "`"$folder\panesthesia.exe`" `"%1`"") { throw "a link would run $command" }
+          'kept' > "$folder\mine.txt"
+          Start-Process "$folder\uninstall.exe" -ArgumentList '/S' -Wait
+          # The uninstaller goes on from a copy of itself.
+          foreach ($i in 1..60) { if (-not (Test-Path "$folder\uninstall.exe")) { break }; Start-Sleep -Milliseconds 500 }
+          if (Test-Path "$folder\panesthesia.exe") { throw 'the app is still there' }
+          if (Test-Path $scheme) { throw 'the scheme is still there' }
+          if (-not (Test-Path "$folder\mine.txt")) { throw 'it took a file that was not its own' }
+      - name: Look into the disk image (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          at=$(mktemp -d)
+          hdiutil attach bin/panesthesia.dmg -nobrowse -readonly -mountpoint "$at"
+          app="$at/panesthesia.app"
+          codesign --verify --deep --strict "$app"
+          lipo -archs "$app/Contents/MacOS/panesthesia"
+          plutil -p "$app/Contents/Info.plist"
+          [ "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Contents/Info.plist")" = panesthesia ]
+          hdiutil detach "$at"
+      - name: Install it, and take it away (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./bin/panesthesia.deb
+          dpkg -s panesthesia
+          desktop-file-validate /usr/share/applications/panesthesia.desktop
+          ! ldd "$(command -v panesthesia)" | grep 'not found'
+          [ "$(xdg-mime query default x-scheme-handler/panesthesia)" = panesthesia.desktop ]
+          sudo apt-get remove -y panesthesia
+          [ ! -e /usr/bin/panesthesia ]
+          rpm -qp --info --requires --list bin/panesthesia.rpm
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: panesthesia-${{ runner.os }}
+          path: |
+            bin/*-installer.exe
+            bin/*.dmg
+            bin/*.deb
+            bin/*.rpm
+          if-no-files-found: error
+          retention-days: 14

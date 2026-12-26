@@ -39,6 +39,16 @@ tasks:
     cmds:
       - task: "{{.GOOS}}:package"
 
+  installer:
+    summary: Makes what installs the app on this system, unsigned
+    desc: |
+      A setup for one user on Windows (it needs NSIS), a disk image for both kinds of Mac, and a deb
+      and an rpm on Linux. They are written to bin.
+    deps:
+      - task: check:wails3
+    cmds:
+      - task: "{{.GOOS}}:installer"
+
   run:
     summary: Runs the application
     cmds:

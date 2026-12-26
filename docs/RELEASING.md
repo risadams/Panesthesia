@@ -38,4 +38,4 @@ The tag also publishes [the website](https://risadams.github.io/Panesthesia/) ag
 ## Not there yet
 
 - **A workflow that builds a release.** The app is built and tested for every PR, and nothing is attached to a release by itself.
-- **Installers and signing.** They come after 0.1.0 ([the plan](PLAN.md#steps)). The files they're made from, in `build/darwin`, `build/linux`, `build/windows/nsis` and `build/windows/msix`, still hold their version by hand.
+- **Signing.** There are no certificates for it. CI builds [the installers](../.github/workflows/installers.yml) unsigned, tries them and keeps them with the run, and [the guide](guide/install.md#what-your-system-asks) says what each system asks about them. They take their version from the build. `build/windows/msix`, which nothing uses, still holds its own by hand.

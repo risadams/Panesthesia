@@ -21,6 +21,6 @@ No extensions, no bookmarks, no saved passwords and no history past the last ten
 - **Windows that a script fills.** A link to a new window opens in its pane. A script that opens an empty window and writes into it gets nothing, and some sign-in buttons do that.
 - **Screen readers.** A pane is a picture, so a screen reader can't read the page in it. Open the page in your everyday browser for that.
 - **Fields in a frame from another site.** Their drop-downs and pickers don't open.
-- **Installers.** You [build it](install.md) yourself.
+- **Signed installers.** Your system [asks about them](install.md#what-your-system-asks), because it can't tell who made them.
 
 Found something else? [Open an issue](https://github.com/risadams/Panesthesia/issues), and say which page it was if you can.
