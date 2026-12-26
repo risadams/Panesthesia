@@ -92,6 +92,22 @@ func (s *Service) SavePages(ctx context.Context, id int) (Saved, error) {
 	return saved, nil
 }
 
+// longestReport is far more than a look at any page comes to.
+const longestReport = 16 << 20
+
+// SaveReport saves what was found on a page, as text, wherever the user wants it. It reports whether it
+// was saved: nobody has to choose a place.
+func (s *Service) SaveReport(address, text string) (bool, error) {
+	if len(text) > longestReport {
+		return false, errors.New("the report is too long to save")
+	}
+	to, err := s.tell.Save(nameOf(address) + ".md")
+	if err != nil || to == "" {
+		return false, err
+	}
+	return true, os.WriteFile(to, []byte(text), 0o644) //nolint:gosec // It is the user's own file, like any other.
+}
+
 // saveNew writes a file, under another name if there is one with that name.
 func saveNew(folder, name string, data []byte) error {
 	base := strings.TrimSuffix(name, ".png")
@@ -109,9 +125,14 @@ func saveNew(folder, name string, data []byte) error {
 	}
 }
 
-// pictureName names the picture of a page. No part of an address that a system could take for a path is
-// in it.
+// pictureName names the picture of a page.
 func pictureName(address string, pane Pane) string {
+	return fmt.Sprintf("%s %dx%d.png", nameOf(address), pane.Width, pane.Height)
+}
+
+// nameOf is what a file about a page is called, without what kind it is. No part of an address that a
+// system could take for a path is in it.
+func nameOf(address string) string {
 	name := "page"
 	if at := web(address); at != nil {
 		name = at.Hostname() + at.Path
@@ -129,7 +150,7 @@ func pictureName(address string, pane Pane) string {
 	if name == "" {
 		name = "page"
 	}
-	return fmt.Sprintf("%s %dx%d.png", name, pane.Width, pane.Height)
+	return name
 }
 
 // whole draws all of a pane's page as a PNG, and says whether it had to end before the page does.

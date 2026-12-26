@@ -1,12 +1,13 @@
 <!-- What the page gets wrong, in which panes, and where. -->
 <script lang="ts">
-  import { Events } from '@wailsio/runtime'
+  import { Clipboard, Events } from '@wailsio/runtime'
   import { untrack } from 'svelte'
   import { Service as Panes, type Checked, type Followed, type Leading, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
-  import Bench from './Bench.svelte'
-  import { brief, brokenLinks, faults, MARKS, SIGHTS, toFollow, unknowns, verdict, type Fault } from './check'
+  import Bench, { type Tabs } from './Bench.svelte'
+  import { brief, brokenLinks, faults, MARKS, SIGHTS, STRAINS, toFollow, unknowns, verdict, type Fault } from './check'
   import { nameOf } from './devices'
   import { newestOnly } from './input'
+  import { allAsMarkdown, oneAsMarkdown } from './report'
 
   interface Props {
     /** The panes that are awake. */
@@ -15,18 +16,34 @@
     pane?: Pane
     /** Changes whenever a page comes or has loaded. */
     at: string
+    tabs: Tabs
+    /** Where a pane is. */
+    address: (pane: number) => string
     /** Picks an element, and has every pane scroll to it. */
     show: (pane: number, layer: number) => void
     /** How the pages are seen. */
     sight: string
     see: (sight: string) => void
+    /** How strong that is, from 10 to 100, if it can be weaker or stronger. */
+    strength: number
+    strengthen: (to: number) => void
     /** What is drawn over the pages. */
     drawn: string[]
     draw: (kind: string) => void
+    /** What the pages are tried with. */
+    strained: string[]
+    /** Starts or ends one of those, or ends all of them. */
+    strain: (kind?: string) => void
+    /** Whether text needs the stricter contrast. */
+    strict: boolean
+    strictly: (on: boolean) => void
+    say: (what: string) => void
+    /** Says so if it fails. */
+    attempt: (work: Promise<unknown>) => void
     close: () => void
   }
 
-  const { panes, pane, at, show, sight, see, drawn, draw, close }: Props = $props()
+  const { panes, pane, at, tabs, address, show, sight, see, strength, strengthen, drawn, draw, strained, strain, strict, strictly, say, attempt, close }: Props = $props()
 
   // A page that never holds still is looked at this often at most.
   const REST = 1500
@@ -45,16 +62,19 @@
   const headings = $derived(all?.find((one) => one.pane === pane?.id)?.headings ?? [])
 
   let looking = $state(false)
+  let hasLooked: () => void
+  const first = new Promise<void>((done) => (hasLooked = done))
   const look = newestOnly(async () => {
     looking = true
     looked = (await Panes.Check().catch(() => undefined)) ?? looked ?? []
     led = (await Panes.Links().catch(() => undefined)) ?? led
     looking = false
+    hasLooked()
     await new Promise((done) => setTimeout(done, REST))
   })
   const sizes = $derived(panes.map(({ id, width, height, scheme, touch }) => [id, width, height, scheme, touch].join()).join(' '))
   $effect(() => {
-    void [at, sizes]
+    void [at, sizes, strict, strained]
     untrack(() => look(undefined))
   })
   $effect(() => Events.On('grown', () => look(undefined)))
@@ -104,10 +124,33 @@
     last = { key, pane: place.pane, turn }
     show(place.pane, place.layers[turn])
   }
+  // What was found, for someone who isn't here.
+  const seen = $derived(panes.map(({ id, width }) => ({ pane: id, width, address: address(id) })))
+  const some = $derived(all !== undefined && !all.every(({ problem }) => problem === 'missing'))
+  const NONE = 'There is no page to say anything about. Open one first.'
+  let copied = $state('')
+  async function copy(text: string) {
+    await Clipboard.SetText(text)
+    copied = text
+  }
+  /** Copies all of it, once there has been a look. */
+  export async function copyAll() {
+    await first
+    if (!some) throw new Error(NONE)
+    await copy(allAsMarkdown(found, unknown, seen))
+    say('Copied what Check found.')
+  }
+  /** Saves all of it where the user says, once there has been a look. */
+  export async function save() {
+    await first
+    if (!some) throw new Error(NONE)
+    const at = seen.find(({ pane: id }) => id === pane?.id) ?? seen[0]
+    if (await Panes.SaveReport(at.address, allAsMarkdown(found, unknown, seen))) say('Saved the report.')
+  }
   const times = ({ places }: Fault) => Math.max(...places.map(({ layers }) => layers.length))
 </script>
 
-<Bench title="Check" about="What the page gets wrong, as far as can be told without a person" {close}>
+<Bench title="Check" about="What the page gets wrong, as far as can be told without a person" {tabs} {close}>
   {#snippet controls()}
     <label title={SIGHTS[sight].about}>
       See the pages
@@ -115,6 +158,9 @@
         {#each Object.entries(SIGHTS) as [key, { name }] (key)}<option value={key}>{name}</option>{/each}
       </select>
     </label>
+    {#if SIGHTS[sight].drawn}
+      <label>How strong <input type="range" min="10" max="100" step="10" value={strength} aria-valuetext="{strength}%" oninput={({ currentTarget }) => strengthen(currentTarget.valueAsNumber)} /></label>
+    {/if}
     <button disabled={looking || panes.length === 0} onclick={() => look(undefined)}>Look again</button>
   {/snippet}
   {#if !all}
@@ -128,15 +174,25 @@
         <div class="marks">
           {#each MARKS as { kind, name, about } (kind)}<button aria-pressed={drawn.includes(kind)} title={about} onclick={() => draw(kind)}>{name}</button>{/each}
         </div>
+        <label class="strict" title="WCAG 1.4.6: 4.5:1 for large text"><input type="checkbox" checked={strict} onchange={({ currentTarget }) => strictly(currentTarget.checked)} /> Text needs 7:1</label>
+        <h3 class="second">Strain the layout</h3>
+        <div class="marks" role="group" aria-label="Strain the layout">
+          {#each STRAINS as { kind, name, about } (kind)}<button aria-pressed={strained.includes(kind)} title={about} onclick={() => strain(kind)}>{name}</button>{/each}
+          {#if strained.length > 0}<button onclick={() => strain()}>Put it all back</button>{/if}
+        </div>
       </section>
       <section aria-label="What needs a look">
-        <h3>What needs a look</h3>
+        <div class="top">
+          <h3>What needs a look</h3>
+          <button title="As Markdown" onclick={() => attempt(copyAll())}>{copied === allAsMarkdown(found, unknown, seen) ? 'Copied' : 'Copy all'}</button>
+          <button title="A Markdown file with all of this" onclick={() => attempt(save())}>Save a report</button>
+        </div>
         {#if found.length === 0}<p>Nothing was found. That doesn't mean that nothing is wrong.</p>{/if}
         <ul>
           {#each found as fault (fault.key)}
             <li>
               <div>
-                <p class:bad={fault.bad}>{fault.about}</p>
+                <p class:bad={fault.bad}>{fault.about}{#if fault.colour}<i style:background={fault.colour}></i>{/if}</p>
                 <p class="where">
                   <code>{fault.name}</code>{#if fault.text}<q title={fault.text}>{fault.text}</q>{/if}{#if times(fault) > 1}<span>{times(fault)} times</span>{/if}
                 </p>
@@ -151,6 +207,7 @@
                   {/each}
                 {/if}
                 <button aria-label="Show {fault.name}: {fault.about}" onclick={() => go(fault)}>{last?.key === fault.key && times(fault) > 1 ? 'Next' : 'Show'}</button>
+                <button aria-label="Copy {fault.name}: {fault.about}" title="As Markdown" onclick={() => attempt(copy(oneAsMarkdown(fault, seen)))}>{copied === oneAsMarkdown(fault, seen) ? 'Copied' : 'Copy'}</button>
               </div>
             </li>
           {/each}
@@ -198,6 +255,24 @@
     font-weight: 500;
   }
 
+  .strict {
+    margin-block-start: 12px;
+  }
+
+  i {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-inline-start: 6px;
+    border: 1px solid var(--edge);
+    vertical-align: -2px;
+  }
+
+  input[type='range'] {
+    width: 100px;
+    accent-color: var(--ink);
+  }
+
   .empty {
     flex: 1;
     padding: 12px 20px;
@@ -243,6 +318,17 @@
     font: 500 16px/24px var(--reading);
   }
 
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .top h3 {
+    flex: 1;
+  }
+
   small,
   code {
     font: 400 12px/20px var(--code);
@@ -268,6 +354,7 @@
     list-style: none;
   }
 
+  .second,
   .links {
     margin-block-start: 16px;
   }
