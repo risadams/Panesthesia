@@ -6,7 +6,7 @@ import { PageMetadata } from '@docusaurus/theme-common';
 // tell the site's owner. It sets its own title, since a missing page under /docs is drawn by the
 // docs layout, which gives it none.
 const places = [
-  { title: 'Building it', desc: 'What you need, and three commands.', to: '/docs/guide/install' },
+  { title: 'Getting it', desc: 'An installer for your system, or the source.', to: '/docs/guide/install' },
   { title: 'Walkthroughs', desc: 'Five short jobs on a practice site.', to: '/docs/walkthroughs' },
   { title: 'Keyboard shortcuts', desc: 'Every key.', to: '/docs/guide/shortcuts' },
 ];

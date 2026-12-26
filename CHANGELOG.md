@@ -6,12 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-26
+
 The foundation: one page at every width at once, and tools that look at all of them.
 
 ### Added
 
 - Panes of any size, as many as you need, drawn by the Chrome or Edge you already have, in a profile of its own. Arrange them wrapped, in a row or anywhere you like, focus on one, and bring back one you removed. (#6, #19, #49, #54, #128, #131, #160)
-- Installers for Windows, macOS and Linux, which also open `panesthesia://` links. They aren't signed yet, and you make them yourself or take them from a CI run. (#187)
+- Installers for Windows, macOS and Linux, which also open `panesthesia://` links. They aren't signed yet. (#187)
 - Several pages open at once, as tabs. The panes show one of them, and the others use next to nothing. (#159)
 - Scrolling, pressing, pointing and typing in one pane happens in all of them, by what is on the page and not by where it is. Any pane can go on its own. (#12, #13, #34, #35)
 - Each pane is its own device: its size, density, touch screen, colour scheme, motion and browser name. (#14, #38, #149)
@@ -65,4 +67,5 @@ The foundation: one page at every width at once, and tools that look at all of t
 - **Find a tool**, with Ctrl K, does anything the window can by name. (#51, #56)
 - [Docs](https://risadams.github.io/Panesthesia/), with walkthroughs on a practice site that's broken on purpose. (#136, #139)
 
-[Unreleased]: https://github.com/risadams/Panesthesia/commits/main
+[Unreleased]: https://github.com/risadams/Panesthesia/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/risadams/Panesthesia/releases/tag/v0.1.0

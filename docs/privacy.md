@@ -6,7 +6,7 @@ Panesthesia is a desktop browser for people who make websites, made by Ris Adams
 
 ## The app
 
-**What the app sends on its own.** Nothing. Once there are releases, it will ask GitHub for the newest version number, and you'll be able to turn that off. This policy will say so when it does.
+**What the app sends on its own.** Nothing. It doesn't look for a newer version of itself. A later version may ask GitHub for the newest version number, and you'll be able to turn that off. This policy will say so when it does.
 
 **What it sends because you asked.**
 

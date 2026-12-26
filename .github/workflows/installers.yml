@@ -1,10 +1,13 @@
 name: Installers
 
 # Builds an installer for each system, installs it on the runner and takes it away again. What it
-# builds is kept with the run for two weeks. Nothing is released by this, and nothing is signed: it
+# builds is kept with the run for two weeks. A release tag builds them with the release's version, for
+# the maintainer to attach (docs/RELEASING.md). Nothing is released by this, and nothing is signed: it
 # has no secrets, and may only read the repository.
 on:
   workflow_dispatch:
+  push:
+    tags: ["v*"]
   pull_request:
     paths:
       - build/**
@@ -33,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # The version comes from the tags.
+          fetch-depth: 0 # The version comes from the tags, unless this is one.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -67,7 +70,10 @@ jobs:
         if: steps.wails3.outputs.cache-hit != 'true'
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@${{ steps.wails.outputs.version }}
       - name: Build it
-        run: wails3 task installer
+        shell: bash
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: wails3 task installer ${TAG:+"VERSION=${TAG#v}"}
       - name: Building changed no committed file
         shell: bash
         run: |

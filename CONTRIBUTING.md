@@ -19,7 +19,7 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Re
 
 ## Set it up
 
-[Building it](docs/guide/install.md) lists the tools. Then, with hot reload:
+[Getting it](docs/guide/install.md#build-it) lists the tools. Then, with hot reload:
 
 ```sh
 wails3 dev

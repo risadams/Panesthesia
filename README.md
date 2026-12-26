@@ -4,14 +4,14 @@
 
 A desktop browser for people who make websites. It opens your page at every width, side by side, and what you do in one pane happens in all of them.
 
-**[Website](https://risadams.github.io/Panesthesia/)** · **[Docs](https://risadams.github.io/Panesthesia/docs)** · **[Build it](#build-it)**
+**[Website](https://risadams.github.io/Panesthesia/)** · **[Docs](https://risadams.github.io/Panesthesia/docs)** · **[Get it](#get-it)**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/window-dark.webp">
   <img src="docs/img/window-light.webp" alt="The Panesthesia window, with one page in six panes from 390 to 1920 wide. The two phones are outlined because the page scrolls sideways in them">
 </picture>
 
-**It's an alpha, and there's no release yet.** It's made for Windows first. Linux passes the same tests. On macOS it's only built so far, and hasn't been tried by hand.
+**It's an alpha.** It's made for Windows first. Linux passes the same tests. On macOS it's only built so far, and hasn't been tried by hand.
 
 ## What it does
 
@@ -36,6 +36,10 @@ It opens a site on the web, one on your own computer, or [a plain folder](docs/g
 
 Some things [aren't built yet](docs/guide/limits.md#not-yet).
 
+## Get it
+
+[The newest release](https://github.com/risadams/Panesthesia/releases/latest) has an installer for Windows, macOS and Linux. They aren't signed yet, so [your system asks about them](docs/guide/install.md#what-your-system-asks). You also need Chrome or Edge.
+
 ## Build it
 
 You need Go 1.27.5 or newer, Node 24, and Chrome or Edge.
@@ -47,7 +51,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 wails3 build
 ```
 
-The app is then in `bin`. [Building it](docs/guide/install.md) says what Linux needs as well, and what to do if the build stops. Then try [the first walkthrough](docs/walkthroughs/find-what-sticks-out.md), on a small site that's broken on purpose.
+The app is then in `bin`. [Getting it](docs/guide/install.md) says what Linux needs as well, and what to do if the build stops. Then try [the first walkthrough](docs/walkthroughs/find-what-sticks-out.md), on a small site that's broken on purpose.
 
 ## Work on it
 

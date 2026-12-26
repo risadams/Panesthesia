@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-There are no releases yet. Fixes go into `main`, so [build the newest source](docs/guide/install.md#get-a-newer-one) to have them.
+Only the newest release is supported. Fixes go into `main`, and then into the next release. To have one sooner, [build the newest source](docs/guide/install.md#build-it).
 
 ## Reporting a vulnerability
 

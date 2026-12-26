@@ -2,7 +2,7 @@
 
 **Using it**
 
-- [What it is](guide/README.md), [building it](guide/install.md) and [a tour of the window](guide/tour.md)
+- [What it is](guide/README.md), [getting it](guide/install.md) and [a tour of the window](guide/tour.md)
 - [Walkthroughs](walkthroughs/README.md), on a practice site with faults to find
 - [Privacy](privacy.md)
 

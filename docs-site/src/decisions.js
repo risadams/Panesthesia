@@ -4,7 +4,7 @@
 // scripts/internals.mjs adds these to the pages it makes, and fails the build if one is missing here.
 const pages = {
   agent: 'An agent in the panes',
-  install: 'Building it',
+  install: 'Getting it',
   limits: "What it doesn't do",
   'moving-together': 'Moving together',
   options: 'Options',
