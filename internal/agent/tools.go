@@ -241,6 +241,23 @@ func called(pane panes.Pane) string {
 			parts = append(parts, wish.name)
 		}
 	}
+	if pane.Session != "" {
+		parts = append(parts, "a sign-in of its own")
+	}
+	if pane.Own != "" {
+		parts = append(parts, "a site of its own")
+	}
+	for what, taken := range map[string]int{"notch": pane.Notch, "browser's bars": pane.Bars} {
+		if taken > 0 {
+			parts = append(parts, fmt.Sprintf("%s of %d", what, taken))
+		}
+	}
+	if pane.Network != "" {
+		parts = append(parts, map[string]string{"fair": "fair network", "slow": "slow network", "slower": "very slow network", "none": "no network"}[pane.Network])
+	}
+	if pane.Slowed > 1 {
+		parts = append(parts, fmt.Sprintf("processor %d times slower", pane.Slowed))
+	}
 	for _, where := range []string{pane.Language, pane.Zone} {
 		if where != "" {
 			parts = append(parts, where)
