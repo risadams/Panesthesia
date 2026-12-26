@@ -822,6 +822,16 @@ export interface Pane {
     "rtl"?: boolean;
 
     /**
+     * The site that it keeps to while the others go elsewhere, as it was typed.
+     */
+    "own"?: string;
+
+    /**
+     * Whether it stays at that address, and doesn't go to the same page there.
+     */
+    "stays"?: boolean;
+
+    /**
      * What a phone takes of the page, in the page's pixels.
      * At the top, or at both sides when it is wider than it is high.
      */

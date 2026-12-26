@@ -6,6 +6,7 @@
   import { Service as Panes, type Ask, type Changed, type Element, type Keyboard, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Set as Saved, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
+  import { strayed } from './lib/own'
   import { reason } from './lib/reason'
   import AddMenu from './lib/AddMenu.svelte'
   import Agent from './lib/Agent.svelte'
@@ -51,7 +52,13 @@
   // Where the panes are, and which of them was used last. The address is that one's.
   let places = $state<Record<number, Place>>({})
   let used = $state<number>()
-  const place = $derived<Place | undefined>(places[used ?? 0] ?? places[panes.find(({ id }) => places[id])?.id ?? 0])
+  // One with a site of its own doesn't say where the others are.
+  const place = $derived.by<Place | undefined>(() => {
+    if (focus && places[focus]) return places[focus]
+    const known = panes.filter(({ id }) => places[id])
+    const common = known.some(({ own }) => !own) ? known.filter(({ own }) => !own) : known
+    return places[(common.find(({ id }) => id === used) ?? common[0])?.id ?? 0]
+  })
   let field = $state<HTMLInputElement>()
   // Nothing takes away what is being typed. Once it is asked for, it stays until the pane goes there.
   let entry = $state<'none' | 'typing' | 'asked'>('none')
@@ -97,10 +104,8 @@
 
   /** Where a pane is, if that isn't where the address says. */
   function elsewhere(id: number) {
-    const page = (address: string) => address.split('#')[0]
-    const own = places[id]?.address
-    if (!own || !place?.address || page(own) === page(place.address)) return ''
-    return own.replace(/^https?:\/\//, '')
+    const pane = panes.find((pane) => pane.id === id)
+    return pane && !(place && panes.find((pane) => pane.id === place.pane)?.own) ? strayed(pane, places[id]?.address, place?.address) : ''
   }
 
   let stopped = $state(false)

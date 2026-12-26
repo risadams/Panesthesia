@@ -1,6 +1,7 @@
 package panes
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -84,7 +85,7 @@ func (s *Service) put(ctx context.Context, pane Pane, at int, address string) (P
 		return Pane{}, fmt.Errorf("opening a pane: %w", err)
 	}
 	if address == "" {
-		address = s.common()
+		address = pane.where(s.common())
 	}
 	s.styles.share(pane.ID, s.ids(), Site(address))
 	s.mu.Lock()
@@ -234,13 +235,17 @@ func (s *Service) leaveBehind(pages map[int]*page, was focus) {
 	moved := now != "" && now != was.from && now != was.before
 	s.mu.Lock()
 	reloaded := s.focus.reloaded
+	panes := map[int]Pane{}
+	for _, pane := range s.panes {
+		panes[pane.ID] = pane
+	}
 	s.mu.Unlock()
 	for id, page := range pages {
 		if !page.asleep.Load() || !s.sync.synced(id) {
 			continue
 		}
 		if moved {
-			page.missed.address = now
+			page.missed.address = cmp.Or(panes[id].after(panes[was.id], now, page.where.address()), page.missed.address)
 		}
 		page.missed.reload = page.missed.reload || reloaded
 	}
@@ -329,6 +334,7 @@ func (p *page) measure(ctx context.Context, pane Pane) error {
 
 // common returns the address that a new pane goes to: that of the pane used last, or else of the
 // first that has one.
+// One with a site of its own is asked last.
 func (s *Service) common() string {
 	s.sync.mu.Lock()
 	leader := s.sync.leader
@@ -338,15 +344,24 @@ func (s *Service) common() string {
 	if s.focus.id != 0 {
 		leader = s.focus.id
 	}
-	if page := s.pages[leader]; page != nil && page.where.address() != "" {
-		return page.where.address()
-	}
+	found, own := "", ""
 	for _, pane := range s.panes {
-		if page := s.pages[pane.ID]; page != nil && page.where.address() != "" {
-			return page.where.address()
+		page := s.pages[pane.ID]
+		if page == nil {
+			continue
+		}
+		at := page.where.address()
+		switch {
+		case at == "":
+		case pane.Own != "":
+			own = cmp.Or(own, at)
+		case pane.ID == leader:
+			return at
+		default:
+			found = cmp.Or(found, at)
 		}
 	}
-	return ""
+	return cmp.Or(found, own)
 }
 
 func (s *Service) ids() []int {

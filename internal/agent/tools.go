@@ -241,6 +241,9 @@ func called(pane panes.Pane) string {
 			parts = append(parts, wish.name)
 		}
 	}
+	if pane.Own != "" {
+		parts = append(parts, "a site of its own")
+	}
 	for what, taken := range map[string]int{"notch": pane.Notch, "browser's bars": pane.Bars} {
 		if taken > 0 {
 			parts = append(parts, fmt.Sprintf("%s of %d", what, taken))

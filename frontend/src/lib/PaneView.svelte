@@ -9,6 +9,7 @@
   import PaneSettings from './PaneSettings.svelte'
   import Marks from './Marks.svelte'
   import Outline from './Outline.svelte'
+  import { siteOf } from './own'
   import Ruler from './Ruler.svelte'
   import Taken from './Taken.svelte'
 
@@ -113,6 +114,7 @@
     <figcaption>
       <strong title={name}>{name}</strong>
       {#if !name.startsWith(String(pane.width))}<span class="number">{pane.width}</span>{/if}
+      {#if pane.own}<span class="own" title={pane.stays ? `It stays at ${pane.own}` : `The same page at ${siteOf(pane.own)}`}>{siteOf(pane.own)}</span>{/if}
       <span class="tools">
         {#if pixels.width / density >= 240}
           <button
@@ -200,6 +202,12 @@
     height: 24px;
     margin-block-end: 4px;
     white-space: nowrap;
+  }
+
+  .own {
+    overflow: hidden;
+    color: var(--teal);
+    text-overflow: ellipsis;
   }
 
   strong {
