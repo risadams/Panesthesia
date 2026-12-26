@@ -1,16 +1,37 @@
 <!-- How a link to the page looks where it is shared, and what the page says for that. -->
+<script module lang="ts">
+  const PARTS = {
+    link: { name: 'Link', about: 'How a link to this page looks, as far as is known. Each place decides for itself' },
+    data: { name: 'Search and install', about: 'What search engines read, and what installs the site as an app' },
+    pictures: { name: 'Pictures', about: 'To show somebody what you see' },
+  }
+  export type Part = keyof typeof PARTS
+</script>
+
 <script lang="ts">
   import { Clipboard } from '@wailsio/runtime'
   import { untrack } from 'svelte'
-  import { Service as Panes, type Found, type Head, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Described as Told, type Found, type Head, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import Bench from './Bench.svelte'
+  import Described from './Described.svelte'
   import { newestOnly } from './input'
+  import Pictures from './Pictures.svelte'
   import { own, PLACES, ROOM, rows, toAdd, wordsIn } from './share'
   import { isDark } from './theme.svelte'
 
   interface Props {
     /** The pane whose page it is, if there is one. */
     pane?: Pane
+    /** Which part of it shows. */
+    part: Part
+    turn: (part: Part) => void
+    /** What is picked, if it shows in that pane. */
+    element?: string
+    /** Copies what is in sight, or the picked element, or opens it to be drawn on. */
+    copy: (element: boolean) => void
+    mark: (element: boolean) => void
+    recording: boolean
+    record: (id?: number) => void
     /** Where that is. */
     at: string
     loading: boolean
@@ -18,11 +39,13 @@
     picturing: boolean
     /** Saves a picture of a pane's whole page, or of every pane's. */
     picture: (id?: number) => void
+    /** Opens an address in every pane. */
+    visit: (address: string) => void
     attempt: (work: Promise<unknown>) => void
     close: () => void
   }
 
-  const { pane, at, loading, picturing, picture, attempt, close }: Props = $props()
+  const { pane, part, turn, element, copy: copyShot, mark, recording, record, at, loading, picturing, picture, visit, attempt, close }: Props = $props()
 
   const id = $derived(pane?.id)
   let head = $state.raw<Head>()
@@ -66,6 +89,18 @@
     behind({ of: id, picture: named })
   })
 
+  let described = $state.raw<Told>()
+  const describe = newestOnly(async (of: number) => {
+    const got = await Panes.Described(of).catch(() => undefined)
+    if (of === id) described = got
+  })
+  const rest = $derived(head?.rest)
+  $effect(() => {
+    if (part !== 'data' || !id || rest === undefined || !address || loading) return
+    described = undefined
+    describe(id)
+  })
+
   const drawn = $derived(found?.picture.number ? `/frames?card=${found.picture.number}` : '')
   let night = $state(isDark())
 
@@ -78,20 +113,24 @@
   const room = (text: string, most: number) => `${text.length} of about ${most}`
 </script>
 
-<Bench title="Share" about="How a link to this page looks, as far as is known. Each place decides for itself" {close}>
+<Bench title="Share" about={PARTS[part].about} {close}>
   {#snippet controls()}
-    <span id="whole">Save the whole page</span>
-    <div class="group" role="group" aria-labelledby="whole">
-      <button disabled={!head || picturing} onclick={() => picture(id)}>{pane?.width ?? 'One pane'}</button>
-      <button disabled={!head || picturing} onclick={() => picture()}>Every pane</button>
+    <div class="group" role="group" aria-label="Share shows">
+      {#each Object.entries(PARTS) as [one, { name }] (one)}<button aria-pressed={part === one} onclick={() => turn(one as Part)}>{name}</button>{/each}
     </div>
-    <div class="group" role="group" aria-label="Previews">
-      <button aria-pressed={!night} onclick={() => (night = false)}>Light</button>
-      <button aria-pressed={night} onclick={() => (night = true)}>Dark</button>
-    </div>
+    {#if part === 'link'}
+      <div class="group" role="group" aria-label="Previews">
+        <button aria-pressed={!night} onclick={() => (night = false)}>Light</button>
+        <button aria-pressed={night} onclick={() => (night = true)}>Dark</button>
+      </div>
+    {/if}
   {/snippet}
   {#if !head}
     <p class="empty">{loading ? 'The page is loading.' : 'No page is open in this pane.'}</p>
+  {:else if part === 'data'}
+    <Described {described} title={head.title} {visit} />
+  {:else if part === 'pictures' && pane}
+    <Pictures {pane} {element} {picturing} {picture} copy={copyShot} {mark} {recording} {record} />
   {:else}
     <div class="sides">
       <section class="page" aria-label="What the page says">

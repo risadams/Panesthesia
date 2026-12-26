@@ -1,7 +1,7 @@
 <!-- What someone chooses for the app itself. Each choice counts as it is made. -->
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { Service as Panes, type Options, type Set as Saved } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Header, type Options, type Set as Saved } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import Icon from './Icon.svelte'
   import { reason } from './reason'
   import { theme, useTheme, type Theme } from './theme.svelte'
@@ -10,10 +10,12 @@
     options: Options
     changed: (options: Options) => void
     sets: Saved[]
+    /** The open page, whose site is the likeliest to want a header. */
+    address: string
     close: () => void
   }
 
-  const { options, changed, sets, close }: Props = $props()
+  const { options, changed, sets, address, close }: Props = $props()
 
   // What the panes were drawn by when this opened is what they are drawn by until the next launch.
   const before = untrack(() => options.browser)
@@ -41,6 +43,29 @@
   async function add(event: SubmitEvent) {
     event.preventDefault()
     if (await choose({ devices: [...devices, { name, width, height, touch }] })) name = ''
+  }
+
+  let headers = $state.raw<Header[]>([])
+  void Panes.Headers().then((all) => (headers = all ?? []))
+  const fresh = () => ({ site: untrack(() => (URL.canParse(address) ? new URL(address).host : '')), name: '', value: '', keep: false })
+  let header = $state(fresh())
+  let refused = $state('')
+
+  async function sending(change: Promise<Header[] | null>) {
+    refused = ''
+    try {
+      headers = (await change) ?? []
+      return true
+    } catch (error) {
+      refused = reason(error)
+      return false
+    }
+  }
+
+  async function send(event: SubmitEvent) {
+    event.preventDefault()
+    const { value, ...rest } = header
+    if (await sending(Panes.SendHeader(rest, value))) header = fresh()
   }
 
   // A list's value for a set begins with "set ", because a set can have any name.
@@ -124,6 +149,31 @@
       </form>
     </section>
     {#if problem}<p class="wrong" role="alert">{problem}</p>{/if}
+
+    <section aria-labelledby="headers">
+      <h3 id="headers">Headers for a site</h3>
+      <p class="note">Every pane sends them to that site, and to no other that its pages load from. A value isn't shown again, and an agent never gets it.</p>
+      {#if headers.length > 0}
+        <ul>
+          {#each headers as one (`${one.site} ${one.name}`)}
+            <li>
+              <strong>{one.name}</strong>
+              <span class="number">{one.site.replace('https://', '')}{one.keep ? ', kept' : ''}</span>
+              <button class="icon small" aria-label="Stop sending {one.name}" title="Stop sending" onclick={() => void sending(Panes.StopHeader(one))}><Icon name="close" size={14} /></button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <form class="add" onsubmit={send}>
+        <input class="name" aria-label="Site" placeholder="staging.example.com" autocomplete="off" spellcheck="false" required bind:value={header.site} />
+        <input class="name" aria-label="Header" placeholder="Header" maxlength="100" autocomplete="off" spellcheck="false" required bind:value={header.name} />
+        <input class="name" aria-label="Value" placeholder="Value" type="password" maxlength="8000" autocomplete="off" required bind:value={header.value} />
+        <label class="check"><input type="checkbox" aria-describedby="kept" bind:checked={header.keep} /> Keep after closing</label>
+        <button>Send it</button>
+      </form>
+      <p id="kept" class="note">One that is kept is written as it is, readable, to <code>headers.json</code> in Panesthesia's folder on this computer.</p>
+      {#if refused}<p class="wrong" role="alert">{refused}</p>{/if}
+    </section>
   </div>
 </dialog>
 

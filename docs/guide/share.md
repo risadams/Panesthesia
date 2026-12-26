@@ -17,8 +17,41 @@ The page's picture and `robots.txt` are fetched as a stranger would, without you
 
 Each place decides for itself how a link looks, and can change that at any time. Treat the previews as close, not exact.
 
+## Search and install
+
+**Search and install**, at the top of the panel, shows what else a page says about itself.
+
+- **Structured data** lists the page's JSON-LD and microdata. Each piece has what it is, whether it can be read, and what it lacks to be shown in a form of its own in search results.
+- **Manifest** has what a system needs to install the site as an app, and what's wrong with it. Every icon is fetched, to see that it's there and as large as the manifest says. It also has what keeps your Chrome or Edge from installing the site, in the browser's own judgement.
+
+Under **Manifest** you see the icon and the name as an iPhone, Android and a desktop show them, and what Android shows while the app opens. An iPhone takes the page's `apple-touch-icon`. Android cuts a `maskable` icon to a shape, and puts any other on white. The shapes are close, not exact, because every phone maker has its own. To see the page itself that way, make a pane [an installed app](devices.md#as-an-installed-app).
+
+What each kind needs comes from what Google writes about its own results. Having all of it doesn't promise that a page is shown that way.
+
+## Pictures to show somebody
+
+**Pictures**, at the top of the panel, copies what a pane shows to your clipboard, or all of the element that you picked in Build. It's as sharp as your screen.
+
+**Mark it first** opens the picture for you to draw on. Then you copy or save it.
+
+- **Arrow** and **Box** point something out.
+- **Words** say what's wrong with it.
+- **Blur** covers what others shouldn't read. What was there can't be had back from the picture.
+
+You can do all of it from the keyboard: Enter adds one in the middle, the arrows move it, and Shift with the arrows sizes it.
+
 ## Pictures of whole pages
 
-**Save the whole page** saves a PNG of the page from top to bottom, for one pane or for all of them. The pages stay where they are.
+**Save the whole page**, under **Pictures**, saves a PNG of the page from top to bottom, for one pane or for all of them. The pages stay where they are.
 
-These are the only files the app writes where you choose. A very long page is cut off, and the app tells you when it is.
+A very long page is cut off, and the app tells you when it is.
+
+## Record the panes
+
+A menu that opens badly can't be shown in a picture. **Record**, under **Pictures**, makes a film of one pane or of all of them side by side.
+
+The strip at the bottom says that it's recording, and for how long. Press it to end, and choose where the film goes. If you choose nowhere, the strip keeps the film for you until you save it or throw it away. A recording ends by itself after ten minutes.
+
+It's an MP4 where your browser can make one, and a WebM where it can't. There's no sound in it, and it doesn't show the pointer. A film shows whatever the pages do, so look at it before you send it to somebody.
+
+Pictures and films are the only files the app writes where you choose.
