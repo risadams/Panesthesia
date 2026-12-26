@@ -276,6 +276,16 @@ func (s *Service) Go(ctx context.Context, where string) error {
 	return failed
 }
 
+// Revive loads the page of one pane again, and leaves the others as they are. It is for one that has
+// crashed.
+func (s *Service) Revive(ctx context.Context, id int) error {
+	page, err := s.page(id)
+	if err != nil {
+		return err
+	}
+	return page.travel(ctx, "reload")
+}
+
 // Turn opens the address of another tab, as Open does. There is nothing to go back to after that: where
 // the panes have been belongs to the tab that was left.
 func (s *Service) Turn(ctx context.Context, to string) (string, error) {

@@ -72,6 +72,9 @@ test('a certificate that nobody trusts is asked about, and Enter alone trusts no
   await say(page, 'questioned', doubted)
   const dialog = page.getByRole('dialog', { name: 'Trust localhost:8443?' })
   await expect(dialog).toContainText('as is usual for one that was made for testing')
+  // Neither answer stands out.
+  const looks = (name: string) => dialog.getByRole('button', { name }).evaluate((button) => getComputedStyle(button).backgroundColor)
+  expect(await looks('Trust it')).toBe(await looks("Don't"))
   await page.keyboard.press('Enter')
   await expect.poll(given).toEqual([[7, { ok: false, text: '', password: '' }]])
   await say(page, 'questioned', { ...doubted, id: 8, message: 'ERR_CERT_WEAK_KEY' })

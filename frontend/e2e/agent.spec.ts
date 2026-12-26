@@ -119,6 +119,8 @@ test('a site is only allowed by pressing the button for it', async ({ page, open
     },
   })
   const asks = page.getByRole('alert')
+  // It can come up under the pointer, so a press at once is not an answer.
+  await expect(asks.getByRole('button', { name: 'Allow', exact: true })).toBeDisabled()
   await expect(asks).toContainText('Claude Code wants to look at https://example.com')
   // Whoever is typing when it appears doesn't answer it by accident.
   await expect(page.getByLabel('Address')).toBeFocused()

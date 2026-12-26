@@ -39,7 +39,7 @@ test('a link to another site opens only if it may', async ({ page, open }) => {
       return yes ? address : ''
     },
   })
-  const asked = page.getByRole('alert').filter({ hasText: 'A link wants to open shop.example' })
+  const asked = page.getByRole('alert').filter({ hasText: 'Open shop.example?' })
   await expect(asked).toContainText('https://shop.example/menu')
   await asked.getByRole('button', { name: "Don't open it" }).click()
   await expect(asked).toHaveCount(0)

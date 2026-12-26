@@ -50,7 +50,7 @@ A very long page is cut off, and the app tells you when it is.
 
 A menu that opens badly can't be shown in a picture. **Record**, under **Pictures**, makes a film of one pane or of all of them side by side.
 
-The strip at the bottom says that it's recording, and for how long. Press it to end, and choose where the film goes. If you choose nowhere, the strip keeps the film for you until you save it or throw it away. A recording ends by itself after ten minutes.
+A line above the panes says that it's recording, and for how long. Press **Stop** there, and choose where the film goes. If you choose nowhere, the line keeps the film for you until you save it or throw it away. A recording ends by itself after ten minutes.
 
 It's an MP4 where your browser can make one, and a WebM where it can't. There's no sound in it, and it doesn't show the pointer. A film shows whatever the pages do, so look at it before you send it to somebody.
 
