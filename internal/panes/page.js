@@ -935,6 +935,7 @@
 
   function read(selector, room) {
     const root = document.documentElement
+    if (!root) return { problem: 'early' } // The page has only just begun.
     const scroller = document.scrollingElement ?? root
     let from = document.body ? [document.body] : []
     if (selector) {
