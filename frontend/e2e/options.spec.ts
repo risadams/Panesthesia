@@ -37,7 +37,7 @@ test('the window has a theme, and is light, dark or as the computer is', async (
   await open(answers)
   const root = page.locator('html')
   const look = page.getByRole('dialog', { name: 'Look' })
-  await page.getByRole('button', { name: 'Look' }).click()
+  await page.getByRole('button', { name: 'Look' }).press('Enter') // WebKit gives a button that is clicked no focus to come back to.
   await expect(look.getByRole('button', { name: /^Ink/ })).toBeFocused()
   await look.getByRole('button', { name: 'Dark' }).click()
   await expect(root).toHaveAttribute('data-theme', 'dark')
