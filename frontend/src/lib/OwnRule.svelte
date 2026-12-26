@@ -62,7 +62,7 @@
   label {
     display: grid;
     gap: 2px;
-    font-size: 14px;
+    font-size: var(--small);
   }
 
   input:not([type='checkbox']) {

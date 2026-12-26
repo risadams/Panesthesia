@@ -131,8 +131,8 @@
     margin: 0;
     padding: 10px;
     overflow: auto;
-    border: 1px solid var(--edge);
-    border-radius: 4px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner);
     background: var(--paper);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -156,7 +156,7 @@
   small {
     display: block;
     color: var(--quiet);
-    font-size: 14px;
+    font-size: var(--small);
   }
 
   ol {

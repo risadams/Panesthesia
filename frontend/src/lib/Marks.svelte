@@ -34,13 +34,13 @@
   path {
     fill: none;
     opacity: 0.6;
-    stroke: var(--teal);
+    stroke: var(--still);
     stroke-width: 1px;
     vector-effect: non-scaling-stroke;
   }
 
   .mark {
-    --mark: var(--teal);
+    --mark: var(--still);
     position: absolute;
     box-sizing: border-box;
     outline: 2px solid var(--mark);

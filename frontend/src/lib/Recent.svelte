@@ -35,15 +35,15 @@
     inset-block-start: calc(100% + 4px);
     inset-inline: -1px;
     padding: 6px;
-    border: 1px solid var(--edge);
-    border-radius: 6px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner-large);
     background: var(--paper);
   }
 
   [role='option'] {
     padding: 6px 12px;
     overflow: hidden;
-    border-radius: 4px;
+    border-radius: var(--corner);
     font: 400 14px/20px var(--code);
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -60,7 +60,7 @@
     margin: 0;
     padding: 6px 12px 2px;
     color: var(--quiet);
-    font-size: 14px;
+    font-size: var(--small);
     line-height: 20px;
   }
 

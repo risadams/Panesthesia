@@ -78,8 +78,8 @@
     width: min(560px, calc(100% - 48px));
     margin: 72px auto auto;
     padding: 0;
-    border: 1px solid var(--edge);
-    border-radius: 6px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner-large);
     background: var(--paper);
     color: var(--ink);
   }
@@ -110,7 +110,7 @@
     justify-content: space-between;
     gap: 16px;
     padding: 6px 12px;
-    border-radius: 4px;
+    border-radius: var(--corner);
     cursor: pointer;
   }
 

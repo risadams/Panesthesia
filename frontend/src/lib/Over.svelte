@@ -87,7 +87,7 @@
   span {
     display: block;
     color: var(--quiet);
-    font-size: 14px;
+    font-size: var(--small);
     line-height: 20px;
   }
 

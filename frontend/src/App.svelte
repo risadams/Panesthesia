@@ -30,6 +30,7 @@
   import { newestOnly } from './lib/input'
   import { countOf, POSES } from './lib/inspect'
   import Inspector from './lib/Inspector.svelte'
+  import LookMenu from './lib/Look.svelte'
   import Marker from './lib/Marker.svelte'
   import { copyPicture, takeShot } from './lib/marking'
   import Network from './lib/Network.svelte'
@@ -51,7 +52,7 @@
   import Questions from './lib/Questions.svelte'
   import { added, called, closed, moved, MOST as MOST_TABS, recall as recallTabs, remember as rememberTabs, type Tabs as Opened } from './lib/tabs'
   import { onMac, shortcut } from './lib/shortcuts'
-  import { flipTheme, isDark } from './lib/theme.svelte'
+  import { flipTheme, isDark, look as worn, LOOKS, useLook } from './lib/theme.svelte'
 
   const version = About.Version()
 
@@ -1068,6 +1069,7 @@
   // What was chosen for the app itself.
   let options = $state.raw<Options>()
   let optioning = $state(false)
+  let looking = $state(false)
   $effect(() => void (mine.devices = options?.devices ?? []))
   /** Finds out what was chosen. The name of a set that the app starts with goes along with it. */
   async function choices() {
@@ -1222,6 +1224,7 @@
     all.push({ name: bare ? 'Show the tools' : 'Hide the tools', at: mac ? '⇧⌘H' : 'Ctrl Shift H', words: 'only panes present full clean chrome toolbar rail', go: () => (bare = !bare) })
     all.push({ name: above ? 'Let other windows cover this one' : 'Keep the window on top', words: 'always above pin float', go: () => attempt(rise()) })
     all.push({ name: isDark() ? 'Light window' : 'Dark window', words: 'theme night', go: flipTheme })
+    for (const { id, name } of LOOKS) if (id !== worn()) all.push({ name: `Look: ${name}`, words: 'theme colours font appearance', go: () => useLook(id) })
     return all
   })
 
@@ -1424,7 +1427,7 @@
       {/if}
     </form>
     <button aria-haspopup="dialog" onclick={() => (finding = true)}>Find a tool <kbd>{command}K</kbd></button>
-    <button class="icon" aria-label={isDark() ? 'Use the light window' : 'Use the dark window'} title={isDark() ? 'Light window' : 'Dark window'} onclick={flipTheme}>
+    <button class="icon" aria-label="Look" title="Look" aria-haspopup="dialog" aria-expanded={looking} onclick={() => (looking = !looking)}>
       <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8" />
         <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
@@ -1437,6 +1440,7 @@
 
   {#if optioning && options}<OptionsDialog {options} {sets} {address} changed={(now) => (options = now)} close={() => (optioning = false)} />{/if}
   {#if marking}<Marker {...marking} {say} close={() => (marking = undefined)} />{/if}
+  {#if looking}<LookMenu close={() => (looking = false)} />{/if}
   {#if finding}<FindTool {tools} close={() => (finding = false)} />{/if}
 
   {#if bare}<button class="back" onclick={() => (bare = false)}>Show the tools <kbd>{mac ? '⇧⌘H' : 'Ctrl Shift H'}</kbd></button>{/if}
@@ -1830,8 +1834,8 @@
     gap: 4px;
     align-items: center;
     padding-block: 8px;
-    background: #14100e;
-    color: #a89e8f;
+    background: var(--rail);
+    color: var(--rail-quiet);
   }
 
   .mark {
@@ -1848,17 +1852,17 @@
     border: 0;
     background: none;
     color: inherit;
-    font-size: 14px;
+    font-size: var(--small);
     line-height: 18px;
   }
 
   nav button:hover,
   nav button[aria-pressed='true'] {
-    color: #f4ecdd;
+    color: var(--rail-ink);
   }
 
   nav button[aria-pressed='true'] {
-    background: #2e2521;
+    background: var(--rail-on);
   }
 
   nav button[aria-pressed='true']::before {
@@ -1867,12 +1871,12 @@
     inset-inline-start: -2px;
     width: 4px;
     border-radius: 2px;
-    background: #e24a8a;
+    background: var(--rail-accent);
     content: '';
   }
 
   nav button:focus-visible {
-    outline-color: #e24a8a;
+    outline-color: var(--rail-accent);
     outline-offset: -2px;
   }
 
@@ -1883,7 +1887,7 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: #e24a8a;
+    background: var(--rail-accent);
   }
 
   nav .count {
@@ -1894,7 +1898,7 @@
     height: 16px;
     padding-inline: 4px;
     border-radius: 8px;
-    color: #14100e;
+    color: var(--rail);
     font: 400 12px/16px var(--code);
   }
 
@@ -1921,14 +1925,14 @@
     min-width: 0;
     height: 36px;
     padding-inline: 2px;
-    border: 1px solid var(--edge);
-    border-radius: 4px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner);
     background: var(--paper);
   }
 
   form:focus-within {
-    border-color: var(--rose);
-    outline: 1px solid var(--rose);
+    border-color: var(--accent);
+    outline: 1px solid var(--accent);
   }
 
   form .icon {
@@ -2005,7 +2009,7 @@
     padding-inline-end: 4px;
     border: 1px solid transparent;
     border-block-end: 0;
-    border-radius: 6px 6px 0 0;
+    border-radius: var(--corner-large) var(--corner-large) 0 0;
   }
 
   .tabs .on {
@@ -2081,7 +2085,7 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    background: radial-gradient(light-dark(#1a5b6e33, #5ba3b833) 1px, transparent 1.4px) 0 0 / 20px 20px;
+    background: radial-gradient(color-mix(in srgb, var(--still) 20%, transparent) 1px, transparent 1.4px) 0 0 / 20px 20px;
   }
 
   main:not(.focused) .panes {
@@ -2136,7 +2140,7 @@
     padding-inline: 12px 16px;
     overflow: hidden;
     background: var(--deep);
-    font-size: 14px;
+    font-size: var(--small);
     white-space: nowrap;
   }
 
@@ -2145,7 +2149,7 @@
     padding: 0 8px;
     border: 0;
     background: none;
-    font-size: 14px;
+    font-size: var(--small);
   }
 
   footer button:hover {

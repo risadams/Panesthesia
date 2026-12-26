@@ -257,7 +257,7 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    border: 1px solid var(--edge);
+    border: var(--stroke) solid var(--edge);
     background: var(--deep);
   }
 
@@ -291,7 +291,7 @@
     inset-block: 0;
     width: 2px;
     margin-inline-start: -1px;
-    background: var(--rose);
+    background: var(--accent);
     pointer-events: none;
   }
 

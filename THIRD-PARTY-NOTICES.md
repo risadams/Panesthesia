@@ -36,7 +36,9 @@ The npm packages whose code is in the page that the app shows. Vite builds the p
 
 | Package | Licence | Copyright |
 | --- | --- | --- |
+| [@fontsource-variable/atkinson-hyperlegible-next](https://github.com/googlefonts/atkinson-hyperlegible-next) | OFL-1.1 | Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next) |
 | [@fontsource-variable/fraunces](https://github.com/undercasetype/Fraunces) | OFL-1.1 | Copyright 2020 The Fraunces Project Authors (github.com/undercasetype/Fraunces) |
+| [@fontsource-variable/inter](https://github.com/rsms/inter) | OFL-1.1 | Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) |
 | [@fontsource-variable/jetbrains-mono](https://github.com/JetBrains/JetBrainsMono) | OFL-1.1 | Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) |
 | [@wailsio/runtime](https://github.com/wailsapp/wails) | MIT | Copyright (c) 2018-Present Lea Anthony |
 | [svelte](https://github.com/sveltejs/svelte) | MIT | Copyright (c) 2016-2026 Svelte Contributors |
@@ -166,7 +168,7 @@ This is Panesthesia's own licence too. Its words are in [LICENSE](LICENSE).
 
 ### OFL-1.1
 
-The fonts in the page: Fraunces and JetBrains Mono, each with its copyright line above.
+The fonts in the page: Atkinson Hyperlegible Next, Fraunces, Inter and JetBrains Mono, each with its copyright line above.
 
 ```text
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

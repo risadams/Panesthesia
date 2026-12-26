@@ -36,14 +36,14 @@ Rose moves, teal holds still, and the rest is paper and ink.
 | Deep paper | `#ede3cf` | `#2a211c` | The strip at the bottom, and what the pointer is on |
 | Line | `#d8c9ad` | `#3a2d26` | Lines between parts of the window |
 | Ink | `#1a1614` | `#f4ecdd` | Text |
-| Quiet ink | `#6b625a` | `#a89e8f` | Sizes, times and labels |
+| Quiet ink | `#625950` | `#a89e8f` | Sizes, times and labels |
 | Edge | `#7d6e54` | `#8c7f6d` | Outlines of panes and controls |
 | Plum | `#6b3a6e` | `#b183b5` | Selectors, and code in a line |
-| Good | `#437139` | `#7fae6a` | "Fits at 390" |
-| Waiting | `#8a5c00` | `#d9a13f` | "Still loading" |
+| Good | `#38602f` | `#7fae6a` | "Fits at 390" |
+| Waiting | `#7a5100` | `#d9a13f` | "Still loading" |
 | Wrong | `#8f0044` | `#e8659a` | "Scrolls sideways" |
 
-Text colours hold 4.5:1 on paper, and edges hold 3:1. Good, waiting and wrong always come with words. Never tint the page inside a pane: it isn't ours.
+Text colours hold 4.5:1 on all three papers, and edges hold 3:1. Good, waiting and wrong always come with words. Never tint the page inside a pane: it isn't ours.
 
 ## Type
 
@@ -57,7 +57,22 @@ Text colours hold 4.5:1 on paper, and edges hold 3:1. Good, waiting and wrong al
 | JetBrains Mono 400 | Sizes and times | 12, and nothing goes smaller |
 | Caveat 600 | Notes in docs and announcements, never in the app | 24 and up |
 
-Both app faces have to ship inside it, because nothing may be fetched while it runs.
+Every app face has to ship inside it, because nothing may be fetched while it runs.
+
+## Themes
+
+The window has the four themes of Git Revenge, each light and dark. Everything above is Ink, which is the one it starts with.
+
+| Theme | Accent, light and dark | Still, light and dark | Face |
+|---|---|---|---|
+| Ink | `#cb0162`, `#e24a8a` | `#1a5b6e`, `#5ba3b8` | Fraunces |
+| Corporate | `#2c5a85`, `#7ea6cf` | `#3a6762`, `#7fb3a8` | Inter |
+| Phosphor | `#1e6e38`, `#5ee08a` | `#6f4a00`, `#e6b450` | JetBrains Mono |
+| High Contrast | `#0b3ea8`, `#ffd23f` | `#00594f`, `#5ee6d0` | Atkinson Hyperlegible Next |
+
+- **A theme may change** every colour, the face, the sizes of text, the corners, and how wide the outlines are. [`style.css`](../frontend/src/style.css) has it all, by what each is for: the accent moves, and the still colour holds still.
+- **It never changes** the mark, the words, where anything is, the square corners of a pane, or the page inside one.
+- **High Contrast** holds 7:1, and outlines what is pressed. The others hold 4.5:1. A test reads every colour.
 
 ## Panes and controls
 

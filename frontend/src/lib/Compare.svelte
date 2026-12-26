@@ -212,7 +212,7 @@
   .fields span {
     display: block;
     color: var(--quiet);
-    font-size: 14px;
+    font-size: var(--small);
   }
 
   .fields input {
@@ -233,15 +233,15 @@
     place-items: center;
     height: 34px;
     padding: 0 12px;
-    border: 1px solid var(--edge);
-    border-radius: 4px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner);
     font-weight: 500;
   }
 
   .file.main {
-    border-color: var(--rose);
-    background: var(--rose);
-    color: var(--on-rose);
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   .file input {
@@ -253,7 +253,7 @@
   }
 
   .file:focus-within {
-    outline: 2px solid var(--rose);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 

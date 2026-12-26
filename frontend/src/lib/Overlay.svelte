@@ -59,19 +59,19 @@
   .column {
     position: absolute;
     inset-block: 0;
-    background: var(--teal);
+    background: var(--still);
     opacity: 0.2;
   }
 
   .guide {
     position: absolute;
     inset-inline: 0;
-    border-block-start: 1px solid var(--rose);
+    border-block-start: 1px solid var(--accent);
   }
 
   .guide.down {
     inset: 0 auto;
     border-block-start: 0;
-    border-inline-start: 1px solid var(--rose);
+    border-inline-start: 1px solid var(--accent);
   }
 </style>

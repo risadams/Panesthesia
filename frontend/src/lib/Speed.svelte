@@ -117,13 +117,13 @@
   }
 
   tbody th {
-    font: 500 15px/20px var(--reading);
+    font: 500 var(--text)/20px var(--reading);
   }
 
   small {
     margin-inline-start: 12px;
     color: var(--quiet);
-    font-size: 14px;
+    font-size: var(--small);
     font-weight: 400;
   }
 

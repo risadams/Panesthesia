@@ -139,7 +139,7 @@
     inset-block-start: 0;
     background: var(--paper);
     color: var(--quiet);
-    font: 500 14px/20px var(--reading);
+    font: 500 var(--small)/20px var(--reading);
   }
 
   th,
@@ -175,7 +175,7 @@
     display: block;
     min-width: 2px;
     height: 8px;
-    background: var(--teal);
+    background: var(--still);
   }
 
   .wrong .answer,

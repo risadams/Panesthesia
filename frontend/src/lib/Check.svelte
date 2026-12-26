@@ -264,7 +264,7 @@
     width: 14px;
     height: 14px;
     margin-inline-start: 6px;
-    border: 1px solid var(--edge);
+    border: var(--stroke) solid var(--edge);
     vertical-align: -2px;
   }
 
@@ -315,7 +315,7 @@
 
   h3 {
     margin: 0 0 4px;
-    font: 500 16px/24px var(--reading);
+    font: 500 var(--large)/24px var(--reading);
   }
 
   .top {
@@ -395,7 +395,7 @@
     gap: 12px;
     align-items: baseline;
     color: var(--quiet);
-    font-size: 14px;
+    font-size: var(--small);
     line-height: 20px;
   }
 
@@ -415,7 +415,7 @@
 
   .in span {
     color: var(--quiet);
-    font-size: 14px;
+    font-size: var(--small);
   }
 
   .width {

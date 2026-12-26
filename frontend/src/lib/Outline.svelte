@@ -30,7 +30,7 @@
   .outline {
     position: absolute;
     box-sizing: border-box;
-    outline: 2px solid var(--teal);
+    outline: 2px solid var(--still);
     pointer-events: none;
   }
 
@@ -48,7 +48,7 @@
 
   .padding {
     border-color: var(--good);
-    background: var(--teal);
+    background: var(--still);
     background-clip: content-box;
   }
 
@@ -57,7 +57,7 @@
     inset-block-end: 100%;
     inset-inline-start: -2px;
     padding-inline: 6px;
-    background: var(--teal);
+    background: var(--still);
     color: var(--paper);
     font: 400 12px/20px var(--code);
     white-space: nowrap;

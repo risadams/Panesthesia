@@ -112,7 +112,7 @@
     display: grid;
     gap: 2px;
     width: 100%;
-    font-size: 14px;
+    font-size: var(--small);
     overflow-wrap: anywhere;
   }
 
@@ -125,14 +125,14 @@
   article {
     margin-block-start: 10px;
     padding: 8px 10px;
-    border: 1px solid var(--edge);
-    border-radius: 4px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner);
     background: var(--paper);
   }
 
   article p {
     margin: 6px 0;
-    font-size: 14px;
+    font-size: var(--small);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }

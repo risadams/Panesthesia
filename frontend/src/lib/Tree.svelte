@@ -199,7 +199,7 @@
   }
 
   i {
-    color: var(--teal);
+    color: var(--still);
     font-style: normal;
   }
 

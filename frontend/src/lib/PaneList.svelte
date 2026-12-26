@@ -71,7 +71,7 @@
     display: flex;
     align-items: center;
     padding-inline-end: 4px;
-    border-radius: 4px;
+    border-radius: var(--corner);
   }
 
   li.on {
@@ -101,12 +101,12 @@
     flex: none;
     width: 10px;
     height: 10px;
-    border: 2px solid var(--rose);
+    border: 2px solid var(--accent);
     border-radius: 50%;
   }
 
   .on .dot {
-    background: var(--rose);
+    background: var(--accent);
   }
 
   .asleep {

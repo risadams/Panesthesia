@@ -209,7 +209,7 @@
     inset-block-start: 0;
     background: var(--paper);
     color: var(--quiet);
-    font: 500 14px/20px var(--reading);
+    font: 500 var(--small)/20px var(--reading);
   }
 
   th,
@@ -267,8 +267,8 @@
     box-sizing: border-box;
     width: 100%;
     padding: 4px;
-    border: 1px solid var(--edge);
-    border-radius: 4px;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--corner);
     background: var(--paper);
     color: inherit;
     font: inherit;

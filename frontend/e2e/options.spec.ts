@@ -32,17 +32,32 @@ test('what the app starts with and the browser it uses are chosen', async ({ pag
   await expect(dialog.getByLabel('Draw the panes with')).toHaveValue('Edge')
 })
 
-test('the window follows the computer again', async ({ page, open }) => {
+test('the window has a theme, and is light, dark or as the computer is', async ({ page, open }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await open(answers)
   const root = page.locator('html')
-  await page.getByRole('button', { name: 'Use the dark window' }).click()
+  const look = page.getByRole('dialog', { name: 'Look' })
+  await page.getByRole('button', { name: 'Look' }).press('Enter') // WebKit gives a button that is clicked no focus to come back to.
+  await expect(look.getByRole('button', { name: /^Ink/ })).toBeFocused()
+  await look.getByRole('button', { name: 'Dark' }).click()
   await expect(root).toHaveAttribute('data-theme', 'dark')
-  await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByRole('dialog').getByLabel('Window').selectOption({ label: 'As this computer' })
+  await look.getByRole('button', { name: /^Phosphor/ }).click()
+  await expect(root).toHaveAttribute('data-ui-theme', 'phosphor')
+  await expect(root).toHaveCSS('background-color', 'rgb(12, 16, 13)')
+  await page.keyboard.press('Escape')
+  await expect(look).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Look' })).toBeFocused()
+
+  await open(answers) // It is the same the next time.
+  await expect(root).toHaveAttribute('data-ui-theme', 'phosphor')
+  await page.getByRole('button', { name: 'Look' }).click()
+  await look.getByRole('button', { name: 'As this computer' }).click()
   await expect(root).not.toHaveAttribute('data-theme')
-  await open(answers)
-  await expect(page.getByRole('button', { name: 'Use the dark window' })).toBeVisible()
+  await expect(root).toHaveCSS('background-color', 'rgb(243, 246, 239)')
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('look ink')
+  await page.keyboard.press('Enter')
+  await expect(root).not.toHaveAttribute('data-ui-theme')
 })
 
 test('a size of your own is offered, and names the panes that have it', async ({ page, open }) => {

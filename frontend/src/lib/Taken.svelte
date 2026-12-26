@@ -55,7 +55,7 @@
     position: absolute;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--rose) 14%, transparent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
   }
 
   .top,
@@ -109,7 +109,7 @@
   .bars {
     position: absolute;
     inset-inline: 0;
-    border-block-end: 1px dashed var(--rose);
+    border-block-end: 1px dashed var(--accent);
   }
 
   .keyboard {
@@ -147,7 +147,7 @@
   .keys i {
     width: 8.8%;
     border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: var(--corner);
   }
 
   .keys .space {

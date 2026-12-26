@@ -174,7 +174,7 @@
   }
 
   .edge:hover {
-    background: var(--rose);
+    background: var(--accent);
     opacity: 0.4;
   }
 
