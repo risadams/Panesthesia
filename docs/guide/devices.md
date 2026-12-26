@@ -13,6 +13,10 @@ Press the sliders in a pane's caption.
 | Density | How many of its screen's pixels make one of the page's. It decides which picture a `srcset` gives, and what `resolution` answers. It loads again |
 | Turn on its side | Swaps the two |
 | Touch screen | Whether the page is told it has one. It loads again |
+| Notch | What it takes at the top, or at both sides when the pane is wider than it's high, for `env(safe-area-inset-top)` and the others |
+| Strip | What's kept free at the bottom for swiping |
+| Bars | By how much the browser's bars make the page less high. `100svh` is what's left with them out, and `100lvh` the whole pane |
+| A keyboard for its fields | One comes up when you press a field, and covers the page as a phone's does |
 | Colours | Light, dark, or as your computer has it. It's what `prefers-color-scheme` answers |
 | Motion | Reduced or not, for `prefers-reduced-motion` |
 | Contrast | More, less or as your computer has it, for `prefers-contrast` |
@@ -30,6 +34,18 @@ Press the sliders in a pane's caption.
 | Moves with the others | Whether it [follows the other panes](moving-together.md) |
 
 The moon in a wide pane's caption turns its page dark in one press. To change them all at once, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> and type "every pane".
+
+## The notch, the bars and the keyboard
+
+Give a pane a notch and it's drawn over the page, with the strip at the bottom. A dashed line shows where the page ends while the browser's bars are out. None of it gets into the pictures you save.
+
+A phone held upright only gives a page the part under the notch, unless the site is opened as an app. So for a site in a browser, the notch matters when the pane is on its side.
+
+The keyboard comes up when you press a field, and goes when you leave it, or with **Put it away**. You still type on your own. It does what a phone's does:
+
+- The page stays as high as it was, and the field is scrolled into sight. What's fixed to the bottom is under the keyboard. `visualViewport` says how much can be seen.
+- A page that says `interactive-widget=resizes-content` is made less high instead, as Chrome on Android does. An iPhone may not do that.
+- A page that is already at its end can't scroll further, so a field there may stay covered. A phone would push the whole page up.
 
 ## Where you really are
 

@@ -241,6 +241,11 @@ func called(pane panes.Pane) string {
 			parts = append(parts, wish.name)
 		}
 	}
+	for what, taken := range map[string]int{"notch": pane.Notch, "browser's bars": pane.Bars} {
+		if taken > 0 {
+			parts = append(parts, fmt.Sprintf("%s of %d", what, taken))
+		}
+	}
 	if pane.Network != "" {
 		parts = append(parts, map[string]string{"fair": "fair network", "slow": "slow network", "slower": "very slow network", "none": "no network"}[pane.Network])
 	}

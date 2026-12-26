@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './support'
+import { say } from './backend'
 
 const phone = { id: 1, width: 390, height: 300, touch: true, scheme: '', motion: '', agent: 'iphone' }
 const desk = { id: 2, width: 800, height: 500, touch: false, scheme: '', motion: '', agent: '' }
@@ -89,4 +90,34 @@ test('the settings go away with Escape or a press elsewhere', async ({ page, ope
   await button.click()
   await page.getByRole('figure').last().getByText('800 × 500').click()
   await expect(first(page).getByLabel('Colours')).toBeHidden()
+})
+
+test('what a phone takes of the page is drawn over it, and a keyboard is put away', async ({ page, open }) => {
+  const backend = await open({ ...answers, 'panes.PutAway': null })
+  const last = () => backend.calls.filter(([name]) => name === 'panes.Change').at(-1)?.[1]
+  await page.getByLabel('Settings of the 390 by 300 pane').click()
+  await first(page).getByRole('spinbutton', { name: 'Notch' }).fill('40')
+  await first(page).getByRole('spinbutton', { name: 'Bars' }).fill('60')
+  await first(page).getByLabel('A keyboard for its fields').check()
+  await expect.poll(last).toMatchObject({ notch: 40, bars: 60, keys: true })
+  await page.keyboard.press('Escape')
+  await expect(first(page).getByTitle("The page ends here while the browser's bars are out")).toBeVisible()
+
+  const picture = first(page).getByLabel('The page at 390 by 300')
+  const high = async () => (await picture.boundingBox())!.height
+  const before = await high()
+  const keyboard = first(page).getByRole('group', { name: 'Keyboard of the 390 by 300 pane' })
+  await say(page, 'raised', { pane: 1, height: 120, room: false })
+  await expect(keyboard).toBeVisible()
+  expect(await high()).toBeCloseTo(before, 0)
+  // What is under it isn't pressed.
+  await keyboard.click({ position: { x: 20, y: 60 } })
+  expect(backend.calls.filter(([name]) => name === 'panes.Input')).toEqual([])
+  await say(page, 'raised', { pane: 1, height: 120, room: true })
+  await expect.poll(high).toBeCloseTo(before * 0.6, 0)
+  await keyboard.getByRole('button', { name: 'Put it away' }).click()
+  await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.PutAway')).toEqual([['panes.PutAway', 1]])
+  await say(page, 'raised', { pane: 1, height: 0, room: false })
+  await expect(keyboard).toHaveCount(0)
+  await expect.poll(high).toBeCloseTo(before, 0)
 })

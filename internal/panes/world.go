@@ -99,6 +99,7 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 			Refused  bool            `json:"refused"` // The page wants a name and a password.
 			Grown    bool            `json:"grown"`   // The tree of its elements is another.
 			Styled   bool            `json:"styled"`  // The page has its stylesheets.
+			Typing   *bool           `json:"typing"`  // A field that takes text was pressed, or left.
 		}
 		if json.Unmarshal(params, &call) != nil || json.Unmarshal([]byte(call.Payload), &report) != nil {
 			return
@@ -127,6 +128,9 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		if report.Refused {
 			s.signIn(p)
 		}
+		if report.Typing != nil {
+			go s.typing(p, *report.Typing)
+		}
 		if report.Opened {
 			go func() {
 				ctx, cancel := context.WithTimeout(context.Background(), describing)
@@ -149,6 +153,7 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 			return
 		}
 		s.arrived(p)
+		s.lower(p)
 		p.printed()
 		if s.styles.has(p.id) {
 			go func() {

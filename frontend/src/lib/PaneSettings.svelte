@@ -41,6 +41,13 @@
   const density = $derived(pane.density || 1)
   const DENSITIES = [1, 1.5, 2, 3, 4]
 
+  const THICKEST = 150
+  const TAKEN = [
+    { key: 'notch', name: 'Notch', about: 'At the top, or at both sides when the pane is wider than high' },
+    { key: 'strip', name: 'Strip', about: 'At the bottom, for swiping' },
+    { key: 'bars', name: 'Bars', about: "By how much the browser's bars make the page less high" },
+  ] as const
+
   const WISHES = [
     { key: 'forced', name: 'As with a contrast theme' },
     { key: 'opaque', name: 'Nothing seen through' },
@@ -63,7 +70,9 @@
   }
 
   function close(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || !panel.open || !panel.contains(document.activeElement)) return
+    // WebKit gives a tick box that is pressed no focus, so then nothing has it.
+    const at = document.activeElement
+    if (event.key !== 'Escape' || !panel.open || !(at === document.body || panel.contains(at))) return
     panel.open = false
     panel.querySelector('summary')?.focus()
   }
@@ -100,6 +109,19 @@
       <label class="check">
         <input type="checkbox" checked={pane.touch} onchange={(event) => set(event, 'touch')} />
         Touch screen
+      </label>
+    </section>
+    <section>
+      <h3>What a phone takes</h3>
+      {#each TAKEN as { key, name, about } (key)}
+        <label title={about}>
+          {name}
+          <input type="number" min="0" max={THICKEST} required value={pane[key] ?? 0} onchange={(event) => set(event, key)} />
+        </label>
+      {/each}
+      <label class="check">
+        <input type="checkbox" checked={pane.keys ?? false} onchange={(event) => set(event, 'keys')} />
+        A keyboard for its fields
       </label>
     </section>
     <section>
@@ -226,9 +248,9 @@
     box-sizing: border-box;
     max-height: calc(100dvh - 16px);
     overflow: auto;
-    columns: 2;
+    columns: 270px 3;
     column-gap: 28px;
-    width: min(640px, 100vw - 16px);
+    width: min(920px, 100vw - 16px);
     padding: 16px;
     border: 1px solid var(--edge);
     border-radius: 4px;

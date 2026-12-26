@@ -277,6 +277,13 @@ export function PointLayer(id: number, layer: number, pick: boolean): $Cancellab
 }
 
 /**
+ * PutAway puts a pane's keyboard away, as its own key for that does. The field is left.
+ */
+export function PutAway(id: number): $CancellablePromise<void> {
+    return $Call.ByID(1130649566, id);
+}
+
+/**
  * Remove closes a pane. If there was focus on it, the others wake.
  */
 export function Remove(id: number): $CancellablePromise<void> {

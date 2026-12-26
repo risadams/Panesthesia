@@ -676,6 +676,52 @@
     addEventListener(kind, (event) => hushed && event.stopImmediatePropagation(), true)
   }
 
+  // A phone's keyboard comes up for a field that takes text, once someone has pressed it.
+  const WORDLESS = /^(checkbox|radio|button|submit|reset|image|hidden|file)$/
+  const PICKED = /^(date|time|datetime-local|month|week|color|range)$/
+  const takesText = (element) =>
+    element.isContentEditable || element.localName === 'textarea' || (element.localName === 'input' && !WORDLESS.test(element.type) && !PICKED.test(element.type))
+  const wantsKeyboard = (element) => element instanceof Element && takesText(element) && !element.readOnly && element.inputMode !== 'none'
+  let typing = false
+  function typed(event) {
+    if (hushed || !event.isTrusted) return
+    const element = event.composedPath()[0]
+    if (event.type === 'focusin' && wantsKeyboard(element) && navigator.userActivation.isActive) {
+      typing = true
+      report(JSON.stringify({ typing }))
+      return
+    }
+    // One field may be left for the next, and the keyboard stays for that.
+    setTimeout(() => {
+      if (!typing || wantsKeyboard(focused().at(-1)?.element)) return
+      typing = false
+      report(JSON.stringify({ typing }))
+    }, 60)
+  }
+  addEventListener('focusin', typed, true)
+  addEventListener('focusout', typed, true)
+
+  /** Says whether the page wants to be made less high for a keyboard, rather than be covered. */
+  function cover() {
+    return /interactive-widget\s*=\s*resizes-content/.test(document.querySelector('meta[name=viewport]')?.content ?? '')
+  }
+
+  /** Brings the field that is typed in out from under the keyboard, as far as the page scrolls. */
+  function uncover(covered) {
+    const element = focused().at(-1)?.element
+    if (!element) return false
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    const under = element.getBoundingClientRect().bottom + 12 - (innerHeight - covered)
+    if (under > 0) scrollBy({ top: under, behavior: 'instant' })
+    return under > 0
+  }
+
+  function leave() {
+    const element = focused().at(-1)?.element
+    element?.blur()
+    return Boolean(element)
+  }
+
   function close(element) {
     const before = focused()?.at(-1)?.element
     hushed = true
@@ -1199,8 +1245,6 @@
   }
 
   // What an agent presses and types in.
-  const PICKED = /^(date|time|datetime-local|month|week|color|range)$/
-  const WORDLESS = /^(checkbox|radio|button|submit|reset|image|hidden|file)$/
 
   /**
    * Finds the first thing that shows and that a selector finds, and gets it ready to be pressed, or typed
@@ -1969,6 +2013,9 @@
     tellPlace: afresh(tellPlace),
     dress,
     turn,
+    cover,
+    uncover,
+    leave,
     sideways,
     speed,
     stored,

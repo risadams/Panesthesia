@@ -1,6 +1,6 @@
 <script lang="ts">
   import { devicePixelRatio } from 'svelte/reactivity/window'
-  import { Service as Panes, type Ask, type Pane, type Marks as MarksOf, type Note, type Shape, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Keyboard, type Pane, type Marks as MarksOf, type Note, type Shape, type Turn } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import type { Picture } from './frames'
   import { across, ROOMY } from './layout'
   import { nameOf } from './devices'
@@ -10,6 +10,7 @@
   import Marks from './Marks.svelte'
   import Outline from './Outline.svelte'
   import Ruler from './Ruler.svelte'
+  import Taken from './Taken.svelte'
 
   interface Props {
     pane: Pane
@@ -41,6 +42,8 @@
     crashed: boolean
     /** How wide the page is, if it scrolls sideways. */
     wide: number
+    /** What has come up for a field, if anything has. */
+    keyboard?: Keyboard
     /** Whether it is the one that was used last. */
     picked: boolean
     /** Says that the pane is being used. */
@@ -70,7 +73,7 @@
     remove: () => void
   }
 
-  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, alone, focus, remove }: Props = $props()
+  let { pane, zoom, lies, turns, resize, widen, hold, add, look, pictures, together, synced = $bindable(), note, elsewhere, crashed, wide, keyboard, picked, use, ask, answered, tip, change, aiming, point, pointed, pointedName, shape, marks, alone, focus, remove }: Props = $props()
 
   const NOTES: Record<string, string> = {
     missing: 'Not found at this size',
@@ -97,6 +100,10 @@
   const density = $derived(devicePixelRatio.current ?? 1)
   const name = $derived(nameOf(pane))
   const pixels = $derived({ width: Math.round(pane.width * zoom * density), height: Math.round(pane.height * zoom * density) })
+  // A page that makes room for a keyboard is less high meanwhile.
+  const above = $derived(pane.height - (keyboard?.room ? keyboard.height : 0))
+  const page = $derived({ width: pane.width, height: above })
+  const drawn = $derived({ width: pixels.width, height: Math.round(above * zoom * density) })
   const room = $derived(Math.max(across({ ...pane, width: lies }, zoom), Math.round(lies * zoom * density) / density))
 
 </script>
@@ -139,8 +146,8 @@
       />
     {/if}
     <Glass
-      page={pane}
-      {pixels}
+      {page}
+      pixels={drawn}
       {density}
       label="The page at {pane.width} by {pane.height}"
       typed="the {pane.width} by {pane.height} pane"
@@ -161,8 +168,10 @@
           {#if pointed && !pointed.problem}<Outline shape={pointed} scale={pixels.width / density / pane.width} name={pointedName} parts />{/if}
         </div>
       {/if}
+      <Taken {pane} scale={pixels.width / density / pane.width} keyboard={keyboard?.height ?? 0} putAway={() => void Panes.PutAway(pane.id)} />
       <span class="status" role="status">{status}</span>
     </Glass>
+    {#if drawn.height < pixels.height}<div style:height="{(pixels.height - drawn.height) / density}px"></div>{/if}
   </div>
   {#if wide > 0 && !alone}<p class="note" title="The page is {wide} wide">Scrolls sideways</p>{/if}
 </figure>

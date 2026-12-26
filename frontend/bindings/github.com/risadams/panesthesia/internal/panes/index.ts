@@ -27,6 +27,7 @@ export type {
     Header,
     Heading,
     Item,
+    Keyboard,
     Layer,
     Layers,
     Leading,

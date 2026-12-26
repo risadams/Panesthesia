@@ -316,6 +316,7 @@ func (p *page) measure(ctx context.Context, pane Pane) error {
 	if p.pane.Width == pane.Width && p.pane.Height == pane.Height {
 		return nil
 	}
+	p.leave(ctx)
 	if err := p.size(ctx, pane); err != nil {
 		return err
 	}
