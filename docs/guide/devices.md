@@ -37,6 +37,12 @@ Press the sliders in a pane's caption.
 
 The moon in a wide pane's caption turns its page dark in one press. To change them all at once, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> and type "every pane".
 
+## A device by name
+
+**Add a pane** has devices by name. The pane is as large as the whole screen, and the dashed line shows where the page ends in a tab of the device's own browser. The numbers are the usual ones for the device. A larger text size, a zoomed display or a newer browser changes them.
+
+A foldable comes folded or open. **Open it** and **Fold it** in the pane's settings go from one to the other, so you can see what your page does with it.
+
 ## A site of its own
 
 To see the live site beside the one on your computer, give a pane an address under **Its own site**, such as `example.com`. Its caption says which site it's on.

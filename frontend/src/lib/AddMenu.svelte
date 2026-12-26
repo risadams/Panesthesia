@@ -1,6 +1,7 @@
 <script lang="ts">
   import { DEVICES, ofDevice, ownSize, type Wanted } from './devices'
   import { mine } from './mine.svelte'
+  import { namedLike } from './named'
 
   interface Props {
     add: (wanted: Wanted) => void
@@ -18,6 +19,7 @@
   let width = $state(1100)
   let height = $state(800)
   let menu: HTMLElement
+  let typed = $state('')
 
   function own(event: SubmitEvent) {
     event.preventDefault()
@@ -68,6 +70,18 @@
       {/each}
     </section>
   {/if}
+  <section class="by-name">
+    <h3>By name</h3>
+    <input type="search" aria-label="Find a device" placeholder="iPhone, Pixel, foldable…" autocomplete="off" spellcheck="false" bind:value={typed} />
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div tabindex="0" role="region" aria-label="Devices by name">
+      {#each namedLike(typed) as { name, pane } (name)}
+        <button title={name} onclick={() => add(pane)}><span class="named">{name}</span> <span class="number">{pane.width} × {pane.height}</span></button>
+      {:else}
+        <p>There is none like that. Give its size below.</p>
+      {/each}
+    </div>
+  </section>
   <form onsubmit={own}>
     <span>Your own size</span>
     <input aria-label="Width" type="number" min="200" max="4000" required bind:value={width} />
@@ -115,6 +129,34 @@
     width: 100%;
     border-color: transparent;
     background: none;
+  }
+
+  .by-name {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    padding-block-start: 12px;
+    border-block-start: 1px dashed var(--line);
+  }
+
+  .by-name h3 {
+    margin: 0;
+  }
+
+  .by-name input {
+    flex: 0 1 260px;
+  }
+
+  .by-name div {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    flex: 1 1 100%;
+    align-content: start;
+    column-gap: 12px;
+    height: 172px;
+    overflow: auto;
   }
 
   /* Someone's own name can be a long one. */

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import { foldOf, turned } from './named'
   import { LANGUAGES, PLACES, ZONES } from './where'
   import type { Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
 
@@ -38,6 +39,8 @@
     const field = event.currentTarget as HTMLInputElement
     if (event.key === 'Enter') setTimeout(() => (field.blur(), field.focus()))
   }
+
+  const fold = $derived(foldOf(pane))
 
   // Zero is what a pane had that was kept from before they had one.
   const density = $derived(pane.density || 1)
@@ -99,7 +102,8 @@
         Height
         <input type="number" min={LEAST} max={MOST} required value={pane.height} onchange={(event) => set(event, 'height')} />
       </label>
-      <button type="button" onclick={() => void change({ width: pane.height, height: pane.width })}>Turn on its side</button>
+      <button type="button" onclick={() => void change(turned(pane))}>Turn on its side</button>
+      {#if fold}<button type="button" onclick={() => void change({ ...fold.pane, scheme: pane.scheme, motion: pane.motion })}>{fold.name.endsWith('open') ? 'Open it' : 'Fold it'}</button>{/if}
       <label>
         Density
         <select value={String(density)} onchange={(event) => set(event, 'density')}>
@@ -134,7 +138,7 @@
       {#each TAKEN as { key, name, about } (key)}
         <label title={about}>
           {name}
-          <input type="number" min="0" max={THICKEST} required value={pane[key] ?? 0} onchange={(event) => set(event, key)} />
+          <input type="number" min="0" max={key === 'bars' ? Math.floor(pane.height / 2) : THICKEST} required value={pane[key] ?? 0} onchange={(event) => set(event, key)} />
         </label>
       {/each}
       <label class="check">

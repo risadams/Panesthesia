@@ -80,7 +80,7 @@ func TestWhatAPhoneTakesOfAPage(t *testing.T) {
 	if evaluate(ctx, t, s, 2, measure, &beside); beside[:3] != "0px" {
 		t.Errorf("the pane beside it has %s", beside)
 	}
-	for _, wrong := range []Pane{{Notch: -1}, {Strip: 151}, {Bars: 151}} {
+	for _, wrong := range []Pane{{Notch: -1}, {Strip: 151}, {Bars: 401}} {
 		wrong.ID, wrong.Width, wrong.Height = 1, 400, 800
 		if err := s.Change(ctx, wrong); err == nil {
 			t.Errorf("%+v was accepted", wrong)

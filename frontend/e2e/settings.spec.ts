@@ -156,3 +156,18 @@ test('a pane with a sign-in of its own says so, and its name is offered to the o
   await page.getByLabel('Settings of the 800 by 500 pane').click()
   await expect(page.locator('#sessions-2 option')).toHaveAttribute('value', 'Anna')
 })
+
+test('a device is found by name, and a foldable opens', async ({ page, open }) => {
+  let id = 2
+  const backend = await open({ ...answers, 'panes.Add': (pane: object) => ({ ...pane, id: ++id }) })
+  await page.getByRole('button', { name: 'Add a pane' }).click()
+  const menu = page.getByRole('dialog', { name: 'Add a pane' })
+  await menu.getByLabel('Find a device').fill('fold 7')
+  await expect(menu.getByRole('region', { name: 'Devices by name' }).getByRole('button').first()).toHaveText(/^Galaxy Z Fold 7, folded/)
+  await menu.getByRole('button', { name: /^Galaxy Z Fold 7, folded/ }).click()
+  await expect(page.getByRole('figure').last().getByText('Galaxy Z Fold 7, folded')).toBeVisible()
+  await page.getByLabel('Settings of the 360 by 840 pane').click()
+  await page.getByRole('figure').last().getByRole('button', { name: 'Open it' }).click()
+  await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Change').at(-1)?.[1]).toMatchObject({ id: 3, width: 984, height: 1092, density: 2 })
+  await expect(page.getByRole('figure').last().getByText('Galaxy Z Fold 7, open')).toBeVisible()
+})
