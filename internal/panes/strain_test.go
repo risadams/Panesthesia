@@ -99,3 +99,34 @@ func TestAPageIsTriedWithWhatItWasNotMadeFor(t *testing.T) {
 		t.Error("a page was tried with gravity")
 	}
 }
+
+// Both hold requests, and the browser only knows the last list of what to hold.
+func TestAPageWithoutPicturesStillGetsItsHeaders(t *testing.T) {
+	ctx, s, _ := running(t)
+	site := telling(t, func(_ string, w http.ResponseWriter) {
+		_, _ = fmt.Fprint(w, `<!doctype html><title>x</title><img src="/picture">`)
+	})
+	if _, err := s.SendHeader(Header{Site: site.URL, Name: "X-Staging-Key"}, "secret"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Strain(ctx, []string{"pictures"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, site.URL+"/page"); err != nil {
+		t.Fatal(err)
+	}
+	ready(ctx, t, s, 1, "/page")
+	if sent, _ := site.got("/page"); !strings.HasPrefix(sent, "secret|") {
+		t.Errorf("without pictures, the page was asked for with %q", sent)
+	}
+	if _, came := site.got("/picture"); came {
+		t.Error("a picture was asked for")
+	}
+	if err := s.Strain(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	eventually(ctx, t, "the picture is asked for with the header", func() bool {
+		sent, _ := site.got("/picture")
+		return strings.HasPrefix(sent, "secret|")
+	})
+}

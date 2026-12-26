@@ -51,7 +51,7 @@
   }
 </script>
 
-<Bench title="Stored" about={stored ? `${stored.site}. The panes share it, but for Session, which is of the ${pane?.width} pane` : ''} {tabs} {close}>
+<Bench title="Stored" about={stored ? `${stored.site}. ${stored.session ? `Only panes with the sign-in ${stored.session} share it` : 'Panes without a sign-in of their own share it'}, but for Session, which is of the ${pane?.width} pane` : ''} {tabs} {close}>
   {#snippet controls()}
     {#if sure}
       <span>It signs you out, too.</span>

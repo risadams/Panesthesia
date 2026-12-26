@@ -380,11 +380,18 @@ type signing struct {
 // signIn has the browser ask for the name and the password that a page wants. It asks for them only
 // while it is told to hold every request for a page, so that is only done when it has to be.
 func (s *Service) signIn(p *page) {
+	if s.toSignIn(p) {
+		s.hold(p)
+		_ = p.Send("Page.reload", nil)
+	}
+}
+
+func (s *Service) toSignIn(p *page) bool {
 	p.signing.mu.Lock()
 	defer p.signing.mu.Unlock()
 	if p.signing.state != "" { // It was asked, and nobody gave a name. This is the page that says so.
 		p.signing.state = ""
-		return
+		return false
 	}
 	p.signing.state = "asking"
 	p.On("Fetch.authRequired", func(params json.RawMessage) {
@@ -404,20 +411,21 @@ func (s *Service) signIn(p *page) {
 			_ = p.Send("Fetch.continueWithAuth", map[string]any{"requestId": id, "authChallengeResponse": response})
 		})
 	})
-	p.hold()
-	_ = p.Send("Page.reload", nil)
+	return true
 }
 
 // arrived says that another page has come, and stops holding requests if it was asked for with a
 // name and a password.
-func (p *page) arrived() {
+func (s *Service) arrived(p *page) {
 	p.signing.mu.Lock()
-	defer p.signing.mu.Unlock()
-	if p.signing.state == "asking" {
+	asked := p.signing.state == "asking"
+	p.signing.state = ""
+	if asked {
 		p.signing.state = "settled"
-		p.hold()
-	} else {
-		p.signing.state = ""
+	}
+	p.signing.mu.Unlock()
+	if asked {
+		s.hold(p)
 	}
 }
 
