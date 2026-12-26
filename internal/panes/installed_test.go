@@ -19,6 +19,7 @@ func TestAPaneIsAnInstalledApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	ready(ctx, t, s, 1, "/")
+	ready(ctx, t, s, 2, "/")
 	if err := s.Show(ctx, 1, 300, 300, 1); err != nil {
 		t.Fatal(err)
 	}
