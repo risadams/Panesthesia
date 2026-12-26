@@ -7,6 +7,7 @@
   import Heard from './Heard.svelte'
   import Icon from './Icon.svelte'
   import OwnRule from './OwnRule.svelte'
+  import Notes from './Notes.svelte'
   import { countOf, cssOf, differences, POSES, telling } from './inspect'
   import Over from './Over.svelte'
   import Rules from './Rules.svelte'
@@ -43,10 +44,15 @@
     show: (id: number, layer: number) => void
     /** Shows the pane's page pulled apart. */
     apart: () => void
+    /** The address of the page that is open. */
+    at: string
+    /** Picks what a note is about. */
+    showNoted: (note: number) => Promise<unknown>
+    visit: (address: string) => void
     close: () => void
   }
 
-  const { panes, used, element, picks, held, hold, changes, saves, attempt, layered, layer, aiming, aim, taking, take, pick, show, apart, close }: Props = $props()
+  const { panes, used, element, picks, held, hold, changes, saves, attempt, layered, layer, aiming, aim, taking, take, pick, show, apart, at, showNoted, visit, close }: Props = $props()
 
   const PROBLEMS: Record<string, string> = {
     missing: 'Not in this pane',
@@ -242,6 +248,7 @@
     {/if}
   {/if}
   {#if panes.length > 0}<OwnRule pane={shape?.pane ?? (panes.find(({ id }) => id === used) ?? panes[0]).id} name={element?.name ?? ''} {attempt} added={() => ruled++} />{/if}
+  <Notes pane={shape?.pane} name={element?.name ?? ''} {at} show={showNoted} {visit} {attempt} />
   <Colours {taking} {take} {attempt} />
 </aside>
 

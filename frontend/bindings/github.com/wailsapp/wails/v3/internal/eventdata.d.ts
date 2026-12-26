@@ -26,6 +26,7 @@ declare module "@wailsio/runtime" {
             "grown": number;
             "logged": panes$0.Errors;
             "marked": panes$0.Marks;
+            "noted": panes$0.LeftNote[] | null;
             "questioned": panes$0.Question;
             "raised": panes$0.Keyboard;
             "scrolled": panes$0.Scrolled;

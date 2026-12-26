@@ -20,6 +20,7 @@ const instructions = `Panesthesia shows one website in several panes at once, ea
 
 - Look with "read" for the parts of a page and where they are, and "picture" for how it looks.
 - Try CSS with "restyle". It is only in the panes, on top of the page's own, and nothing is written to any file. The user keeps or undoes each change. Call "changes" to see which before you write any into the source.
+- The user can show you what is meant. "picked" tells of the element that is picked in the inspector, and "notes" of what was written on elements. Answer a note with "answer_note" once you have done what it asks.
 - After a change, "check" finds what is wrong with the pages, and "console" and "network" say what failed.
 - "press", "type" and "scroll" work in one pane, and the others follow. Use them to get to a state of the page, or to try whether something works.
 - A site that isn't open yet needs the user's leave, and so does pressing and typing in one. The tools ask for it themselves. The user can take it back.
@@ -130,6 +131,7 @@ func (s *Service) tools(on *server) *mcp.Server {
 		return say(s.changes()), nil, nil
 	})
 	s.actingTools(server)
+	s.meaningTools(server)
 	return server
 }
 

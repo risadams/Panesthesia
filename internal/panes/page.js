@@ -1156,6 +1156,24 @@
   }
 
   /** The element that another pane described. If it is picked, it is only looked for if it has gone. */
+  /** What is picked, for a note about it or for an agent that asks. */
+  function pickedNow() {
+    if (!picked?.isConnected) return { problem: 'missing' }
+    const box = picked.getBoundingClientRect()
+    const { name, path, wanted } = told({ roots: rootsOf(picked), x: box.left + box.width / 2, y: box.top + box.height / 2 }, false)
+    return { problem: '', name, path, words: wordsOf(picked, 80), page: location.pathname, wanted }
+  }
+
+  /** What a note is about, as pointAt has it for a place. */
+  function pointNoted(site, path, wanted) {
+    if (location.origin !== site || location.pathname !== path) return { problem: 'away' }
+    const { element, problem } = locate(wanted, false)
+    if (!element) return { problem }
+    bringIn(element)
+    const box = element.getBoundingClientRect()
+    return told({ roots: rootsOf(element), x: box.left + box.width / 2, y: box.top + box.height / 2 }, true)
+  }
+
   function shapeOf(wanted, pick, anew) {
     let element = pick && !anew && picked?.isConnected ? picked : null
     if (!element) {
@@ -2638,6 +2656,8 @@
     layers: afresh(layers),
     thePicked: () => (picked?.isConnected ? picked : null),
     shapeOf: afresh(shapeOf),
+    pickedNow: afresh(pickedNow),
+    pointNoted: afresh(pointNoted),
     site: () => location.origin,
   }
 })()

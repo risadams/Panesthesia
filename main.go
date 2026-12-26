@@ -59,6 +59,7 @@ func init() {
 	application.RegisterEvent[bool]("ended")
 	application.RegisterEvent[bool]("untooled")
 	application.RegisterEvent[bool]("wished")
+	application.RegisterEvent[[]panes.LeftNote]("noted")
 	application.RegisterEvent[agent.State]("agent")
 }
 
@@ -100,6 +101,7 @@ func main() {
 		},
 		Save:     func(name string) (string, error) { return chooseWhere(app, window, name) },
 		Untooled: func() { app.Event.Emit("untooled", true) },
+		Noted:    func(all []panes.LeftNote) { app.Event.Emit("noted", all) },
 		Followed: func(note panes.Note) { app.Event.Emit("followed", note) },
 	})
 	app = application.New(application.Options{
