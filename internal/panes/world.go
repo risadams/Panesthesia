@@ -154,7 +154,7 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 		}
 		s.arrived(p)
 		s.lower(p)
-		p.printed()
+		p.tellAgain()
 		if s.styles.has(p.id) {
 			go func() {
 				ctx, cancel := context.WithTimeout(context.Background(), describing)
