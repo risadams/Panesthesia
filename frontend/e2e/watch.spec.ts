@@ -48,8 +48,12 @@ test('a folder is opened as a site, from a button or by its path', async ({ page
   })
   const button = page.getByRole('button', { name: 'Open a folder' })
   const field = page.getByRole('combobox', { name: 'Address' })
+  const asked = () => backend.calls.filter(([name]) => name === 'panes.Watched').length
+  await expect.poll(asked).toBeGreaterThan(0)
+  const before = asked()
   await button.click()
   await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.OpenFolder')).toHaveLength(1)
+  await expect.poll(asked).toBeGreaterThan(before) // It has heard that nothing is watched.
   await expect(field).toHaveValue('')
   chosen = 'http://127.0.0.1:49200/'
   now = bakery
