@@ -19,6 +19,7 @@ declare module "@wailsio/runtime" {
             "arranged": panes$0.Pane[] | null;
             "asked": panes$0.Ask;
             "changed": number;
+            "ended": boolean;
             "fetched": number;
             "fitted": panes$0.Fits;
             "followed": panes$0.Note;
@@ -26,10 +27,13 @@ declare module "@wailsio/runtime" {
             "logged": panes$0.Errors;
             "marked": panes$0.Marks;
             "questioned": panes$0.Question;
+            "raised": panes$0.Keyboard;
+            "scrolled": panes$0.Scrolled;
             "shaped": panes$0.Shape;
             "stopped": boolean;
             "tipped": panes$0.Tip;
             "untooled": boolean;
+            "walked": panes$0.Walked;
             "watched": panes$0.Watched;
             "went": panes$0.Place;
         }
