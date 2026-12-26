@@ -457,6 +457,8 @@
   // Debug opens the one that was open last.
   const DEBUG = ['Console', 'Network', 'Speed', 'Stored'] as const
   let debug = $state<(typeof DEBUG)[number]>('Console')
+  /** Whether Share shows what search engines read, and not the link. */
+  let sharesData = $state(false)
   const debugs = $derived(DEBUG.some((name) => name === bench))
   const tabs: Tabs = {
     names: [...DEBUG],
@@ -807,6 +809,7 @@
       }
     }
     all.push({ name: `${bench === 'share' ? 'Hide' : 'Show'} how a link looks`, words: 'share social preview card og open graph twitter title description tags seo robots', go: () => flip('share') })
+    all.push({ name: 'Show structured data and the manifest', words: 'share json-ld microdata schema.org rich results search google install pwa icons webmanifest', go: () => ((bench = 'share'), (sharesData = true)) })
     if (place?.address && usual) {
       const { id } = usual
       all.push({ name: 'Save a picture of the whole page', at: String(usual.width), words: 'screenshot capture full png export', go: () => attempt(picture(id)) })
@@ -1200,7 +1203,7 @@
       close={() => (bench = undefined)}
     />
   {:else if bench === 'share'}
-    <Share pane={usual} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} {attempt} close={() => (bench = undefined)} />
+    <Share pane={usual} data={sharesData} turn={(data) => (sharesData = data)} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'devtools' && browser === 'ready'}
     <Tools
       panes={shown}

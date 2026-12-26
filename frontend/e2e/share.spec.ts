@@ -75,3 +75,39 @@ test('a pane with no page has no link', async ({ page, open }) => {
   await show(page)
   await expect(page.getByRole('region', { name: 'Share' })).toContainText('No page is open in this pane.')
 })
+
+const described = {
+  blocks: [
+    { from: 'JSON-LD', text: '{"@type": "Product", "name": "Rye <b>loaf</b>"}', cut: false },
+    { from: 'JSON-LD', text: '{"@type": "Bakery",}', cut: false },
+  ],
+  manifest: {
+    address: 'https://bakery.example/site.webmanifest', problem: '', faults: ['The start address is of another site'], name: 'Bakery', short: '', start: '/', display: 'browser', theme: '', back: '',
+    icons: [{ address: '/a.png', sizes: '512x512', purpose: 'maskable', problem: '', status: 200, width: 192, height: 192 }],
+  },
+}
+
+test('structured data and the manifest say what they lack', async ({ page, open, stopped }) => {
+  let rest = 'a'
+  const backend = await open({ ...answers, 'panes.Head': () => ({ ...head, rest }), 'panes.Described': described })
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('json-ld')
+  await page.keyboard.press('Enter')
+  const data = page.getByRole('region', { name: 'Structured data' })
+  await expect(data).toContainText('Rye <b>loaf</b>')
+  await expect(data).toContainText("Can't be shown as a product without offers or review or aggregateRating")
+  await expect(data).toContainText("It isn't JSON that can be read")
+  const manifest = page.getByRole('region', { name: 'Manifest' })
+  await expect(manifest).toContainText('The start address is of another site')
+  await expect(manifest.getByRole('row').filter({ hasText: '/a.png' })).toContainText("It's 192 × 192, not 512x512, maskable")
+  expect(stopped).toEqual([])
+
+  // It's read again only once the page says something else.
+  const read = () => backend.calls.filter(([name]) => name === 'panes.Described').length
+  await page.waitForTimeout(2500)
+  expect(read()).toBe(1)
+  rest = 'b'
+  await expect.poll(read).toBe(2)
+  await page.getByRole('group', { name: 'Share shows' }).getByRole('button', { name: 'Link' }).click()
+  await expect(card(page, 'Google')).toBeVisible()
+})

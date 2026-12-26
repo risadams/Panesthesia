@@ -27,7 +27,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - **Debug** has one console for every pane, what the pages fetch, how fast each one is, and what the site has stored. (#60, #63, #67, #75, #76)
 - **DevTools**, the browser's own, for one pane at a time. Tools open below the panes or beside them. (#64, #82, #100, #101)
 - **Check** lists faint text, small targets, what scrolls sideways, skipped headings, missing names and broken links. It draws them over the page, and shows a page as others see it. (#87, #88, #89, #90, #91, #95, #96, #97)
-- **Share** shows how a link to the page looks in eight places, with the tags to add, and saves pictures of whole pages. (#83, #84, #85, #86)
+- **Share** shows how a link to the page looks in eight places, with the tags to add, and saves pictures of whole pages. It also reads the page's structured data and its manifest. (#83, #84, #85, #86, #176)
 - **Agent** lets a coding agent you already use read the panes, check the page and try CSS while you watch. It's off until you turn it on, and asks before it presses or types on a site. (#17, #45, #94, #105)
 - Forms filled with test data that is right, long and awkward, or full of mistakes. Pages that ask for a file get a sample, never one of yours, and can't download anything. (#117, #122, #129, #133)
 - A folder opens as a site without a server, and pages load again when its files change. Local sites with a certificate of their own can be trusted. (#93, #104, #118, #119, #123, #124)

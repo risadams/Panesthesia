@@ -57,6 +57,22 @@ export interface Ask {
 }
 
 /**
+ * Block is one piece of structured data, as JSON. Microdata is written as JSON-LD would have it.
+ */
+export interface Block {
+    /**
+     * "JSON-LD" or "Microdata".
+     */
+    "from": string;
+    "text": string;
+
+    /**
+     * Whether there was more of it than is read.
+     */
+    "cut": boolean;
+}
+
+/**
  * Box is a part of a pane.
  */
 export interface Box {
@@ -153,6 +169,15 @@ export interface Declaration {
      * The browser doesn't understand it.
      */
     "wrong": boolean;
+}
+
+/**
+ * Described is what a page says about itself to those that read more than its tags. All of it is the
+ * page's words.
+ */
+export interface Described {
+    "blocks": Block[] | null;
+    "manifest": Manifest;
 }
 
 /**
@@ -402,6 +427,11 @@ export interface Head {
      * The address of its picture, made whole, or empty if there is none that could be fetched.
      */
     "picture": string;
+
+    /**
+     * Rest is another once the page's structured data or the address of its manifest is.
+     */
+    "rest": string;
 }
 
 /**
@@ -433,6 +463,30 @@ export interface Heading {
      * Whether it is more than one level below the one before.
      */
     "skips": boolean;
+}
+
+/**
+ * Icon is one that a manifest names, and what is there.
+ */
+export interface Icon {
+    /**
+     * As it is written.
+     */
+    "address": string;
+    "sizes": string;
+    "purpose": string;
+
+    /**
+     * "status", "large" or "unreadable".
+     */
+    "problem": string;
+    "status": number;
+
+    /**
+     * Zero for a drawing, which has any size.
+     */
+    "width": number;
+    "height": number;
 }
 
 /**
@@ -626,6 +680,33 @@ export interface Linked {
      * In bytes, as it was fetched.
      */
     "size": number;
+}
+
+/**
+ * Manifest is what makes a site one that can be installed.
+ */
+export interface Manifest {
+    /**
+     * Empty if the page names none.
+     */
+    "address": string;
+
+    /**
+     * "status" if it can't be had, or "unreadable" if it isn't JSON.
+     */
+    "problem": string;
+
+    /**
+     * What the browser says is wrong in it.
+     */
+    "faults": string[] | null;
+    "name": string;
+    "short": string;
+    "start": string;
+    "display": string;
+    "theme": string;
+    "back": string;
+    "icons": Icon[] | null;
 }
 
 /**

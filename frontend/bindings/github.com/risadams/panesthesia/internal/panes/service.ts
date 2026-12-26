@@ -106,6 +106,14 @@ export function Console(): $CancellablePromise<$models.Line[] | null> {
 }
 
 /**
+ * Described returns the structured data of a pane's page, and its manifest with the icons that it names.
+ * The icons are fetched as a stranger would, without the site's cookies.
+ */
+export function Described(id: number): $CancellablePromise<$models.Described> {
+    return $Call.ByID(1231448762, id);
+}
+
+/**
  * Drop asks for samples, and drops them on what is at a point of a pane, and on the same in those that
  * follow it. A page may have a place for that instead of a field, or as well.
  */

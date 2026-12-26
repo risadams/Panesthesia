@@ -2,8 +2,9 @@
 <script lang="ts">
   import { Clipboard } from '@wailsio/runtime'
   import { untrack } from 'svelte'
-  import { Service as Panes, type Found, type Head, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Described as Told, type Found, type Head, type Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
   import Bench from './Bench.svelte'
+  import Described from './Described.svelte'
   import { newestOnly } from './input'
   import { own, PLACES, ROOM, rows, toAdd, wordsIn } from './share'
   import { isDark } from './theme.svelte'
@@ -11,6 +12,9 @@
   interface Props {
     /** The pane whose page it is, if there is one. */
     pane?: Pane
+    /** Whether it's what search engines read that is shown, and not the link. */
+    data: boolean
+    turn: (data: boolean) => void
     /** Where that is. */
     at: string
     loading: boolean
@@ -22,7 +26,7 @@
     close: () => void
   }
 
-  const { pane, at, loading, picturing, picture, attempt, close }: Props = $props()
+  const { pane, data, turn, at, loading, picturing, picture, attempt, close }: Props = $props()
 
   const id = $derived(pane?.id)
   let head = $state.raw<Head>()
@@ -66,6 +70,18 @@
     behind({ of: id, picture: named })
   })
 
+  let described = $state.raw<Told>()
+  const describe = newestOnly(async (of: number) => {
+    const got = await Panes.Described(of).catch(() => undefined)
+    if (of === id) described = got
+  })
+  const rest = $derived(head?.rest)
+  $effect(() => {
+    if (!data || !id || rest === undefined || !address || loading) return
+    described = undefined
+    describe(id)
+  })
+
   const drawn = $derived(found?.picture.number ? `/frames?card=${found.picture.number}` : '')
   let night = $state(isDark())
 
@@ -78,20 +94,28 @@
   const room = (text: string, most: number) => `${text.length} of about ${most}`
 </script>
 
-<Bench title="Share" about="How a link to this page looks, as far as is known. Each place decides for itself" {close}>
+<Bench title="Share" about={data ? 'What search engines read, and what installs the site as an app' : 'How a link to this page looks, as far as is known. Each place decides for itself'} {close}>
   {#snippet controls()}
+    <div class="group" role="group" aria-label="Share shows">
+      <button aria-pressed={!data} onclick={() => turn(false)}>Link</button>
+      <button aria-pressed={data} onclick={() => turn(true)}>Search and install</button>
+    </div>
     <span id="whole">Save the whole page</span>
     <div class="group" role="group" aria-labelledby="whole">
       <button disabled={!head || picturing} onclick={() => picture(id)}>{pane?.width ?? 'One pane'}</button>
       <button disabled={!head || picturing} onclick={() => picture()}>Every pane</button>
     </div>
-    <div class="group" role="group" aria-label="Previews">
-      <button aria-pressed={!night} onclick={() => (night = false)}>Light</button>
-      <button aria-pressed={night} onclick={() => (night = true)}>Dark</button>
-    </div>
+    {#if !data}
+      <div class="group" role="group" aria-label="Previews">
+        <button aria-pressed={!night} onclick={() => (night = false)}>Light</button>
+        <button aria-pressed={night} onclick={() => (night = true)}>Dark</button>
+      </div>
+    {/if}
   {/snippet}
   {#if !head}
     <p class="empty">{loading ? 'The page is loading.' : 'No page is open in this pane.'}</p>
+  {:else if data}
+    <Described {described} />
   {:else}
     <div class="sides">
       <section class="page" aria-label="What the page says">

@@ -17,6 +17,15 @@ The page's picture and `robots.txt` are fetched as a stranger would, without you
 
 Each place decides for itself how a link looks, and can change that at any time. Treat the previews as close, not exact.
 
+## Search and install
+
+**Search and install**, at the top of the panel, shows what else a page says about itself.
+
+- **Structured data** lists the page's JSON-LD and microdata. Each piece has what it is, whether it can be read, and what it lacks to be shown in a form of its own in search results.
+- **Manifest** has what a system needs to install the site as an app, and what's wrong with it. Every icon is fetched, to see that it's there and as large as the manifest says.
+
+What each kind needs comes from what Google writes about its own results. Having all of it doesn't promise that a page is shown that way.
+
 ## Pictures of whole pages
 
 **Save the whole page** saves a PNG of the page from top to bottom, for one pane or for all of them. The pages stay where they are.
