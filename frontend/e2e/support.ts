@@ -86,6 +86,7 @@ export const test = base.extend<Fixtures>({
         'panes.Resume': '',
         'panes.Options': { start: 'left', set: '', browser: '', devices: [] },
         'panes.Browsers': ['Chrome', 'Edge'],
+        'panes.Headers': [],
         'panes.Turns': [],
         'panes.Fitting': [],
         'panes.Console': [],

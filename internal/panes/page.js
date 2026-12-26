@@ -676,6 +676,52 @@
     addEventListener(kind, (event) => hushed && event.stopImmediatePropagation(), true)
   }
 
+  // A phone's keyboard comes up for a field that takes text, once someone has pressed it.
+  const WORDLESS = /^(checkbox|radio|button|submit|reset|image|hidden|file)$/
+  const PICKED = /^(date|time|datetime-local|month|week|color|range)$/
+  const takesText = (element) =>
+    element.isContentEditable || element.localName === 'textarea' || (element.localName === 'input' && !WORDLESS.test(element.type) && !PICKED.test(element.type))
+  const wantsKeyboard = (element) => element instanceof Element && takesText(element) && !element.readOnly && element.inputMode !== 'none'
+  let typing = false
+  function typed(event) {
+    if (hushed || !event.isTrusted) return
+    const element = event.composedPath()[0]
+    if (event.type === 'focusin' && wantsKeyboard(element) && navigator.userActivation.isActive) {
+      typing = true
+      report(JSON.stringify({ typing }))
+      return
+    }
+    // One field may be left for the next, and the keyboard stays for that.
+    setTimeout(() => {
+      if (!typing || wantsKeyboard(focused().at(-1)?.element)) return
+      typing = false
+      report(JSON.stringify({ typing }))
+    }, 60)
+  }
+  addEventListener('focusin', typed, true)
+  addEventListener('focusout', typed, true)
+
+  /** Says whether the page wants to be made less high for a keyboard, rather than be covered. */
+  function wantsRoom() {
+    return /interactive-widget\s*=\s*resizes-content/.test(document.querySelector('meta[name=viewport]')?.content ?? '')
+  }
+
+  /** Brings the field that is typed in out from under the keyboard, as far as the page scrolls. */
+  function uncover(covered) {
+    const element = focused().at(-1)?.element
+    if (!element) return false
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    const under = element.getBoundingClientRect().bottom + 12 - (innerHeight - covered)
+    if (under > 0) scrollBy({ top: under, behavior: 'instant' })
+    return under > 0
+  }
+
+  function leave() {
+    const element = focused().at(-1)?.element
+    element?.blur()
+    return Boolean(element)
+  }
+
   function close(element) {
     const before = focused()?.at(-1)?.element
     hushed = true
@@ -1017,6 +1063,9 @@
     return { name: naming(element), path: path.slice(0, -1).slice(-4), wanted: describeHit(hit), shape: shown(element) ? sketch(element) : { problem: 'hidden' } }
   }
 
+  /** Where all of the element that is picked is, if it shows. */
+  const framed = () => (picked?.isConnected && shown(picked) ? { box: boxOf(picked) } : {})
+
   function bringIn(element) {
     const box = boxOf(element)
     const away = box.y + box.height <= 0 || box.x + box.width <= 0 || box.y >= sight.height * sight.scale || box.x >= sight.width * sight.scale
@@ -1199,8 +1248,6 @@
   }
 
   // What an agent presses and types in.
-  const PICKED = /^(date|time|datetime-local|month|week|color|range)$/
-  const WORDLESS = /^(checkbox|radio|button|submit|reset|image|hidden|file)$/
 
   /**
    * Finds the first thing that shows and that a selector finds, and gets it ready to be pressed, or typed
@@ -1978,6 +2025,50 @@
     return { links: [...all.values()], left }
   }
 
+  /** What a microdata element says, as HTML has it. */
+  function saidBy(element) {
+    if (element.matches('[itemscope]')) return itemOf(element)
+    const [attribute, whole] = { META: ['content'], TIME: ['datetime'], DATA: ['value'], METER: ['value'], A: ['href', true], AREA: ['href', true], LINK: ['href', true], OBJECT: ['data', true], IMG: ['src', true], AUDIO: ['src', true], VIDEO: ['src', true], SOURCE: ['src', true], EMBED: ['src', true], IFRAME: ['src', true], TRACK: ['src', true] }[element.tagName] ?? []
+    const value = attribute && element.getAttribute(attribute)
+    if (value == null) return element.textContent.trim().slice(0, 500)
+    return whole && URL.canParse(value, document.baseURI) ? new URL(value, document.baseURI).href : value
+  }
+
+  /** An item of microdata, written as JSON-LD would have it. One that holds itself ends there. */
+  function itemOf(item, holders = []) {
+    const made = { '@type': (item.getAttribute('itemtype') ?? '').trim().split(/\s+/).map((type) => type.split(/[/#]/).at(-1)).join(' ') }
+    if (holders.includes(item) || holders.length > 8) return made
+    const walk = (element) => {
+      for (const name of (element.getAttribute('itemprop') ?? '').split(/\s+/).filter(Boolean)) {
+        const value = element.matches('[itemscope]') ? itemOf(element, [...holders, item]) : saidBy(element)
+        made[name] = name in made ? [made[name], value].flat() : value
+      }
+      if (!element.matches('[itemscope]')) for (const kid of element.children) walk(kid)
+    }
+    for (const kid of item.children) walk(kid)
+    for (const id of (item.getAttribute('itemref') ?? '').split(/\s+/).filter(Boolean)) {
+      const other = document.getElementById(id)
+      if (other) walk(other)
+    }
+    return made
+  }
+
+  /** The structured data on the page, as it is written. */
+  function structured() {
+    const [MOST, LONGEST] = [50, 200_000]
+    const scripts = [...document.scripts].filter(({ type }) => type.trim().toLowerCase().split(';')[0] === 'application/ld+json')
+    const items = [...document.querySelectorAll('[itemscope]:not([itemprop])')]
+    const all = [...scripts.map((script) => ({ from: 'JSON-LD', text: script.text })), ...items.slice(0, MOST).map((item) => ({ from: 'Microdata', text: JSON.stringify(itemOf(item)) }))]
+    return all.slice(0, MOST).map(({ from, text }) => ({ from, text: text.slice(0, LONGEST), cut: text.length > LONGEST }))
+  }
+
+  /** The icon that the page has for a phone from Apple: the largest, or the last of those that don't say. */
+  function touchIcon() {
+    const side = (link) => parseInt(link.sizes.value, 10) || 0
+    const [icon] = [...document.querySelectorAll('link[rel~="apple-touch-icon" i], link[rel~="apple-touch-icon-precomposed" i]')].reverse().sort((a, b) => side(b) - side(a))
+    return { address: icon?.href.slice(0, 2000) ?? '', sizes: icon?.sizes.value ?? '' }
+  }
+
   /** What the page says about itself to whoever shows a link to it. */
   function head() {
     const LONGEST = 2000
@@ -2001,6 +2092,7 @@
       canonical: document.querySelector('link[rel~="canonical" i]')?.getAttribute('href')?.trim().slice(0, LONGEST) ?? '',
       metas: [...metas].map(([name, content]) => ({ name, content })),
       picture,
+      rest: hash(JSON.stringify([structured(), document.querySelector('link[rel~="manifest" i]')?.href, touchIcon()])),
     }
   }
 
@@ -2267,11 +2359,17 @@
     tellPlace: afresh(tellPlace),
     dress,
     turn,
+    wantsRoom,
+    uncover,
+    leave,
     sideways,
     speed,
     stored,
     unstore,
     head,
+    structured,
+    touchIcon,
+    framed,
     pose,
     restyle,
     check: afresh(check),

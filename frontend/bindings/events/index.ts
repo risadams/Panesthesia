@@ -29,6 +29,11 @@ export const Asked = "asked";
 export const Changed = "changed";
 
 /**
+ * Name of the custom event "ended".
+ */
+export const Ended = "ended";
+
+/**
  * Name of the custom event "fetched".
  */
 export const Fetched = "fetched";
@@ -62,6 +67,16 @@ export const Marked = "marked";
  * Name of the custom event "questioned".
  */
 export const Questioned = "questioned";
+
+/**
+ * Name of the custom event "raised".
+ */
+export const Raised = "raised";
+
+/**
+ * Name of the custom event "scrolled".
+ */
+export const Scrolled = "scrolled";
 
 /**
  * Name of the custom event "shaped".
