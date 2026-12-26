@@ -14,7 +14,7 @@ The dark strip on the left holds the tools. Press one to open it, and press it a
 | [Debug](debug.md) | Console, network, speed, and what the site has stored |
 | [DevTools](devtools.md) | The browser's own, for one pane at a time |
 | [Check](check.md) | What needs a look: faint text, small targets, broken links |
-| [Compare](compare.md) | A design, a grid or guides over the panes |
+| [Compare](compare.md) | A design, a grid or guides over the panes, and what differs from how a page was |
 | [Share](share.md) | How a link to the page looks, and pictures of whole pages |
 | [Agent](agent.md) | Lets a coding agent you already use work in the panes |
 

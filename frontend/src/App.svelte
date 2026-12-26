@@ -612,6 +612,8 @@
 
   // What the window lays over the panes to compare them with. It stays when the bench is closed.
   let laid = $state.raw<Record<number, Laid>>({})
+  /** Whether Compare shows the page beside how it was, and not under a design. */
+  let earlier = $state(false)
   let scrolled = $state.raw<Record<number, Scrolled>>({})
   const lays = $derived(panes.some(({ id }) => laid[id]))
   function lay(id: number, what: Laid | undefined) {
@@ -824,12 +826,13 @@
         if (key !== sight) all.push({ name: `See the pages ${name.toLowerCase()}`, words: `${words} colour color blind blindness vision sight simulate`, go: () => attempt(see(key)) })
       }
     }
-    all.push({ name: `${bench === 'compare' ? 'Hide' : 'Show'} what lies over the panes`, words: 'compare design overlay mockup picture pixel perfect difference guides rulers', go: () => flip('compare') })
+    all.push({ name: `${bench === 'compare' && !earlier ? 'Hide' : 'Show'} what lies over the panes`, words: 'compare design overlay mockup picture pixel perfect difference guides rulers', go: () => (bench === 'compare' && !earlier ? (bench = undefined) : ([bench, earlier] = ['compare', false])) })
+    all.push({ name: 'Compare the page with how it was', words: 'before after visual regression difference snapshot baseline screenshot slider', go: () => ((bench = 'compare'), (earlier = true)) })
     if (panes.length > 0) {
       const has = shown.every(({ id }) => laid[id]?.grid)
       const grid = () => {
         for (const { id, width } of shown) lay(id, { ...(laid[id] ?? nothing()), grid: has ? undefined : usualGrid(width) })
-        if (!has) bench = 'compare'
+        if (!has) [bench, earlier] = ['compare', false]
       }
       all.push({ name: `${has ? 'Hide' : 'Show'} a grid of columns over the panes`, words: 'compare design overlay layout twelve gutter', go: grid })
     }
@@ -1235,7 +1238,7 @@
       close={() => (bench = undefined)}
     />
   {:else if bench === 'compare'}
-    <Compare panes={shown} {laid} {lay} {attempt} close={() => (bench = undefined)} />
+    <Compare panes={shown} pane={usual} {pick} {earlier} turn={(to) => (earlier = to)} {laid} {lay} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'share'}
     <Share pane={usual} part={sharing} turn={(part) => (sharing = part)} element={pickedIn(usual?.id)} copy={(element) => usual && attempt(copyShot(usual.id, element))} mark={(element) => usual && attempt(markShot(usual.id, element))} at={usual ? (places[usual.id]?.address ?? '') : ''} loading={usual ? (places[usual.id]?.loading ?? false) : false} {picturing} picture={(id) => attempt(picture(id))} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'devtools' && browser === 'ready'}
