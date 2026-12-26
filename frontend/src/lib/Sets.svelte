@@ -18,11 +18,15 @@
     /** How many panes there are. */
     count: number
     use: (name: string) => void
+    /** Saves one to a file. */
+    pass: (name: string) => Promise<void>
+    /** Adds those of a file. */
+    bring: () => Promise<void>
     saved: (name: string) => void
     close: () => void
   }
 
-  const { sets, changed, last, row, at, count, use, saved, close }: Props = $props()
+  const { sets, changed, last, row, at, count, use, pass, bring, saved, close }: Props = $props()
 
   let menu: HTMLElement
   let name = $state(untrack(() => last))
@@ -45,6 +49,11 @@
       problem = reason(error)
       return false
     }
+  }
+
+  function files(work: Promise<void>) {
+    problem = ''
+    work.catch((error: unknown) => (problem = reason(error)))
   }
 
   async function save(event: SubmitEvent) {
@@ -100,6 +109,7 @@
                 renaming = set.name
               }}><Icon name="build" size={14} /></button
             >
+            <button class="icon small" aria-label="Save {set.name} to a file" title="Save to a file" onclick={() => files(pass(set.name))}><Icon name="file" size={14} /></button>
             <button class="icon small" aria-label="Remove {set.name}" title="Remove" onclick={() => void change(Panes.RemoveSet(set.name))}><Icon name="close" size={14} /></button>
           {/if}
         </li>
@@ -114,6 +124,7 @@
     <button disabled={count === 0}>{known ? 'Replace' : 'Save'}</button>
     {#if at}<label class="page"><input type="checkbox" bind:checked={page} /> Open {hostOf(at)} with them</label>{/if}
   </form>
+  <p class="files"><button onclick={() => files(bring())}>Open a file</button> <span>Adds the sets that someone saved to it.</span></p>
   {#if problem}<p class="wrong" role="alert">{problem}</p>{/if}
 </div>
 
@@ -216,6 +227,19 @@
     flex-basis: 100%;
     gap: 8px;
     align-items: center;
+  }
+
+  .files {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin: 12px 0 0;
+    padding-block-start: 12px;
+    border-block-start: 1px solid var(--line);
+  }
+
+  .files button {
+    flex: none;
   }
 
   .wrong {

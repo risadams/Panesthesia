@@ -1247,6 +1247,21 @@ export interface Part {
 }
 
 /**
+ * Passed is what came of opening a file of sets.
+ */
+export interface Passed {
+    /**
+     * Every set there is now.
+     */
+    "sets": Set[] | null;
+
+    /**
+     * The names of those from the file, as they are here.
+     */
+    "added": string[] | null;
+}
+
+/**
  * Place is where a pane is.
  */
 export interface Place {

@@ -75,3 +75,29 @@ test('a set is renamed and removed, and says why it can not be', async ({ page, 
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
 })
+
+test('a set is saved to a file, and those of a file join the others', async ({ page, open }) => {
+  let chosen = false
+  const theirs = { ...phones, name: 'Theirs' }
+  const backend = await open({
+    ...answers,
+    'panes.PassSet': true,
+    'panes.TakeSets': () => {
+      if (!chosen) throw new Error('there is no set of panes in that file')
+      return { sets: [phones, theirs], added: ['Theirs'] }
+    },
+  })
+  await page.getByRole('button', { name: 'Sets', exact: true }).click()
+  const menu = page.getByRole('dialog', { name: 'Sets of panes' })
+  await menu.getByRole('button', { name: 'Save Phones to a file' }).click()
+  await expect(page.getByText('Saved Phones to a file.')).toBeVisible()
+  await menu.getByRole('button', { name: 'Open a file' }).click()
+  await expect(menu.getByRole('alert')).toContainText('here is no set of panes in that file.')
+  chosen = true
+  await menu.getByRole('button', { name: 'Open a file' }).click()
+  await expect(menu.getByRole('button', { name: /^Theirs 360/ })).toBeVisible()
+  await expect(menu.getByRole('alert')).toHaveCount(0)
+  // They are there to be used, and nothing used them.
+  expect(backend.calls.map(([name]) => name)).not.toContain('panes.UseSet')
+  expect(backend.calls.map(([name]) => name)).not.toContain('panes.Open')
+})

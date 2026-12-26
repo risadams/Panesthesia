@@ -52,8 +52,13 @@ func (k *sets) read() ([]Set, error) {
 		// Writing it anew would lose whatever is in it.
 		return nil, fmt.Errorf("the saved sets can't be read. Mend or remove %s, then try again", k.path)
 	}
+	return sound(were.Sets), nil
+}
+
+// sound returns those of the sets that make sense, with what makes none left out of them.
+func sound(were []Set) []Set {
 	found := []Set{}
-	for _, set := range were.Sets {
+	for _, set := range were {
 		panes := []Pane{}
 		for _, pane := range set.Panes {
 			if pane.check() == nil && len(panes) < mostPanes {
@@ -71,7 +76,7 @@ func (k *sets) read() ([]Set, error) {
 			found = append(found, set)
 		}
 	}
-	return found, nil
+	return found
 }
 
 func setName(typed string) (string, error) {

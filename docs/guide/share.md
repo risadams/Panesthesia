@@ -54,4 +54,4 @@ The strip at the bottom says that it's recording, and for how long. Press it to 
 
 It's an MP4 where your browser can make one, and a WebM where it can't. There's no sound in it, and it doesn't show the pointer. A film shows whatever the pages do, so look at it before you send it to somebody.
 
-Pictures and films are the only files the app writes where you choose.
+Pictures, films, [what Check found](check.md) and [sets of panes](sets.md#pass-one-on) are the only files the app writes where you choose.

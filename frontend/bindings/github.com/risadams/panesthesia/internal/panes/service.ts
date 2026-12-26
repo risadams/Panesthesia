@@ -359,6 +359,14 @@ export function Panes(): $CancellablePromise<$models.Pane[] | null> {
 }
 
 /**
+ * PassSet saves a set to a file for someone else, where the user says. It says whether it did. The
+ * addresses that are saved with the set stay here, and so do the names of sign-ins.
+ */
+export function PassSet(name: string): $CancellablePromise<boolean> {
+    return $Call.ByID(4178258842, name);
+}
+
+/**
  * Places returns where the panes are, for a window that wasn't there yet when they said so.
  */
 export function Places(): $CancellablePromise<$models.Place[] | null> {
@@ -652,6 +660,15 @@ export function Strained(): $CancellablePromise<string[] | null> {
  */
 export function Strictly(on: boolean): $CancellablePromise<void> {
     return $Call.ByID(1339673, on);
+}
+
+/**
+ * TakeSets asks for a file, and adds the sets in it to those there are. What makes no sense in it is
+ * left out, and so is what toPass leaves out: nobody here chose to open those addresses. A set whose name is taken gets
+ * another. Nothing is added if no file was chosen.
+ */
+export function TakeSets(): $CancellablePromise<$models.Passed> {
+    return $Call.ByID(3013632381);
 }
 
 /**
