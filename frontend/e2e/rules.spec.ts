@@ -102,6 +102,7 @@ test('what was changed is listed, undone, and said by the tool', async ({ page, 
   now = [change, { ...change, id: 8, selector: 'h1', missing: [] }]
   await say(page, 'changed', 2)
   await page.getByRole('button', { name: 'Build, 2 rules changed' }).click()
+  await page.getByRole('button', { name: 'Changes', exact: true }).click()
   const changes = page.getByRole('region', { name: 'Changes' })
   await expect(changes).toContainText('No file is changed')
   await expect(changes).toContainText('Not in 1280')
@@ -110,7 +111,7 @@ test('what was changed is listed, undone, and said by the tool', async ({ page, 
   await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Revert').map(([, id]) => id)).toEqual([7, 0])
   now = []
   await say(page, 'changed', 0)
-  await expect(changes).toHaveCount(0)
+  await expect(changes).toContainText('Nothing yet.')
   await expect(page.getByRole('button', { name: 'Build', exact: true })).toBeVisible()
 })
 
@@ -141,8 +142,9 @@ test('the words of what is picked are changed, and listed with the rest', async 
   await field.fill('Brot')
   await field.press('Enter')
   await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Reword')).toEqual([['panes.Reword', 1, 'Brot']])
+  await page.getByRole('button', { name: 'Changes', exact: true }).click()
   const changes = page.getByRole('region', { name: 'Changes' })
-  await expect(changes.getByRole('heading')).toHaveText('2 changes')
+  await expect(changes.getByRole('heading', { name: '2 changes' })).toBeVisible()
   await expect(changes).toContainText('“Brot”')
   await changes.getByRole('button', { name: 'Undo the change to .till' }).click()
   await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Revert')).toEqual([['panes.Revert', 10]])

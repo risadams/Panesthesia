@@ -59,8 +59,7 @@
   <button aria-label="Remove note {id}" onclick={() => attempt(Panes.RemoveNote(id))}>Remove</button>
 {/snippet}
 
-<section aria-label="Notes">
-  <h3>Notes</h3>
+<section>
   {#if pane}
     <form onsubmit={submits(leave)}>
       <label>On {name}<textarea rows="2" bind:value={draft}></textarea></label>
@@ -94,12 +93,7 @@
 
 <style>
   section {
-    padding: 12px 16px;
-    border-block-end: 1px solid var(--line);
-  }
-
-  h3 {
-    margin-block-end: 6px;
+    padding: 12px 20px;
   }
 
   form {

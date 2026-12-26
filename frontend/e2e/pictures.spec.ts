@@ -57,7 +57,7 @@ test('what is in sight is copied, and so is the picked element', async ({ page, 
   await expect(page.getByRole('contentinfo')).toContainText('Copied the picture')
   expect((await copied(page)).map(({ type }) => type)).toEqual(['image/png'])
 
-  await page.keyboard.press('Control+Shift+C')
+  await picked.getByRole('button', { name: 'Pick one' }).click()
   await page.getByLabel('The page at 390 by 844').click({ position: { x: 20, y: 20 } })
   await expect(picked).toContainText('h1.title')
   await picked.getByRole('button', { name: 'Copy' }).click()

@@ -2,7 +2,7 @@
      it was. -->
 <script lang="ts">
   import type { Pane } from '../../bindings/github.com/risadams/panesthesia/internal/panes'
-  import Bench from './Bench.svelte'
+  import Bench, { type Tabs } from './Bench.svelte'
   import { nameOf } from './devices'
   import Earlier from './Earlier.svelte'
   import Icon from './Icon.svelte'
@@ -24,6 +24,9 @@
   }
 
   const { panes, pane: usual, pick, earlier, turn, laid, lay, attempt, close }: Props = $props()
+
+  const PARTS = ['With a design', 'With how it was']
+  const tabs = $derived<Tabs>({ tool: 'Compare', label: 'Compare the page', names: PARTS, on: PARTS[Number(earlier)], turn: (to) => turn(to === PARTS[1]) })
 
   /** The pane that is being laid over, or none for every one. */
   let only = $state<number>()
@@ -65,23 +68,18 @@
   const sizing = (key: keyof Grid, value: number | undefined) => value !== undefined && change((_, { grid }) => (grid ? { grid: { ...grid, [key]: value } } : {}))
 </script>
 
-<Bench title="Compare" about={earlier ? 'What else moved when you changed something' : 'Lay a design, a grid or guides over the panes. The pages never know of it'} {close}>
-  {#snippet controls()}
-    <div class="group" role="group" aria-label="Compare the page">
-      <button aria-pressed={!earlier} onclick={() => turn(false)}>With a design</button>
-      <button aria-pressed={earlier} onclick={() => turn(true)}>With how it was</button>
-    </div>
-    {#if !earlier}
-      <label class="for">
-        <span>Over</span>
-        <select bind:value={() => first && those.length === 1 && only ? String(only) : '', (id) => (only = Number(id) || undefined)}>
-          <option value="">Every pane</option>
-          {#each panes as pane (pane.id)}<option value={String(pane.id)}>{nameOf(pane)}, {pane.width}</option>{/each}
-        </select>
-      </label>
-      <button disabled={those.every(({ id }) => isNothing(laid[id]))} onclick={() => those.forEach(({ id }) => lay(id, undefined))}>Clear</button>
-    {/if}
-  {/snippet}
+{#snippet over()}
+  <label class="for">
+    <span>Over</span>
+    <select bind:value={() => first && those.length === 1 && only ? String(only) : '', (id) => (only = Number(id) || undefined)}>
+      <option value="">Every pane</option>
+      {#each panes as pane (pane.id)}<option value={String(pane.id)}>{nameOf(pane)}, {pane.width}</option>{/each}
+    </select>
+  </label>
+  <button disabled={those.every(({ id }) => isNothing(laid[id]))} onclick={() => those.forEach(({ id }) => lay(id, undefined))}>Clear</button>
+{/snippet}
+
+<Bench title="Compare" about={earlier ? 'What else moved when you changed something' : 'Lay a design, a grid or guides over the panes. The pages never know of it'} {tabs} controls={earlier ? undefined : over} {close}>
   {#if earlier}
     <Earlier {panes} pane={usual} {pick} {attempt} />
   {:else}

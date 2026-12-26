@@ -26,7 +26,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/frames?*', () => undefined) // Left waiting, as Go leaves it.
 })
 
-const inspector = (page: Page) => page.getByRole('complementary', { name: 'Inspector' })
+const inspector = (page: Page) => page.getByRole('region', { name: 'Element', exact: true })
 const outlines = (page: Page) => page.locator('main .outline')
 
 test('what is pressed is picked in every pane, and the page hears nothing of it', async ({ page, open }) => {
@@ -85,7 +85,7 @@ test('the inspector says what differs, and follows the pages', async ({ page, op
   await say(page, 'shaped', { ...absent, pane: 1, problem: 'missing' })
   await expect(about.getByRole('row').first()).toHaveText(/390\s*Not in this pane/)
 
-  await about.getByRole('button', { name: 'Close the inspector' }).click()
+  await about.getByRole('button', { name: 'Close' }).click()
   await expect(outlines(page)).toHaveCount(0)
   // Once when the window opened, and now.
   await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Unpick').length).toBe(2)
@@ -145,7 +145,7 @@ test('two colours are picked, copied and compared', async ({ page, open }) => {
   await page.keyboard.press('Control+k')
   await page.keyboard.type('pick a colour')
   await page.keyboard.press('Enter')
-  const own = inspector(page).getByRole('region', { name: 'Colours' })
+  const own = page.getByRole('region', { name: 'Colours' })
   await expect(own.getByRole('button', { name: 'Colour, from a pane' })).toHaveAttribute('aria-pressed', 'true')
   const canvas = page.locator('main canvas').nth(1)
   await canvas.hover()

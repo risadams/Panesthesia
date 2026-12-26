@@ -24,13 +24,13 @@ test('a note is left on what is picked, answered, and removed', async ({ page, o
   const backend = await open(answers)
   const last = (name: string) => backend.calls.filter(([one]) => one === name).at(-1)?.slice(1)
   await page.getByRole('button', { name: 'Build' }).click()
+  await page.getByRole('button', { name: 'Notes', exact: true }).click()
   const notes = page.getByRole('region', { name: 'Notes' })
   const first = notes.getByRole('article', { name: 'Note 1' })
   await expect(first).toContainText('Make this fit')
   await expect(notes.getByRole('textbox', { name: 'On div.shelf' })).toBeHidden() // Nothing is picked.
 
   await first.getByRole('button', { name: 'Pick div.shelf, which note 1 is on' }).click()
-  await expect(page.getByRole('heading', { name: 'div.shelf' })).toBeVisible()
   expect(last('panes.PickNoted')).toEqual([1, 1])
   await expect(page.locator('main .outline')).toHaveCount(2)
 
@@ -56,6 +56,7 @@ test('a note is left on what is picked, answered, and removed', async ({ page, o
 test('a note on another page opens that page', async ({ page, open }) => {
   const backend = await open(answers)
   await page.getByRole('button', { name: 'Build' }).click()
+  await page.getByRole('button', { name: 'Notes', exact: true }).click()
   const notes = page.getByRole('region', { name: 'Notes' })
   await notes.getByText('On other pages').click()
   await notes.getByRole('button', { name: 'Open /about, which note 2 is on' }).click()

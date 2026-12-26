@@ -58,6 +58,10 @@ On a pane itself you'll find:
 
 The bottom line says what just happened, what's wrong and how many panes are awake. Some of its words are buttons. **Scrolls sideways in 2 panes** takes you to the first of them.
 
-## The tray
+## The panel
 
-Debug, Check, Compare, Share and Agent open in a tray under the panes. Drag its edge to resize it, or pin it to the right with the button at its end. It opens there again next time.
+Every tool opens in the same panel, one at a time. Its parts are along the top: Check has **Found**, **View**, **Outline** and three more. A tool opens again at the part you left.
+
+The panel is at the right of the panes, or at the bottom for Debug, whose lists are wide. The button at its end moves it to the other side, and dragging its edge resizes it. Each tool is remembered where you put it, and as large. In a narrow window there's no room beside the panes, so it's at the bottom until there is.
+
+What you picked stays picked while you go from one tool to another, until you close the panel.

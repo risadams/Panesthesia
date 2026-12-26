@@ -57,6 +57,7 @@ The foundation: one page at every width at once, and tools that look at all of t
 - Saved sets of panes, the last ten addresses, the sites that run on your computer, options, and sizes of your own. The app opens as you left it, and a set can be passed on as a file. (#92, #103, #109, #110, #112, #113, #114, #116, #184, #186)
 - Four themes, each light and dark: Ink, Corporate, Phosphor and High Contrast, which holds 7:1. **Look** has them. (#228)
 - The app's own text and buttons from 80% to 200%, without a change to what the pages see. Ctrl with the wheel zooms the panes. (#229)
+- Every tool opens in one panel, at the right or at the bottom, where you left it. (#230)
 - One key hides the tools and leaves the panes, and the window can stay above the others. (#185)
 - `panesthesia` with an address or a folder opens it, in the window that's there if one is. A `panesthesia://` link does too, and asks first if the site isn't on this computer. (#183)
 - **Find a tool**, with Ctrl K, does anything the window can by name. (#51, #56)

@@ -25,6 +25,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 const flip = (page: Page) => page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Check' }).click()
+const part = (page: Page, name: string) => page.getByRole('group', { name: 'Check shows' }).getByRole('button', { name }).click()
 
 test('what needs a look is listed once, and shown where it is', async ({ page, open }) => {
   const backend = await open(answers)
@@ -62,6 +63,7 @@ test('text can need the stricter contrast, and a colour that would do is shown',
   await expect(items.first()).toContainText('The nearest colour that passes is #595959.')
   await expect(items.first().locator('i')).toHaveCSS('background-color', 'rgb(89, 89, 89)')
   await expect(items.last()).toContainText('Its for leads to town, and nothing has that id.')
+  await part(page, 'View')
   await page.getByRole('checkbox', { name: 'Text needs 7:1' }).check()
   await expect.poll(asked).toEqual([false, true])
   await expect.poll(() => page.evaluate(() => localStorage.getItem('strict'))).toBe('on')
@@ -72,6 +74,7 @@ test('text can need the stricter contrast, and a colour that would do is shown',
 test('the outline is of the pane that is picked', async ({ page, open }) => {
   await open(answers)
   await flip(page)
+  await part(page, 'Outline')
   const outline = page.getByRole('region', { name: 'Outline' }).getByRole('listitem')
   await expect(outline).toHaveText(['h1 Bakery', 'h3 Hoursskips a level'])
   await page.locator('main canvas').nth(1).click()
@@ -96,6 +99,7 @@ test('the pages can be seen as others do, and the window says so until they no l
   const seen = () => backend.calls.filter(([name]) => name === 'panes.See').map(([, sight]) => sight)
   await expect.poll(seen).toEqual(['']) // The window may be a new one.
   await flip(page)
+  await part(page, 'View')
   await page.getByRole('combobox', { name: 'See the pages' }).selectOption({ label: 'Without green' })
   await expect.poll(seen).toEqual(['', 'green'])
   await expect(page.getByRole('status').last()).toContainText('The pages are seen without green.')
@@ -120,6 +124,7 @@ test('a sight that the browser has not got is drawn over the panes, as strong as
   const sights = page.getByRole('combobox', { name: 'See the pages' })
   const strong = page.getByRole('slider', { name: 'How strong' })
   await flip(page)
+  await part(page, 'View')
   await expect(strong).toHaveCount(0)
   await sights.selectOption({ label: 'On a dim screen' })
   await expect(page.getByRole('status').last()).toContainText('The pages are seen on a dim screen.')
@@ -164,14 +169,16 @@ test('links are followed when that is asked for, and the broken ones are listed'
   await flip(page)
   const items = page.getByRole('region', { name: 'What needs a look' }).getByRole('listitem')
   await expect(items).toHaveText([/The link leads to #lost, and nothing on the page is called that/])
+  await part(page, 'Outline')
   await expect(page.getByText('They lead to 3 places.')).toBeVisible()
   expect(followed()).toBe(0)
 
   await page.getByRole('button', { name: 'Follow them' }).click()
-  await expect(items.filter({ hasText: 'bakery.example/gone answered 404' })).toHaveCount(1)
   await expect(page.getByText('1 of 3 work.')).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'bakery.example/closed' })).toContainText('403')
   expect(followed()).toBe(3)
+  await part(page, 'Found')
+  await expect(items.filter({ hasText: 'bakery.example/gone answered 404' })).toHaveCount(1)
 })
 
 test('what was found is copied or saved, without what follows a ? in the address', async ({ page, open }) => {
@@ -195,8 +202,8 @@ test('what was found is copied or saved, without what follows a ? in the address
   expect(saved()[0][2]).not.toContain('secret')
 
   const list = page.getByRole('region', { name: 'What needs a look' })
-  await list.getByRole('button', { name: 'Copy all' }).click()
-  await expect(list.getByRole('button', { name: 'Copied' })).toBeVisible()
+  await page.getByRole('button', { name: 'Copy all' }).click()
+  await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible()
   await list.getByRole('listitem').last().getByRole('button', { name: /^Copy/ }).click()
   await expect(list.getByRole('listitem').last()).toContainText('Copied')
   expect(copied[0]).toBe(saved()[0][2])
@@ -208,9 +215,10 @@ test('what matters is drawn over the pages, and the page itself is let be', asyn
   const asked = () => backend.calls.filter(([name]) => name === 'panes.Mark').map(([, kinds]) => kinds)
   await expect.poll(asked).toEqual([[]])
   await flip(page)
-  const group = page.getByRole('region', { name: 'Draw on the pages' })
-  await group.getByRole('button', { name: 'Headings' }).click()
-  await group.getByRole('button', { name: 'Boxes' }).click()
+  await part(page, 'View')
+  const group = page.getByRole('group', { name: 'Draw on the pages' })
+  await group.getByRole('checkbox', { name: 'Headings' }).check()
+  await group.getByRole('checkbox', { name: 'Boxes' }).check()
   await expect.poll(asked).toEqual([[], ['headings'], ['headings', 'boxes']])
   const box = { x: 39, y: 100, width: 312, height: 50 }
   await say(page, 'marked', { pane: 1, boxes: [box, box], marks: [{ kind: 'headings', label: 'h3', bad: true, box }] })
@@ -243,16 +251,17 @@ test('the layout is strained, and one press puts it all back', async ({ page, op
   const asked = () => backend.calls.filter(([name]) => name === 'panes.Strain').map(([, kinds]) => kinds)
   await expect.poll(asked).toEqual([[]]) // The window may be a new one.
   await flip(page)
+  await part(page, 'View')
   const group = page.getByRole('group', { name: 'Strain the layout' })
-  await group.getByRole('button', { name: 'Longer words' }).click()
+  await group.getByRole('checkbox', { name: 'Longer words' }).check()
   await expect(page.getByText('Longer words. A third longer, as a translation is.')).toBeVisible()
-  await group.getByRole('button', { name: 'No scripts' }).click()
+  await group.getByRole('checkbox', { name: 'No scripts' }).check()
   await expect.poll(asked).toEqual([[], ['longer'], ['longer', 'scripts']])
 
   refuse = true
-  await group.getByRole('button', { name: 'No styles' }).click()
+  await group.getByRole('checkbox', { name: 'No styles' }).click()
   await expect(page.getByRole('alert')).toContainText('too busy')
-  await expect(group.getByRole('button', { name: 'No styles' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(group.getByRole('checkbox', { name: 'No styles' })).not.toBeChecked()
   refuse = false
   await flip(page)
   await page.getByRole('button', { name: 'Put it all back' }).click()

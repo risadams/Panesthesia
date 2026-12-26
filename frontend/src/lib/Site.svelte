@@ -50,7 +50,7 @@
   }
 </script>
 
-<Bench title="Many pages" about="What needs a look on a whole site" {tabs} {close}>
+<Bench title="Site" about="What needs a look on a whole site" {tabs} {close}>
   {#snippet controls()}
     {#if walk.walked.length > 0 && !walk.going}
       <button onclick={() => attempt(copy())}>Copy all</button>
