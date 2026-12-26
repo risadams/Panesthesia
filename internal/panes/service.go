@@ -44,6 +44,20 @@ type Pane struct {
 	Zone     string `json:"zone,omitempty"`     // The time zone, such as "Africa/Cairo".
 	Place    string `json:"place,omitempty"`    // Latitude and longitude, such as "30.04, 31.24".
 	RTL      bool   `json:"rtl,omitempty"`      // Whether the page is laid out from right to left, whatever it says.
+	Session  string `json:"session,omitempty"`  // Whose sign-ins it has. Panes with the same name share them. Empty is the profile, as most have.
+	Own      string `json:"own,omitempty"`      // The site that it keeps to while the others go elsewhere, as it was typed.
+	Stays    bool   `json:"stays,omitempty"`    // Whether it stays at that address, and doesn't go to the same page there.
+	// What a phone takes of the page, in the page's pixels.
+	Notch int  `json:"notch,omitempty"` // At the top, or at both sides when it is wider than it is high.
+	Strip int  `json:"strip,omitempty"` // At the bottom, for swiping.
+	Bars  int  `json:"bars,omitempty"`  // By how much the browser's bars make the page less high while they are out.
+	Keys  bool `json:"keys,omitempty"`  // Whether a keyboard comes up for a field.
+	// Whether the page is shown as an app that was installed: without the browser's bars, and with a display mode
+	// of standalone.
+	Installed bool `json:"installed,omitempty"`
+	// What it runs on. The panes share this computer, so it is no more than like it.
+	Network string `json:"network,omitempty"` // "fair", "slow", "slower" or "none". Empty is this computer's own.
+	Slowed  int    `json:"slowed,omitempty"`  // How many times slower its processor is, up to 20. Zero is as it is.
 }
 
 // reference is the panes that the first launch begins with. Their sizes are those the performance targets are set for
@@ -76,12 +90,19 @@ type Service struct {
 	edits        edits
 	tools        tools
 	card         card
+	scrolling    atomic.Bool // Whether the window follows how far the panes are scrolled.
+	shot         card        // What was asked for last to be copied or drawn on.
+	earliers     earliers
+	recorder     recorder
+	was, now     card // The two that were compared last.
 	marked       marked
 	sets         sets
 	folder       folderWatch
 	samples      samples
 	served       served
 	certificates certificates
+	headers      headers
+	sessions     sessions
 	sight        atomic.Pointer[setting] // How the pages are seen, if that isn't as they are.
 
 	known atomic.Value // What the browser's clipboard holds, as far as the app knows.
@@ -105,6 +126,7 @@ type Service struct {
 type page struct {
 	*chromium.Page
 	id      int
+	session string // The browser's name for the session it is in. Empty is the profile.
 	settler *settler
 	told    told
 	drawing drawing
@@ -112,6 +134,7 @@ type page struct {
 	// pointing is held while the pointer is put where another pane has it.
 	pointing sync.Mutex
 	fitting  fitting
+	keyboard keyboard
 	shaping  shaping
 	marking  marking
 	reading  sync.Mutex // Held while its stylesheets are read.
@@ -123,6 +146,8 @@ type page struct {
 	width, height int     // The size it is shown at, in the screen's pixels. Zero out of sight.
 	density       float64 // How many of the screen's pixels make one of the window's.
 	streaming     bool    // Whether the browser sends its pictures.
+	filmed        Size    // How large they are at least, while it is being recorded.
+	recorded      atomic.Pointer[film]
 	asleep        atomic.Bool
 	missed        missed // Only for whoever holds Service.arranging.
 	gone          atomic.Bool
@@ -143,7 +168,7 @@ type page struct {
 
 	dressing sync.Mutex // Held while it is given CSS that is being tried.
 
-	opening string // The browser's name for what begin gave it. Only for whoever holds mu, once it is open.
+	opening []string // The browser's names for what begin gave it. Only for whoever holds mu, once it is open.
 
 	worldMu sync.Mutex
 	world   string // The browser's name for where page.js runs in the page that is open.
@@ -163,12 +188,18 @@ type Tell struct {
 	ChooseFolder func() (string, error)
 	// Went is called when a pane has gone somewhere, or begins or ends loading.
 	Went func(Place)
+	// Ended is called when a recording has ended by itself. StopRecording is still to be called.
+	Ended func()
 	// Stopped is called when the browser has gone and nobody closed it. Panes starts it again.
 	Stopped func()
+	// Scrolled is called when a pane is scrolled, while FollowScrolling is on.
+	Scrolled func(Scrolled)
 	// Tipped is called when what the pointer is on has other words to say for itself, or none.
 	Tipped func(Tip)
 	// Fitted is called when a pane's page begins or stops scrolling sideways.
 	Fitted func(Fits)
+	// Raised is called when a pane's keyboard comes up or is put away.
+	Raised func(Keyboard)
 	// Marked is called when what is marked has moved or changed in a pane.
 	Marked func(Marks)
 	// Arranged is called with every pane when an agent added or removed one.
@@ -206,6 +237,10 @@ type Tell struct {
 func NewService(find func() (chromium.Installed, error), folder string, tell Tell) *Service {
 	s := &Service{find: find, profile: filepath.Join(folder, "browser"), tell: tell, frames: newFrames()}
 	s.network.clear()
+	s.shot.kind, s.was.kind, s.now.kind = "image/png", "image/png", "image/png"
+	s.recorder.path = filepath.Join(folder, "recording")
+	s.recorder.discard() // Of a launch that was cut short.
+	s.earliers.folder = filepath.Join(folder, "earlier")
 	s.kept.path = filepath.Join(folder, "panes.json")
 	s.sets.path = filepath.Join(folder, "sets.json")
 	s.served.path = filepath.Join(folder, "folders.json")
@@ -213,15 +248,24 @@ func NewService(find func() (chromium.Installed, error), folder string, tell Tel
 	s.edits.path = filepath.Join(folder, "changes.json")
 	s.edits.read()
 	s.options.path = filepath.Join(folder, "options.json")
+	s.headers.path = filepath.Join(folder, "headers.json")
+	s.headers.read()
 	s.begin()
 	return s
 }
 
-// ServeHTTP serves the panes' pictures, and the one that a link to a page shows.
+// ServeHTTP serves the panes' pictures, the one that a link to a page shows, and those that were
+// asked for last to be copied or compared.
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if number := r.URL.Query().Get("card"); number != "" {
 		s.card.serve(w, number)
 		return
+	}
+	for name, picture := range map[string]*card{"shot": &s.shot, "was": &s.was, "now": &s.now} {
+		if number := r.URL.Query().Get(name); number != "" {
+			picture.serve(w, number)
+			return
+		}
 	}
 	s.frames.ServeHTTP(w, r)
 }
@@ -290,11 +334,20 @@ func (s *Service) Panes(ctx context.Context) ([]Pane, error) {
 }
 
 func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane) (*page, error) {
-	opened, err := browser.NewPage(ctx)
+	session, err := s.sessions.find(ctx, browser, pane.Session)
 	if err != nil {
 		return nil, err
 	}
-	made := &page{Page: opened, id: pane.ID, pane: pane, keysDown: map[string]bool{}}
+	var opened *chromium.Page
+	if pane.Installed {
+		opened, err = browser.NewInstalledPage(ctx)
+	} else {
+		opened, err = browser.NewPageIn(ctx, session)
+	}
+	if err != nil {
+		return nil, err
+	}
+	made := &page{Page: opened, id: pane.ID, session: session, pane: pane, keysDown: map[string]bool{}}
 	s.draw(made)
 	made.settler.rested = func() {
 		ctx, cancel := context.WithTimeout(context.Background(), describing)
@@ -306,14 +359,22 @@ func (s *Service) open(ctx context.Context, browser *chromium.Browser, pane Pane
 	}
 	s.hear(made, opened)
 	s.overhear(made, opened)
+	s.head(opened)
 	if err := made.tellFrames(ctx, func(frame *chromium.Page) {
 		s.hear(made, frame)
 		s.overhear(made, frame)
+		s.head(frame)
+		if patterns := s.headers.patterns(); len(patterns) > 0 {
+			holdIn(frame, patterns, false)
+		}
 	}); err != nil {
 		return nil, err
 	}
 	if err := made.emulate(ctx, pane, browser); err != nil {
 		return nil, err
+	}
+	if len(s.headers.patterns()) > 0 {
+		s.hold(made)
 	}
 	if seen := s.sight.Load(); seen != nil {
 		if err := made.see(ctx, *seen); err != nil {
@@ -359,6 +420,8 @@ func (s *Service) draw(made *page) {
 			ID   int    `json:"sessionId"`
 			Of   struct {
 				Scale  float64 `json:"pageScaleFactor"`
+				X      float64 `json:"scrollOffsetX"`
+				Y      float64 `json:"scrollOffsetY"`
 				Width  float64 `json:"deviceWidth"` // Of what is drawn.
 				Height float64 `json:"deviceHeight"`
 			} `json:"metadata"`
@@ -381,6 +444,8 @@ func (s *Service) draw(made *page) {
 			return
 		}
 		made.told.scale.Store(math.Float64bits(picture.Of.Scale))
+		s.scrolled(made, Scrolled{Pane: made.id, X: picture.Of.X, Y: picture.Of.Y, Scale: picture.Of.Scale})
+		made.taken(picture.Data)
 		made.settler.stream(picture.Data, rest)
 	})
 }
@@ -415,31 +480,47 @@ func (s *Service) goTo(ctx context.Context, full string) (string, error) {
 	pages := s.awake()
 	s.loadAgain()
 	s.certificates.askAgain()
+	own := s.keepsOwn()
 	failures := make(chan error, len(pages))
-	for _, page := range pages {
+	for id, page := range pages {
 		go func() {
-			var answer struct {
-				Problem string `json:"errorText"`
+			to := full
+			if pane, its := own[id]; its {
+				if to = pane.where(full); pane.Stays && page.where.address() != "" {
+					failures <- nil
+					return
+				}
 			}
-			err := page.Call(ctx, "Page.navigate", map[string]any{"url": full}, &answer)
-			if err == nil && answer.Problem == "net::ERR_ABORTED" && s.certificates.refused(full) {
-				answer.Problem = "net::ERR_CERT_AUTHORITY_INVALID" // The browser no longer says so once it was asked about.
-			}
-			// A second Open while the first is still going ends the first, and isn't a fault.
-			// One that wants a name and a password is about to be asked for them.
-			if err == nil && answer.Problem != "" && answer.Problem != "net::ERR_ABORTED" && answer.Problem != "net::ERR_INVALID_AUTH_CREDENTIALS" {
-				err = failure(answer.Problem, full)
-			}
-			failures <- err
+			failures <- s.navigate(ctx, page, to)
 		}()
 	}
 	var failed error
 	for range pages {
 		if err := <-failures; err != nil {
-			failed = err // They all fail for the same reason, so one will do.
+			failed = err // They mostly fail for the same reason, so one will do.
 		}
 	}
 	return full, failed
+}
+
+// navigate opens an address in one pane.
+func (s *Service) navigate(ctx context.Context, page *page, full string) error {
+	var answer struct {
+		Problem string `json:"errorText"`
+	}
+	err := page.Call(ctx, "Page.navigate", map[string]any{"url": full}, &answer)
+	if err == nil && answer.Problem == "net::ERR_ABORTED" && s.certificates.refused(full) {
+		answer.Problem = "net::ERR_CERT_AUTHORITY_INVALID" // The browser no longer says so once it was asked about.
+	}
+	// A second Open while the first is still going ends the first, and isn't a fault.
+	// One that wants a name and a password is about to be asked for them.
+	if page.cut() {
+		answer.Problem = "" // It has no network because that was asked for.
+	}
+	if err == nil && answer.Problem != "" && answer.Problem != "net::ERR_ABORTED" && answer.Problem != "net::ERR_INVALID_AUTH_CREDENTIALS" {
+		err = failure(answer.Problem, full)
+	}
+	return err
 }
 
 // Show says how large a pane is on the screen, in the screen's own pixels, and how many of those
@@ -471,7 +552,7 @@ func (p *page) show(ctx context.Context, width, height int, density float64) err
 
 // start begins a pane's pictures, if it is in sight. p.mu is held.
 func (p *page) start(ctx context.Context) error {
-	if p.streaming || p.width == 0 || p.height == 0 {
+	if p.streaming || (p.width == 0 || p.height == 0) && p.filmed.Width == 0 {
 		return nil
 	}
 	if err := p.stream(ctx); err != nil {
@@ -503,7 +584,7 @@ func (p *page) stream(ctx context.Context) error {
 	normal := func(pixels, most int) int {
 		return min(max(1, int(math.Round(float64(pixels)/max(1, p.density)))), most)
 	}
-	how := map[string]any{"format": "jpeg", "quality": 85, "maxWidth": normal(p.width, p.pane.Width), "maxHeight": normal(p.height, p.pane.Height)}
+	how := map[string]any{"format": "jpeg", "quality": 85, "maxWidth": max(normal(p.width, p.pane.Width), p.filmed.Width), "maxHeight": max(normal(p.height, p.pane.Height), p.filmed.Height)}
 	if p.tool != nil {
 		how = map[string]any{"format": "png", "maxWidth": p.pane.Width, "maxHeight": p.pane.Height}
 	}
@@ -528,7 +609,7 @@ func (p *page) still(ctx context.Context) ([]byte, error) {
 	p.mu.Lock()
 	width, pane, streaming := p.width, p.pane, p.streaming
 	p.mu.Unlock()
-	if !streaming || p.tool != nil { // Every picture of the browser's tools is sharp.
+	if !streaming || width == 0 || p.tool != nil { // Every picture of the browser's tools is sharp.
 		return nil, nil
 	}
 	return p.capture(ctx, pane, float64(width)/float64(pane.Width), map[string]any{
@@ -541,6 +622,7 @@ func (p *page) still(ctx context.Context) ([]byte, error) {
 func (s *Service) ServiceShutdown() error {
 	s.keepLast()
 	s.unwatch()
+	s.recorder.quit()
 	s.mu.Lock()
 	browser := s.browser
 	s.browser = nil

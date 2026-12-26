@@ -77,7 +77,9 @@ func (s *Service) pace(p *page) time.Duration {
 	switch {
 	case p.tool != nil:
 		return 0
-	case s.behind.Load():
+	case p.recorded.Load() != nil && p.id != used:
+		return paceFollowed
+	case s.behind.Load() && p.recorded.Load() == nil:
 		return paceIdle
 	case p.id == used:
 		return paceUsed
