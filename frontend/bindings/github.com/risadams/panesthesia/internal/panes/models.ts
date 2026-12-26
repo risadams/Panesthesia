@@ -828,6 +828,22 @@ export interface Pane {
 }
 
 /**
+ * Part is an element that a measure is about. PointLayer takes its number.
+ */
+export interface Part {
+    /**
+     * Zero if the page doesn't have it any more.
+     */
+    "layer": number;
+    "name": string;
+
+    /**
+     * How much of the measure it is.
+     */
+    "by": number;
+}
+
+/**
  * Place is where a pane is.
  */
 export interface Place {
@@ -1111,6 +1127,22 @@ export interface Speed {
      * How much the page moved by itself, as Cumulative Layout Shift.
      */
     "jumps": number;
+
+    /**
+     * Press is the longest that the page took to show what a press or a key did, as Interaction to
+     * Next Paint. It is zero until something was pressed.
+     */
+    "press": number;
+
+    /**
+     * What the largest one is.
+     */
+    "big": Part;
+
+    /**
+     * What moved, the most first.
+     */
+    "jumped": Part[] | null;
 }
 
 /**

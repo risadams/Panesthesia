@@ -13,7 +13,7 @@ const requests = [
   request(2, 'hours', 'Fetch', [by(1, { status: 404, size: 200 }), by(2, { state: 'failed', status: 0, size: 0, why: 'net::ERR_FAILED' })], 'POST'),
   request(3, 'wide.jpg', 'Image', [by(2, { cached: true, size: 0 })]),
 ]
-const speed = (pane: number, more = {}) => ({ pane, problem: '', answer: 20, first: 210, largest: 1420, loaded: 900, jumps: 0, ...more })
+const speed = (pane: number, more = {}) => ({ pane, problem: '', answer: 20, first: 210, largest: 1420, loaded: 900, jumps: 0, press: 0, big: { layer: 0, name: '', by: 0 }, jumped: [], ...more })
 const answers = { 'panes.Panes': panes, 'panes.Show': null, 'panes.Input': null, 'panes.Requests': requests, 'panes.Speeds': [speed(1), speed(2, { jumps: 0.14, largest: 0 })] }
 
 test.beforeEach(async ({ page }) => {
@@ -107,4 +107,21 @@ test('how fast the page was is beside the other panes', async ({ page, open }) =
   await expect(row('Size')).toHaveText(['6.3 kB', '6.1 kB'])
   await page.getByRole('button', { name: 'Pick Laptop' }).click()
   await expect(page.getByRole('figure').nth(1)).toHaveClass(/picked/)
+})
+
+test('what the largest item is and what jumped are outlined at a press', async ({ page, open }) => {
+  const backend = await open({
+    ...answers,
+    'panes.Speeds': [speed(1, { big: { layer: 12, name: 'img.wide', by: 0 }, jumps: 0.2, jumped: [{ layer: 14, name: 'p#hours', by: 0.2 }] }), speed(2, { press: 240 })],
+    'panes.PointLayer': { name: 'img.wide', path: [], shapes: [{ pane: 1, problem: '', box: { x: 0, y: 0, width: 300, height: 200 }, margin: [0, 0, 0, 0], border: [0, 0, 0, 0], padding: [0, 0, 0, 0], scale: 1, styles: [] }] },
+  })
+  await page.getByRole('button', { name: 'Debug' }).click()
+  await page.getByRole('button', { name: 'Speed' }).click()
+  await expect(page.getByRole('row', { name: 'Answer to a press' }).getByRole('cell')).toHaveText(['Press something', '240 ms'])
+  await expect(page.getByRole('button', { name: 'p#hours' })).toBeVisible()
+  await page.getByRole('button', { name: 'img.wide' }).click()
+  await expect(page.locator('main .outline')).toHaveCount(1)
+  expect(backend.calls.find(([name]) => name === 'panes.PointLayer')).toEqual(['panes.PointLayer', 1, 12, true])
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('main .outline')).toHaveCount(0)
 })

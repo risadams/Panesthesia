@@ -30,7 +30,11 @@ What follows a `?` in an address may be private, and headers often are. You see 
 
 ## Speed
 
-The usual measures side by side: first byte, first text, largest item, page jumps, requests and size. The panes load at the same moment and share your processor, so compare them with each other and don't quote them.
+The usual measures side by side: first byte, first text, largest item, page jumps, requests and size. Once you've pressed something, or typed, you also see the longest the page took to show it (INP).
+
+The largest item and what jumped are named under their numbers. Press a name, and it's brought into sight and outlined in every pane that has it.
+
+The panes load at the same moment and share your processor, so compare them with each other and don't quote them.
 
 ## Stored
 

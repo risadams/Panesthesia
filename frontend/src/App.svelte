@@ -603,10 +603,16 @@
     pointing(latest)
   }
 
-  // What a check shows is outlined for as long as the bench is open, or the inspector is.
+  // What a check shows is outlined for as long as the bench is open, or the inspector is. So is what
+  // the speed of a page is about.
   const checks = $derived(bench === 'check')
+  const outlines = $derived(checks || bench === 'Speed')
+  function outline(pane: number, layer: number) {
+    pick(pane)
+    point(pane, { layer, pick: true })
+  }
   $effect(() => {
-    if (!checks) return
+    if (!outlines) return
     return () => {
       if (untrack(() => inspects)) return
       picked = undefined
@@ -824,7 +830,7 @@
       for (const [kind, { name, words }] of Object.entries(FILLS)) all.push({ name, words, go: () => attempt(fill(id, kind)) })
     }
     if (place?.address) all.push({ name: 'Drop a sample file on the page', words: 'upload drag attach form test picture pdf', go: drop })
-    const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls load', Stored: 'debug cookies local session storage indexeddb clear' }
+    const WORDS = { Console: 'debug errors log script javascript', Network: 'debug requests fetch files size', Speed: 'debug performance vitals fcp lcp cls inp load largest jumps', Stored: 'debug cookies local session storage indexeddb clear' }
     for (const name of DEBUG) all.push({ name: `${bench === name ? 'Hide' : 'Show'} ${name === 'Stored' ? 'what is stored' : name.toLowerCase()}`, words: WORDS[name], go: () => (bench === name ? (bench = undefined) : tabs.turn(name)) })
     if (usual) {
       const { id, width } = usual
@@ -1211,7 +1217,7 @@
   {:else if bench === 'Network'}
     <Network {panes} {tabs} {pick} close={() => (bench = undefined)} />
   {:else if bench === 'Speed'}
-    <Speed {panes} {tabs} {pick} close={() => (bench = undefined)} />
+    <Speed panes={shown} {tabs} {pick} show={outline} close={() => (bench = undefined)} />
   {:else if bench === 'Stored'}
     <Stored pane={usual} {tabs} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'check'}
@@ -1219,10 +1225,7 @@
       panes={shown}
       pane={usual}
       at={shown.map(({ id }) => `${places[id]?.address} ${places[id]?.loading}`).join(' ')}
-      show={(id, layer) => {
-        pick(id)
-        point(id, { layer, pick: true })
-      }}
+      show={outline}
       {sight}
       see={(wanted) => attempt(see(wanted))}
       {drawn}
