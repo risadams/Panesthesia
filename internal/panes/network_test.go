@@ -138,3 +138,42 @@ func TestTheEndOfAnAddress(t *testing.T) {
 		}
 	}
 }
+
+func TestWhatTheSpeedOfAPageIsAbout(t *testing.T) {
+	ctx, s, _ := running(t)
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<!doctype html><meta name="viewport" content="width=device-width"><style>body { margin: 0; font: 16px/20px sans-serif } * { margin: 0 }</style>
+			<button style="display: block; width: 100%; height: 60px" onclick="const until = performance.now() + 120; while (performance.now() < until);">Buy</button>
+			<div id="room"></div><h1 style="font: 60px/80px sans-serif">Three loaves of rye</h1><p id="hours">Open from eight</p>
+			<script>setTimeout(() => (room.style.height = '200px'), 700)</script>`))
+	}))
+	defer site.Close()
+	if _, err := s.Open(ctx, site.URL); err != nil {
+		t.Fatal(err)
+	}
+	s.Settle(ctx)
+	of := func(id int) Speed {
+		for _, speed := range s.Speeds(ctx) {
+			if speed.Pane == id {
+				return speed
+			}
+		}
+		return Speed{}
+	}
+	eventually(ctx, t, "it says what jumped", func() bool { return of(4).Jumps > 0 && len(of(4).Jumped) > 0 })
+	speed := of(4)
+	if speed.Big.Name != "h1" || speed.Press != 0 || !slices.ContainsFunc(speed.Jumped, func(part Part) bool { return part.Name == "h1" && part.By > 0 }) {
+		t.Errorf("got %+v", speed)
+	}
+	if got, err := s.PointLayer(ctx, 4, speed.Big.Layer, true); err != nil || got.Name != "h1" || len(got.Shapes) != 6 {
+		t.Errorf("the largest is %+v, %v", got, err)
+	}
+	if err := s.Input(ctx, 4, []Event{{Kind: "press", X: 50, Y: 30, Button: "left", Clicks: 1, Held: 1}, {Kind: "release", X: 50, Y: 30, Button: "left", Clicks: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(ctx, t, "it says how long the press took", func() bool { return of(4).Press >= 100 })
+	if press := of(4).Press; press > 5000 {
+		t.Errorf("the press took %v", press)
+	}
+}

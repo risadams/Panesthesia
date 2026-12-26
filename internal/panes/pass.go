@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -22,7 +23,7 @@ const largestSets = 4 << 20
 var errNoSets = errors.New("there is no set of panes in that file")
 
 // PassSet saves a set to a file for someone else, where the user says. It says whether it did. The
-// address that is saved with the set stays here.
+// addresses that are saved with the set stay here, and so do the names of sign-ins.
 func (s *Service) PassSet(name string) (bool, error) {
 	all, err := s.Sets()
 	if err != nil {
@@ -32,8 +33,7 @@ func (s *Service) PassSet(name string) (bool, error) {
 	if at < 0 {
 		return false, errNoSet
 	}
-	set := all[at]
-	set.Address = ""
+	set := toPass(all[at])
 	to, err := s.tell.Save(nameForFile(set.Name, "Set") + ".json")
 	if err != nil || to == "" {
 		return false, err
@@ -46,7 +46,7 @@ func (s *Service) PassSet(name string) (bool, error) {
 }
 
 // TakeSets asks for a file, and adds the sets in it to those there are. What makes no sense in it is
-// left out, and so are addresses: nobody here chose to open them. A set whose name is taken gets
+// left out, and so is what toPass leaves out: nobody here chose to open those addresses. A set whose name is taken gets
 // another. Nothing is added if no file was chosen.
 func (s *Service) TakeSets() (Passed, error) {
 	from, err := s.tell.ChooseFile()
@@ -71,7 +71,7 @@ func (s *Service) TakeSets() (Passed, error) {
 			return nil, fmt.Errorf("there can be %d sets at most, and %d are in that file. Remove some first", mostSets, len(come))
 		}
 		for _, set := range come {
-			set.Address = ""
+			set = toPass(set)
 			set.Name = freeName(all, set.Name)
 			all = append(all, set)
 			passed.Added = append(passed.Added, set.Name)
@@ -79,6 +79,17 @@ func (s *Service) TakeSets() (Passed, error) {
 		return all, nil
 	})
 	return passed, err
+}
+
+// toPass returns a set as it goes to someone else or comes from them: without the address it is saved with, and
+// without the sites that its panes keep to and what their sign-ins are called.
+func toPass(set Set) Set {
+	set.Address = ""
+	set.Panes = slices.Clone(set.Panes)
+	for i := range set.Panes {
+		set.Panes[i].Own, set.Panes[i].Stays, set.Panes[i].Session = "", false, ""
+	}
+	return set
 }
 
 // readSome reads a file that isn't larger than it should be.

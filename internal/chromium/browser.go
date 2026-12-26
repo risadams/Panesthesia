@@ -38,9 +38,9 @@ var flags = []string{
 	// A page it goes back to would otherwise come back as it was left, without saying so.
 	"--disable-back-forward-cache",
 	"--disable-component-update",
-	// Without these it opens its own start page, which asks Google for things, and runs the
-	// extensions it comes with.
-	"--no-startup-window",
+	// What it opens is seed, in place of its own start page, which asks Google for things. Without
+	// the others it runs the extensions it comes with.
+	"--app=" + seed,
 	"--disable-extensions",
 	"--disable-component-extensions-with-background-pages",
 	// Panes are all watched at once. Chromium would slow down the ones it takes to be hidden.
@@ -48,6 +48,10 @@ var flags = []string{
 	"--disable-background-timer-throttling",
 	"--disable-backgrounding-occluded-windows",
 }
+
+// seed is an empty page in a window for an installed app. The browser opens such a window only as it starts.
+// But a window that this page opens is one as well, and NewInstalledPage has it do that.
+const seed = "data:text/html,Panesthesia"
 
 // off is what the browser would otherwise do by itself. Only the last list of these that it is given
 // counts, so they are all here, and each browser passes over the names it doesn't know.
@@ -94,6 +98,11 @@ type Browser struct {
 	refused string // The folder of what it began to download.
 
 	closed atomic.Value // The target of the DevTools that were closed last, a string.
+
+	planting sync.Mutex   // Held while seed opens a window.
+	planted  *Page        // The page that has seed. Nil until it's needed.
+	plants   int          // How many windows it has opened.
+	seeded   atomic.Value // Its target, a string.
 }
 
 // refused is where the browser puts what it begins to download, in its profile. It refuses every download,
@@ -245,8 +254,8 @@ func (b *Browser) Call(ctx context.Context, method string, params, result any) e
 }
 
 // KeepWindowsShut closes every window that a page opens, before anything loads in it. The page that
-// tried is told by its own Page.windowOpen. Pages from NewPage aren't affected, and nor are DevTools,
-// which open a page that they need.
+// tried is told by its own Page.windowOpen. Pages from NewPage and NewInstalledPage aren't affected, and nor
+// are DevTools, which open a page that they need.
 func (b *Browser) KeepWindowsShut(ctx context.Context) error {
 	tools := map[string]bool{} // Only the handler uses it, and that is never called twice at once.
 	b.conn.on("", "Target.attachedToTarget", func(params json.RawMessage) {
@@ -270,7 +279,7 @@ func (b *Browser) KeepWindowsShut(ctx context.Context) error {
 		if strings.HasPrefix(made.Of.URL, "devtools:") { // No page can open these.
 			tools[made.Of.Target] = true
 		}
-		if made.Of.Opener != "" && !tools[made.Of.Opener] {
+		if made.Of.Opener != "" && !tools[made.Of.Opener] && made.Of.Opener != b.seeded.Load() {
 			send("", "Target.closeTarget", map[string]any{"targetId": made.Of.Target})
 		}
 		send(made.Session, "Runtime.runIfWaitingForDebugger", nil)
@@ -288,16 +297,109 @@ type Page struct {
 	tools   bool // Whether it is DevTools.
 }
 
-// NewPage opens an empty page.
-func (b *Browser) NewPage(ctx context.Context) (*Page, error) {
+// NewSession makes a place whose pages share cookies and storage with each other, and with no other page. The
+// browser keeps it in memory, and it goes with the browser.
+func (b *Browser) NewSession(ctx context.Context) (string, error) {
+	var made struct {
+		ID string `json:"browserContextId"`
+	}
+	err := b.Call(ctx, "Target.createBrowserContext", nil, &made)
+	return made.ID, err
+}
+
+// EndSession closes the pages of a session and forgets what they stored.
+func (b *Browser) EndSession(ctx context.Context, session string) error {
+	return b.Call(ctx, "Target.disposeBrowserContext", map[string]any{"browserContextId": session}, nil)
+}
+
+// NewPage opens an empty page, in the profile.
+func (b *Browser) NewPage(ctx context.Context) (*Page, error) { return b.NewPageIn(ctx, "") }
+
+// NewPageIn opens an empty page in a session, or in the profile if that is empty.
+func (b *Browser) NewPageIn(ctx context.Context, session string) (*Page, error) {
 	var made struct {
 		Target string `json:"targetId"`
 	}
 	// A window of its own, because Chromium only draws the front tab of each window.
-	if err := b.Call(ctx, "Target.createTarget", map[string]any{"url": "about:blank", "newWindow": true}, &made); err != nil {
+	params := map[string]any{"url": "about:blank", "newWindow": true}
+	if session != "" {
+		params["browserContextId"] = session
+	}
+	if err := b.Call(ctx, "Target.createTarget", params, &made); err != nil {
 		return nil, err
 	}
 	return b.attach(ctx, made.Target)
+}
+
+// NewInstalledPage opens an empty page as the browser would show an installed app. The site's CSS and scripts
+// find that its display mode is standalone. It is always in the profile, because a session has no apps.
+func (b *Browser) NewInstalledPage(ctx context.Context) (*Page, error) {
+	b.planting.Lock()
+	defer b.planting.Unlock()
+	if b.planted == nil {
+		target, err := b.targetAt(ctx, seed)
+		if err != nil {
+			return nil, err
+		}
+		if b.planted, err = b.attach(ctx, target); err != nil {
+			return nil, err
+		}
+		b.seeded.Store(target)
+	}
+	// The browser doesn't say which window came of it, so its address does.
+	b.plants++
+	address := fmt.Sprintf("about:blank#installed-%d", b.plants)
+	if err := b.planted.Call(ctx, "Runtime.evaluate", map[string]any{
+		"expression": fmt.Sprintf("void open('%s', '_blank', 'popup,noopener')", address), "userGesture": true,
+	}, nil); err != nil {
+		return nil, err
+	}
+	target, err := b.targetAt(ctx, address)
+	if err != nil {
+		return nil, err
+	}
+	page, err := b.attach(ctx, target)
+	if err != nil {
+		return nil, err
+	}
+	var is struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
+	err = page.Call(ctx, "Runtime.evaluate", map[string]any{"expression": "matchMedia('(display-mode: standalone)').matches"}, &is)
+	if err == nil && !is.Result.Value {
+		err = errors.New("this browser can't show a page as an installed app")
+	}
+	if err != nil {
+		return nil, errors.Join(err, page.Close(ctx))
+	}
+	return page, nil
+}
+
+// targetAt waits for a page to be at an address.
+func (b *Browser) targetAt(ctx context.Context, address string) (string, error) {
+	for {
+		var open struct {
+			Targets []struct {
+				ID  string `json:"targetId"`
+				URL string `json:"url"`
+			} `json:"targetInfos"`
+		}
+		if err := b.Call(ctx, "Target.getTargets", nil, &open); err != nil {
+			return "", err
+		}
+		for _, target := range open.Targets {
+			if target.URL == address {
+				return target.ID, nil
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
 }
 
 // OpenTools opens the browser's own DevTools for a page. They are a page too.
@@ -334,6 +436,18 @@ func (b *Browser) attach(ctx context.Context, target string) (*Page, error) {
 		return nil, err
 	}
 	return &Page{browser: b, target: target, session: attached.Session}, nil
+}
+
+// Beside attaches to the page once more. What only lasts for as long as someone is attached can be set
+// there, and Leave ends all of it.
+func (p *Page) Beside(ctx context.Context) (*Page, error) { return p.browser.attach(ctx, p.target) }
+
+// Leave lets go of a page that Beside returned.
+func (p *Page) Leave() {
+	if id, _, err := p.browser.conn.send("", "Target.detachFromTarget", map[string]any{"sessionId": p.session}); err == nil {
+		p.browser.conn.forget(id)
+	}
+	p.browser.conn.drop(p.session)
 }
 
 // Call sends a command to the page, waits for its answer, and reads that into result unless

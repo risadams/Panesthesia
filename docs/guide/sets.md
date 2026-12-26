@@ -12,7 +12,7 @@ You can start the app with a set. Choose it under [Start with](options.md#start-
 
 ## Pass one on
 
-To give a set to someone else, press **Sets** and then **Save to a file** beside it. The file holds the set's name, its layout, and the size and settings of its panes. The page that was saved with the set isn't in it.
+To give a set to someone else, press **Sets** and then **Save to a file** beside it. The file holds the set's name, its layout, and the size and settings of its panes. The page that was saved with the set isn't in it, and neither are the sites that its panes keep to or the names of their sign-ins.
 
 To add the sets in a file, press **Open a file** at the bottom of the same menu. They join your own, and nothing else happens until you press one. A set whose name you already use gets a number after it, so none of yours is replaced.
 

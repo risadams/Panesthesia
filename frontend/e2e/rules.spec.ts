@@ -113,3 +113,37 @@ test('what was changed is listed, undone, and said by the tool', async ({ page, 
   await expect(changes).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Build', exact: true })).toBeVisible()
 })
+
+test('a rule of one\'s own is written for a width', async ({ page, open }) => {
+  const backend = await open({ ...answers, 'panes.AddRule': null })
+  await pick(page)
+  const form = page.getByRole('form', { name: 'A rule of your own' })
+  await expect(form.getByLabel('Selector')).toHaveValue('div.shelf')
+  await form.getByLabel('Selector').fill('.shelf')
+  await form.getByLabel('From').fill('640')
+  await expect(form.getByRole('button', { name: 'Add the rule' })).toBeDisabled()
+  await form.getByLabel('Lines').fill('color: teal; gap: 4px')
+  await form.getByLabel('Lines').press('Enter')
+  await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.AddRule')).toEqual([['panes.AddRule', 1, '.shelf', 640, 0, 'color: teal; gap: 4px']])
+  await expect(form.getByLabel('Lines')).toHaveValue('')
+})
+
+test('the words of what is picked are changed, and listed with the rest', async ({ page, open }) => {
+  const worded = { id: 9, kind: 'words', file: 'the words', line: 0, around: [], selector: 'div.shelf', now: [], gone: [], missing: [], from: 'Bread', to: 'Brot' }
+  const own = { id: 10, kind: 'own', file: 'yours', line: 0, around: ['@media (min-width: 640px)'], selector: '.till', now: ['color: teal'], gone: [], missing: [] }
+  const backend = await open({ ...answers, 'panes.Words': 'Bread', 'panes.Reword': null, 'panes.Changes': [worded, own] })
+  await pick(page)
+  const field = page.getByLabel('Its words')
+  await expect(field).toHaveValue('Bread')
+  await field.fill('Never')
+  await field.press('Escape')
+  await expect(field).toHaveValue('Bread')
+  await field.fill('Brot')
+  await field.press('Enter')
+  await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Reword')).toEqual([['panes.Reword', 1, 'Brot']])
+  const changes = page.getByRole('region', { name: 'Changes' })
+  await expect(changes.getByRole('heading')).toHaveText('2 changes')
+  await expect(changes).toContainText('“Brot”')
+  await changes.getByRole('button', { name: 'Undo the change to .till' }).click()
+  await expect.poll(() => backend.calls.filter(([name]) => name === 'panes.Revert')).toEqual([['panes.Revert', 10]])
+})

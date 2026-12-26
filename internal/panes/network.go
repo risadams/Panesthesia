@@ -46,13 +46,20 @@ type network struct {
 	last  int
 	all   []*requested
 	going map[goingID]going
+	hops  map[goingID]*hops
 	began map[int]float64 // When each pane's page was asked for, in the browser's seconds.
 	due   bool
 }
 
 type requested struct {
 	Request
-	by []*Fetched
+	by []*fetch
+}
+
+// fetch is that, and the headers. The window asks for those apart.
+type fetch struct {
+	Fetched
+	sent, got headed
 }
 
 // goingID names a request. Each frame from another site numbers its own.
@@ -62,7 +69,7 @@ type goingID struct {
 }
 
 type going struct {
-	*Fetched
+	*fetch
 	at float64
 }
 
@@ -74,23 +81,24 @@ const (
 
 // begin notes a request. The same one from another pane, that this one hasn't made yet, is one
 // with it.
-func (n *network) begin(pane int, id goingID, method, address, kind string, at float64) {
+func (n *network) begin(pane int, id goingID, method, address, kind string, at float64, sent headed) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	start, there := n.began[pane]
 	if !there {
 		start = at
 	}
-	made := &Fetched{Pane: pane, State: "waiting", Began: millis(at - start)}
+	made := &fetch{Fetched: Fetched{Pane: pane, State: "waiting", Began: millis(at - start)}, sent: sent}
 	n.going[id] = going{made, at}
+	n.hop(id, func(h *hops) { h.made = append(h.made, made) })
 	for _, one := range n.all {
-		if one.Method == method && one.Address == address && !slices.ContainsFunc(one.by, func(by *Fetched) bool { return by.Pane == pane }) {
+		if one.Method == method && one.Address == address && !slices.ContainsFunc(one.by, func(by *fetch) bool { return by.Pane == pane }) {
 			one.by = append(one.by, made)
 			return
 		}
 	}
 	n.last++
-	n.all = append(n.all, &requested{Request{ID: n.last, Method: method, Address: address, Name: endOf(address), Kind: kind}, []*Fetched{made}})
+	n.all = append(n.all, &requested{Request{ID: n.last, Method: method, Address: address, Name: endOf(address), Kind: kind}, []*fetch{made}})
 	if len(n.all) > mostRequests {
 		n.all = slices.Delete(n.all, 0, 1)
 	}
@@ -119,9 +127,14 @@ func (n *network) forget(pane int) {
 			delete(n.going, id)
 		}
 	}
+	for id, one := range n.hops {
+		if len(one.made) > 0 && one.made[0].Pane == pane {
+			delete(n.hops, id)
+		}
+	}
 	delete(n.began, pane)
 	for _, one := range n.all {
-		one.by = slices.DeleteFunc(one.by, func(by *Fetched) bool { return by.Pane == pane })
+		one.by = slices.DeleteFunc(one.by, func(by *fetch) bool { return by.Pane == pane })
 	}
 	n.all = slices.DeleteFunc(n.all, func(one *requested) bool { return len(one.by) == 0 })
 }
@@ -129,7 +142,7 @@ func (n *network) forget(pane int) {
 func (n *network) clear() {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	n.all, n.going, n.began = nil, map[goingID]going{}, map[int]float64{}
+	n.all, n.going, n.hops, n.began = nil, map[goingID]going{}, map[goingID]*hops{}, map[int]float64{}
 }
 
 func millis(seconds float64) float64 { return math.Round(max(0, seconds)*10000) / 10 }
@@ -162,7 +175,7 @@ func (s *Service) Requests() []Request {
 	for _, one := range n.all {
 		request := one.Request
 		for _, by := range one.by {
-			request.By = append(request.By, *by)
+			request.By = append(request.By, by.Fetched)
 		}
 		all = append(all, request)
 	}
@@ -184,7 +197,7 @@ func (s *Service) fetching() {
 		n.due = false
 		wrong := 0
 		for _, one := range n.all {
-			if slices.ContainsFunc(one.by, func(by *Fetched) bool { return by.wrong() }) {
+			if slices.ContainsFunc(one.by, func(by *fetch) bool { return by.wrong() }) {
 				wrong++
 			}
 		}
@@ -193,22 +206,31 @@ func (s *Service) fetching() {
 	})
 }
 
-// watching has the browser say what a page or a frame asks for. What came isn't kept by it, only
-// that it did.
-var watching = setting{"Network.enable", map[string]any{"maxTotalBufferSize": 0, "maxResourceBufferSize": 0}}
+// watching has the browser say what a page or a frame asks for. It keeps little of what came, and only
+// for long enough that sent can take the page itself.
+var watching = setting{"Network.enable", map[string]any{"maxTotalBufferSize": 4_000_000, "maxResourceBufferSize": 4_000_000}}
 
 type reply struct {
-	Status int     `json:"status"`
-	Disk   bool    `json:"fromDiskCache"`
-	Length float64 `json:"encodedDataLength"`
+	Status  int     `json:"status"`
+	Disk    bool    `json:"fromDiskCache"`
+	Length  float64 `json:"encodedDataLength"`
+	Headers headed  `json:"headers"`
 }
 
 // overhear listens to what a page asks for, or a frame or a worker in it. Whoever calls it sends
 // watching after that.
 func (s *Service) overhear(p *page, of *chromium.Page) {
-	answer := func(one going, response reply) {
+	// What was on the wire is told of apart, unless nothing was.
+	answer := func(id goingID, one going, response reply, apart bool) {
 		one.Status, one.Cached = response.Status, one.Cached || response.Disk
+		if one.got == nil {
+			one.got = response.Headers
+		}
+		if !apart {
+			s.network.hop(id, func(h *hops) { h.made = slices.DeleteFunc(h.made, func(made *fetch) bool { return made == one.fetch }) })
+		}
 	}
+	s.apart(p, of)
 	of.On("Network.requestWillBeSent", func(params json.RawMessage) {
 		var sent struct {
 			ID      string `json:"requestId"`
@@ -218,9 +240,11 @@ func (s *Service) overhear(p *page, of *chromium.Page) {
 			Request struct {
 				Address string `json:"url"`
 				Method  string `json:"method"`
+				Headers headed `json:"headers"`
 			} `json:"request"`
 			At    float64 `json:"timestamp"`
 			First *reply  `json:"redirectResponse"`
+			Apart bool    `json:"redirectHasExtraInfo"`
 		}
 		if json.Unmarshal(params, &sent) != nil || !strings.HasPrefix(sent.Request.Address, "http") {
 			return
@@ -228,10 +252,11 @@ func (s *Service) overhear(p *page, of *chromium.Page) {
 		id := goingID{of, p.Page, sent.ID}
 		if sent.First != nil { // It was sent on, and what follows is another request with the same number.
 			s.network.change(id, true, func(one going) {
-				answer(one, *sent.First)
+				answer(id, one, *sent.First, sent.Apart)
 				one.State, one.Size, one.Took = "done", int(sent.First.Length), millis(sent.At-one.at)
 			})
 		} else if of == p.Page && sent.ID == sent.Loader && sent.Frame == p.Frame() {
+			p.sent.begin(sent.Loader)
 			s.network.forget(p.id)
 			s.network.mu.Lock()
 			s.network.began[p.id] = sent.At
@@ -241,7 +266,7 @@ func (s *Service) overhear(p *page, of *chromium.Page) {
 		if len(address) > mostAddress {
 			address = address[:mostAddress]
 		}
-		s.network.begin(p.id, id, sent.Request.Method, address, sent.Kind, sent.At)
+		s.network.begin(p.id, id, sent.Request.Method, address, sent.Kind, sent.At, sent.Request.Headers)
 		s.fetching()
 	})
 	of.On("Network.requestServedFromCache", func(params json.RawMessage) {
@@ -251,10 +276,12 @@ func (s *Service) overhear(p *page, of *chromium.Page) {
 		var got struct {
 			At       float64 `json:"timestamp"`
 			Response reply   `json:"response"`
+			Apart    bool    `json:"hasExtraInfo"`
 		}
 		if json.Unmarshal(params, &got) == nil {
-			s.network.change(goingID{of, p.Page, request(params)}, false, func(one going) {
-				answer(one, got.Response)
+			id := goingID{of, p.Page, request(params)}
+			s.network.change(id, false, func(one going) {
+				answer(id, one, got.Response, got.Apart)
 				one.State, one.Took = "answered", millis(got.At-one.at)
 			})
 			s.fetching()
@@ -264,6 +291,9 @@ func (s *Service) overhear(p *page, of *chromium.Page) {
 		var done struct {
 			At     float64 `json:"timestamp"`
 			Length float64 `json:"encodedDataLength"`
+		}
+		if id := request(params); of == p.Page && p.sent.is(id) {
+			go p.sent.take(of, id)
 		}
 		if json.Unmarshal(params, &done) == nil {
 			s.network.change(goingID{of, p.Page, request(params)}, true, func(one going) {
@@ -309,6 +339,18 @@ type Speed struct {
 	Largest float64 `json:"largest"` // The largest one did.
 	Loaded  float64 `json:"loaded"`
 	Jumps   float64 `json:"jumps"` // How much the page moved by itself, as Cumulative Layout Shift.
+	// Press is the longest that the page took to show what a press or a key did, as Interaction to
+	// Next Paint. It is zero until something was pressed.
+	Press  float64 `json:"press"`
+	Big    Part    `json:"big"`    // What the largest one is.
+	Jumped []Part  `json:"jumped"` // What moved, the most first.
+}
+
+// Part is an element that a measure is about. PointLayer takes its number.
+type Part struct {
+	Layer int     `json:"layer"` // Zero if the page doesn't have it any more.
+	Name  string  `json:"name"`
+	By    float64 `json:"by"` // How much of the measure it is.
 }
 
 // Speeds returns that of every pane that is awake, in the order of the panes.
@@ -320,7 +362,7 @@ func (s *Service) Speeds(ctx context.Context) []Speed {
 	s.each(func(p *page) {
 		var speed Speed
 		if err := p.inWorld(ctx, "speed", &speed); err != nil {
-			speed = Speed{Problem: trouble(err)}
+			speed = Speed{Problem: trouble(err), Jumped: []Part{}}
 		}
 		speed.Pane = p.id
 		mu.Lock()
