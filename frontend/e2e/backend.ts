@@ -14,6 +14,8 @@ export type Answers = Record<string, unknown>
 export interface Backend {
   /** Every call the page made, in order: the method's name, then its arguments. */
   calls: [string, ...unknown[]][]
+  /** What the page asked of its window, by the number that Wails has for it. */
+  window: { method: number; args?: unknown }[]
 }
 
 const BINDINGS = fileURLToPath(new URL('../bindings/github.com/risadams/panesthesia/internal/', import.meta.url))
@@ -44,7 +46,7 @@ interface RuntimeRequest {
 /** Answers the page's calls to Go. Call it before the page loads. */
 export async function stubBackend(page: Page, answers: Answers): Promise<Backend> {
   const known = new Map(Object.entries(answers).map(([name, answer]) => [methodID(name), { name, answer }]))
-  const backend: Backend = { calls: [] }
+  const backend: Backend = { calls: [], window: [] }
 
   await page.route('**/wails/**', async (route) => {
     const request = route.request()
@@ -55,6 +57,11 @@ export async function stubBackend(page: Page, answers: Answers): Promise<Backend
     }
 
     const sent = request.postDataJSON() as RuntimeRequest
+    if (sent.object === 6) {
+      backend.window.push({ method: sent.method, args: sent.args })
+      await route.fulfill({ contentType: 'application/json', body: 'null' })
+      return
+    }
     // Object 0, method 0 is a call to a bound Go method.
     const bound = sent.object === 0 && sent.method === 0 ? known.get(sent.args?.methodID ?? -1) : undefined
     if (!bound) {

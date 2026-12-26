@@ -29,6 +29,14 @@ Type an address and press <kbd>Enter</kbd>. The field offers the last ten you op
 ![Find a tool, with "fill" typed in it and the ways to fill in a form listed first](../img/find-a-tool-light.webp#gh-light-mode-only)
 ![Find a tool, with "fill" typed in it and the ways to fill in a form listed first](../img/find-a-tool-dark.webp#gh-dark-mode-only)
 
+## Only the panes
+
+To show the panes to someone, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>, or the button for it at the top. Everything but the panes goes, and the same keys bring it back. So does opening a tool with <kbd>Ctrl</kbd>+<kbd>K</kbd>, or the button that shows when you point at the middle of the top edge. A question that a page or an agent asks still shows, because it's waiting for you.
+
+**Keep the window on top**, beside it, has the window stay above those of other apps, such as your editor. On Linux that works with X11. Wayland has no way for an app to ask for it, so there it does nothing.
+
+Neither is kept for the next time you start the app.
+
 ## The canvas
 
 This is where the panes are. The bar above it adds panes, lays them out and sets how large they're drawn. On a pane itself you'll find:

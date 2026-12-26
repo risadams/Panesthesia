@@ -30,6 +30,11 @@ describe('shortcut', () => {
     expect([shortcut(key('t', 'c'), false, true), shortcut(key('t', 'm'), true, true)]).toEqual([undefined, undefined])
   })
 
+  it('hides the tools wherever the keys go, and leaves hiding the app to a Mac', () => {
+    expect([shortcut(key('H', 'cs'), false, true), shortcut(key('H', 'ms'), true, true)]).toEqual(['tools', 'tools'])
+    expect([shortcut(key('h', 'c'), false, true), shortcut(key('h', 'm'), true, true)]).toEqual([undefined, 'system'])
+  })
+
   it('opens the options with a comma, but for a page that is typed in', () => {
     expect([shortcut(key(',', 'c'), false, false), shortcut(key(',', 'm'), true, false)]).toEqual(['options', 'options'])
     expect([shortcut(key(',', 'c'), false, true), shortcut(key(','), false, false)]).toEqual([undefined, undefined])
