@@ -3,7 +3,7 @@ import type { Found, Head } from '../../bindings/github.com/risadams/panesthesia
 import { own, PLACES, rows, toAdd, wordsIn } from './share'
 
 const head = (metas: Record<string, string> = {}, more: Partial<Head> = {}): Head => ({
-  address: 'https://bakery.example/', title: 'Bakery', lang: 'en', canonical: 'https://bakery.example/', picture: '',
+  address: 'https://bakery.example/', title: 'Bakery', lang: 'en', canonical: 'https://bakery.example/', picture: '', rest: '',
   metas: Object.entries(metas).map(([name, content]) => ({ name, content })), ...more,
 })
 const found = (picture: Partial<Found['picture']> = {}, robots = 'open'): Found => ({ picture: { number: 1, problem: '', status: 200, width: 1200, height: 630, size: 214_000, ...picture }, robots })

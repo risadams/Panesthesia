@@ -11,10 +11,11 @@ import (
 // Stored is what a site keeps in the browser. The panes share all of it but for what a page keeps
 // for as long as it is open.
 type Stored struct {
-	Site  string  `json:"site"`
-	Items []Item  `json:"items"`
-	Left  int     `json:"left"`  // How many there was no room for.
-	Sizes []Usage `json:"sizes"` // What is kept in other ways, which can't be listed.
+	Site    string  `json:"site"`
+	Session string  `json:"session"` // The one that the pane is in, or nothing if it is in none of its own.
+	Items   []Item  `json:"items"`
+	Left    int     `json:"left"`  // How many there was no room for.
+	Sizes   []Usage `json:"sizes"` // What is kept in other ways, which can't be listed.
 }
 
 // Item is one thing of it. All of it is the site's words, and it can hold what signs someone in, so
@@ -67,6 +68,9 @@ func (s *Service) Stored(ctx context.Context, id int) (Stored, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, describing)
 	defer cancel()
+	page.mu.Lock()
+	stored.Session = page.pane.Session
+	page.mu.Unlock()
 	if stored.Site, err = page.site(ctx); err != nil {
 		return stored, err
 	}
@@ -143,7 +147,7 @@ func (s *Service) Unstore(ctx context.Context, id int, item Item) error {
 	return page.inWorld(ctx, "unstore", &done, item.Kind, item.Name)
 }
 
-// ClearSite removes all that the site in a pane has stored, in every pane that is on it.
+// ClearSite removes all that the site in a pane has stored, in every pane that is on it in the same session.
 func (s *Service) ClearSite(ctx context.Context, id int) error {
 	page, err := s.page(id)
 	if err != nil {
@@ -168,6 +172,9 @@ func (s *Service) ClearSite(ctx context.Context, id int) error {
 	var all sync.WaitGroup
 	for _, other := range s.awake() {
 		all.Go(func() {
+			if other.session != page.session {
+				return
+			}
 			if at, err := other.site(ctx); err == nil && at == stored.Site {
 				var done bool
 				_ = other.inWorld(ctx, "unstore", &done, "session", nil)
