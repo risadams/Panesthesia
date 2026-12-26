@@ -1680,6 +1680,43 @@
     return { links: [...all.values()], left }
   }
 
+  /** What a microdata element says, as HTML has it. */
+  function saidBy(element) {
+    if (element.matches('[itemscope]')) return itemOf(element)
+    const [attribute, whole] = { META: ['content'], TIME: ['datetime'], DATA: ['value'], METER: ['value'], A: ['href', true], AREA: ['href', true], LINK: ['href', true], OBJECT: ['data', true], IMG: ['src', true], AUDIO: ['src', true], VIDEO: ['src', true], SOURCE: ['src', true], EMBED: ['src', true], IFRAME: ['src', true], TRACK: ['src', true] }[element.tagName] ?? []
+    const value = attribute && element.getAttribute(attribute)
+    if (value == null) return element.textContent.trim().slice(0, 500)
+    return whole && URL.canParse(value, document.baseURI) ? new URL(value, document.baseURI).href : value
+  }
+
+  /** An item of microdata, written as JSON-LD would have it. One that holds itself ends there. */
+  function itemOf(item, holders = []) {
+    const made = { '@type': (item.getAttribute('itemtype') ?? '').trim().split(/\s+/).map((type) => type.split(/[/#]/).at(-1)).join(' ') }
+    if (holders.includes(item) || holders.length > 8) return made
+    const walk = (element) => {
+      for (const name of (element.getAttribute('itemprop') ?? '').split(/\s+/).filter(Boolean)) {
+        const value = element.matches('[itemscope]') ? itemOf(element, [...holders, item]) : saidBy(element)
+        made[name] = name in made ? [made[name], value].flat() : value
+      }
+      if (!element.matches('[itemscope]')) for (const kid of element.children) walk(kid)
+    }
+    for (const kid of item.children) walk(kid)
+    for (const id of (item.getAttribute('itemref') ?? '').split(/\s+/).filter(Boolean)) {
+      const other = document.getElementById(id)
+      if (other) walk(other)
+    }
+    return made
+  }
+
+  /** The structured data on the page, as it is written. */
+  function structured() {
+    const [MOST, LONGEST] = [50, 200_000]
+    const scripts = [...document.scripts].filter(({ type }) => type.trim().toLowerCase().split(';')[0] === 'application/ld+json')
+    const items = [...document.querySelectorAll('[itemscope]:not([itemprop])')]
+    const all = [...scripts.map((script) => ({ from: 'JSON-LD', text: script.text })), ...items.slice(0, MOST).map((item) => ({ from: 'Microdata', text: JSON.stringify(itemOf(item)) }))]
+    return all.slice(0, MOST).map(({ from, text }) => ({ from, text: text.slice(0, LONGEST), cut: text.length > LONGEST }))
+  }
+
   /** What the page says about itself to whoever shows a link to it. */
   function head() {
     const LONGEST = 2000
@@ -1703,6 +1740,7 @@
       canonical: document.querySelector('link[rel~="canonical" i]')?.getAttribute('href')?.trim().slice(0, LONGEST) ?? '',
       metas: [...metas].map(([name, content]) => ({ name, content })),
       picture,
+      rest: hash(JSON.stringify([structured(), document.querySelector('link[rel~="manifest" i]')?.href])),
     }
   }
 
@@ -1974,6 +2012,7 @@
     stored,
     unstore,
     head,
+    structured,
     pose,
     restyle,
     check: afresh(check),

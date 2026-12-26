@@ -22,6 +22,8 @@ type Head struct {
 	Metas     []Meta `json:"metas"`     // Those that matter for a link. The first of each name counts.
 	// The address of its picture, made whole, or empty if there is none that could be fetched.
 	Picture string `json:"picture"`
+	// Rest is another once the page's structured data or the address of its manifest is.
+	Rest string `json:"rest"`
 }
 
 // Meta is one <meta> tag.
