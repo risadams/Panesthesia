@@ -38,7 +38,7 @@ On your computer, in a folder of its own:
 | macOS | `~/Library/Application Support/com.risadams.panesthesia` |
 | Linux | `~/.local/share/com.risadams.panesthesia` |
 
-It holds the panes, your saved sets, your options, the last ten addresses, the CSS you're trying, the pictures of pages that you keep in Compare, and a browser profile with the cookies and storage of the sites you opened. That profile isn't the one your everyday browser uses, and neither can see the other.
+It holds the panes, your saved sets, your options, the last ten addresses, the CSS you're trying, the pictures of pages that you keep in Compare, the headers you chose to keep for a site, and a browser profile with the cookies and storage of the sites you opened. That profile isn't the one your everyday browser uses, and neither can see the other. What a pane with a [sign-in of its own](guide/devices.md#a-sign-in-of-its-own) stores isn't written there. It's gone when the app closes.
 
 None of it is sent to us. To remove everything, close the app and delete the folder.
 

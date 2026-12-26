@@ -3,9 +3,11 @@
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Service as About } from '../bindings/github.com/risadams/panesthesia/internal/about'
-  import { Service as Panes, type Ask, type Changed, type Element, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Scrolled, type Set as Saved, type Shot, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
+  import { Service as Panes, type Ask, type Changed, type Element, type Keyboard, type Line, type Marks, type Note, type Options, type Pane, type Place, type Question, type Scrolled, type Set as Saved, type Shot, type Watched, type Tip, type Turn } from '../bindings/github.com/risadams/panesthesia/internal/panes'
   import { Service as AgentService, type State } from '../bindings/github.com/risadams/panesthesia/internal/agent'
   import { followPictures, type Picture } from './lib/frames'
+  import { NAMED } from './lib/named'
+  import { strayed } from './lib/own'
   import { reason } from './lib/reason'
   import AddMenu from './lib/AddMenu.svelte'
   import Agent from './lib/Agent.svelte'
@@ -13,7 +15,7 @@
   import Check from './lib/Check.svelte'
   import Compare from './lib/Compare.svelte'
   import Console from './lib/Console.svelte'
-  import { DEVICES, nameOf, ownSize, type Wanted } from './lib/devices'
+  import { DEVICES, nameOf, NETWORKS, ownSize, type Wanted } from './lib/devices'
   import type { Tool } from './lib/find'
   import FindTool from './lib/FindTool.svelte'
   import OptionsDialog from './lib/Options.svelte'
@@ -55,7 +57,13 @@
   // Where the panes are, and which of them was used last. The address is that one's.
   let places = $state<Record<number, Place>>({})
   let used = $state<number>()
-  const place = $derived<Place | undefined>(places[used ?? 0] ?? places[panes.find(({ id }) => places[id])?.id ?? 0])
+  // One with a site of its own doesn't say where the others are.
+  const place = $derived.by<Place | undefined>(() => {
+    if (focus && places[focus]) return places[focus]
+    const known = panes.filter(({ id }) => places[id])
+    const common = known.some(({ own }) => !own) ? known.filter(({ own }) => !own) : known
+    return places[(common.find(({ id }) => id === used) ?? common[0])?.id ?? 0]
+  })
   let field = $state<HTMLInputElement>()
   // Nothing takes away what is being typed. Once it is asked for, it stays until the pane goes there.
   let entry = $state<'none' | 'typing' | 'asked'>('none')
@@ -95,12 +103,14 @@
   let wide = $state<Record<number, number>>({})
   $effect(() => Events.On('fitted', ({ data }) => void (wide[data.pane] = data.wide)))
 
+  /** The keyboards that are up. */
+  let keyboards = $state.raw<Record<number, Keyboard>>({})
+  $effect(() => Events.On('raised', ({ data }) => void (keyboards = { ...keyboards, [data.pane]: data })))
+
   /** Where a pane is, if that isn't where the address says. */
   function elsewhere(id: number) {
-    const page = (address: string) => address.split('#')[0]
-    const own = places[id]?.address
-    if (!own || !place?.address || page(own) === page(place.address)) return ''
-    return own.replace(/^https?:\/\//, '')
+    const pane = panes.find((pane) => pane.id === id)
+    return pane && !(place && panes.find((pane) => pane.id === place.pane)?.own) ? strayed(pane, places[id]?.address, place?.address) : ''
   }
 
   let stopped = $state(false)
@@ -786,6 +796,8 @@
     stops.at((at + (event.shiftKey ? -1 : 1)) % stops.length)?.focus()
   }
 
+  const sessions = $derived([...new Set(panes.map(({ session }) => session ?? ''))].filter(Boolean).sort())
+
   /** What the settings of every pane become at once. */
   function everyPane(part: Partial<Pane>) {
     for (const { id } of panes) void change(id, part)
@@ -820,6 +832,7 @@
       for (const { width } of turns) all.push({ name: `Add a pane from ${width}`, at: 'where the site changes', words: 'breakpoint new', go: () => void add(ownSize(width, 900)) })
       for (const { group, all: devices } of DEVICES)
         for (const { name, pane } of devices) all.push({ name: `Add ${name}`, at: `${pane.width} × ${pane.height}`, words: `${group} new pane device`, go: () => void add(pane) })
+      for (const { name, words, pane } of NAMED) all.push({ name: `Add ${name}`, at: `${pane.width} × ${pane.height}`, words: `${words} new pane device`, go: () => void add(pane) })
       for (const { name, panes: those } of sets) all.push({ name: `Use the set ${name}`, at: (those ?? []).map(({ width }) => width).join(', '), words: 'saved workspace panes', go: () => void useSet(name) })
       all.push({ name: folder ? `Stop watching ${folder}` : 'Watch a folder', at: folder ? '' : 'reload when files change', words: 'live hot reload refresh files save', go: () => attempt(watch()) })
       if (!focus) all.push({ name: 'Save or change sets of panes', words: 'workspace name rename remove keep', go: () => (choosing = true) })
@@ -832,8 +845,10 @@
         all.push({ name: 'More contrast in every pane', words: 'high prefers accessibility', go: () => everyPane({ contrast: 'more' }) })
         all.push({ name: 'Less contrast in every pane', words: 'low prefers accessibility', go: () => everyPane({ contrast: 'less' }) })
         all.push({ name: 'Contrast as the system has it in every pane', words: 'prefers accessibility', go: () => everyPane({ contrast: '' }) })
+        for (const [network, name] of Object.entries({ '': "this computer's network", ...NETWORKS })) all.push({ name: `Every pane ${network === 'none' ? 'without a network' : `on ${name}`}`, words: 'slow throttle offline connection speed mobile', go: () => everyPane({ network }) })
+        for (const slowed of [0, 4]) all.push({ name: slowed ? `Every pane ${slowed} times slower` : "Every pane at this computer's speed", words: 'slow cpu processor throttle', go: () => everyPane({ slowed }) })
         // Each is turned on until every pane has it.
-        const wish = (key: 'forced' | 'opaque' | 'saving' | 'print' | 'rtl', on: string, off: string, words: string) => {
+        const wish = (key: 'forced' | 'opaque' | 'saving' | 'print' | 'rtl' | 'keys', on: string, off: string, words: string) => {
           const had = panes.every((pane) => pane[key])
           all.push({ name: `${had ? off : on} in every pane`, words, go: () => everyPane({ [key]: !had }) })
         }
@@ -841,6 +856,7 @@
         wish('opaque', 'Nothing seen through', 'Things seen through again', 'transparency reduced glass blur')
         wish('saving', 'Less data', 'As much data as usual', 'save saver reduced slow')
         wish('rtl', 'Lay the page out from right to left', 'Lay the page out its own way', 'rtl direction arabic hebrew bidi mirror')
+        wish('keys', 'A keyboard comes up for fields', 'No keyboard comes up', 'phone virtual screen touch typing soft')
         wish('print', 'Lay the page out for print', 'Lay the page out for a screen', 'paper media printer pdf')
       }
       if (!focus) {
@@ -904,6 +920,7 @@
       all.push({ name: bench === 'agent' ? 'Hide the agent' : 'Show the agent', words: 'claude mcp connect', go: () => flip('agent') })
       if (agent.on) all.push({ name: 'Stop the agent', words: 'claude mcp', go: () => attempt(AgentService.Stop()) })
     }
+    if (options) all.push({ name: 'Headers for a site', words: 'request key token staging send', go: () => (optioning = true) })
     if (options) all.push({ name: 'Options', at: `${command},`, words: 'settings preferences start browser chrome edge devices sizes', go: () => (optioning = true) })
     all.push({ name: isDark() ? 'Light window' : 'Dark window', words: 'theme night', go: flipTheme })
     return all
@@ -1074,7 +1091,7 @@
     <button class="icon" aria-label="Options" title="Options" aria-haspopup="dialog" disabled={!options} onclick={() => (optioning = true)}><Icon name="settings" size={20} /></button>
   </header>
 
-  {#if optioning && options}<OptionsDialog {options} {sets} changed={(now) => (options = now)} close={() => (optioning = false)} />{/if}
+  {#if optioning && options}<OptionsDialog {options} {sets} {address} changed={(now) => (options = now)} close={() => (optioning = false)} />{/if}
   {#if marking}<Marker {...marking} {say} close={() => (marking = undefined)} />{/if}
   {#if finding}<FindTool {tools} close={() => (finding = false)} />{/if}
 
@@ -1231,12 +1248,14 @@
                 look={() => void look()}
                 {pictures}
                 {together}
+                {sessions}
                 alone={focus === pane.id}
                 note={notes[pane.id]}
                 ask={ask?.pane === pane.id && ask.kind ? ask : undefined}
                 elsewhere={elsewhere(pane.id)}
                 crashed={places[pane.id]?.crashed ?? false}
                 wide={wide[pane.id] ?? 0}
+                keyboard={keyboards[pane.id]}
                 use={() => (used = pane.id)}
                 picked={used === pane.id}
                 answered={() => (ask = undefined)}
