@@ -64,6 +64,7 @@ test('text can need the stricter contrast, and a colour that would do is shown',
   await expect(items.last()).toContainText('Its for leads to town, and nothing has that id.')
   await page.getByRole('checkbox', { name: 'Text needs 7:1' }).check()
   await expect.poll(asked).toEqual([false, true])
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('strict'))).toBe('on')
   await page.reload()
   await expect.poll(asked).toEqual([false, true, true])
 })
