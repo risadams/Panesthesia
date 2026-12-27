@@ -347,10 +347,13 @@ func TestNamesThatCouldBeTypedNext(t *testing.T) {
 	if got := first("'text'", "toUpp"); got.Name != "toUpperCase" {
 		t.Errorf("of text: %+v", got)
 	}
+	if got := first("'text'", "len"); got.Name != "length" {
+		t.Errorf("of how long text is: %+v", got)
+	}
 	if got := first("[1, 2]", "fil"); got.Name != "fill" {
 		t.Errorf("of a list: %+v", got)
 	}
-	for _, none := range [][2]string{{"", ""}, {"location.reload()", ""}, {"nope", "a"}, {"null", "a"}} {
+	for _, none := range [][2]string{{"", ""}, {"location.reload()", ""}, {"nope", "a"}, {"null", "a"}, {"'text'", "zzz"}} {
 		if got := s.Names(ctx, none[0], none[1]); len(got) != 0 {
 			t.Errorf("%q has %+v", none, got)
 		}

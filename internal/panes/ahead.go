@@ -240,8 +240,9 @@ func (p *page) names(ctx context.Context, of, part string) (holder, bool) {
 			return from, true
 		}
 		object = at.Result.ID
-		if maker == "String" {
-			from.names["length"] = strings.Contains("length", part)
+		const length = "length" // Each text has its own, so it isn't among those of what makes them.
+		if maker == "String" && strings.Contains(length, part) {
+			from.names[length] = true
 		}
 	}
 	list := map[string]any{"objectGroup": namesGroup, "returnByValue": true, "throwOnSideEffect": of != ""} // The browser won't list a window's names otherwise.

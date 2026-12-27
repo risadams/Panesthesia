@@ -174,7 +174,7 @@ func inParts(given []object, of *chromium.Page) []Value {
 		text, style := given[0].words(false), ""
 		rest = given[1:]
 		var plain strings.Builder
-		close := func() {
+		finish := func() {
 			if plain.Len() > 0 {
 				all = append(all, words(short(plain.String()), style))
 				plain.Reset()
@@ -193,10 +193,10 @@ func inParts(given []object, of *chromium.Page) []Value {
 				plain.WriteString(text[:at])
 				switch {
 				case mark == 'c':
-					close()
+					finish()
 					style = rest[0].words(false)
 				case (mark == 'o' || mark == 'O') && rest[0].Type == "object":
-					close()
+					finish()
 					all = append(all, rest[0].value(of))
 				default:
 					plain.WriteString(rest[0].words(false))
@@ -208,7 +208,7 @@ func inParts(given []object, of *chromium.Page) []Value {
 			text = text[at+2:]
 		}
 		plain.WriteString(text)
-		close()
+		finish()
 	}
 	for i, one := range rest {
 		if i > 0 || len(rest) < len(given) {
