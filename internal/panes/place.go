@@ -147,6 +147,7 @@ func (s *Service) watch(ctx context.Context, p *page) error {
 		},
 		"Page.frameNavigated": func(load string) {
 			p.where.crashed.Store(false)
+			p.dealing.Store(nil)
 			p.interrupted()
 			s.withdraw(p, "files", "certificate") // It was the page before that wanted them.
 			s.certificates.undoubted(p)
@@ -373,6 +374,7 @@ func (p *page) travel(ctx context.Context, where string) error {
 	if err != nil || been.at(been.Current+step) == "" {
 		return err
 	}
+	p.hearOut(ctx)
 	return p.Call(ctx, "Page.navigateToHistoryEntry", map[string]any{"entryId": been.Entries[been.Current+step].ID}, nil)
 }
 

@@ -110,23 +110,9 @@ func TestLeavingAPageWithSomethingUnsaved(t *testing.T) {
 	ctx, s, site := running(t)
 	a := askerOf(s)
 	openQuestions(ctx, t, s, site)
-	for _, pane := range reference {
-		ask(ctx, t, s, pane.ID, "window.clicks = 0, addEventListener('click', () => clicks++), clicks")
-	}
 	pressNamed(ctx, t, s, 5, "unsaved")
 	repeated(ctx, t, s)
-	seen := map[int]string{}
-	for _, pane := range reference {
-		seen[pane.ID] = ask(ctx, t, s, pane.ID, "`${clicks} clicks, used ${navigator.userActivation.hasBeenActive}`")
-	}
-	// It has failed once in CI, and nobody knows why (#107). This says what each pane had seen.
-	defer func() {
-		if t.Failed() {
-			s.sync.mu.Lock()
-			defer s.sync.mu.Unlock()
-			t.Logf("asked by %+v, seen %v, notes %v", a.current(), seen, s.sync.notes)
-		}
-	}()
+	// Nothing is asked of the pages here, because that would give them time to say what they want (#107).
 	for _, leave := range []bool{false, true} {
 		opened := make(chan error, 1)
 		go func() { _, err := s.Open(ctx, site+"/text"); opened <- err }()
@@ -144,6 +130,27 @@ func TestLeavingAPageWithSomethingUnsaved(t *testing.T) {
 		for _, pane := range reference {
 			ready(ctx, t, s, pane.ID, want)
 		}
+	}
+}
+
+// A page says that it wants to be asked once it has dealt with a press, and one that is slow can be
+// left before that.
+func TestLeavingAPageThatIsSlowToChange(t *testing.T) {
+	ctx, s, site := running(t)
+	a := askerOf(s)
+	openQuestions(ctx, t, s, site)
+	for _, pane := range reference {
+		ask(ctx, t, s, pane.ID, `for (const kind of ['touchstart', 'mousedown']) addEventListener(kind, () => { for (const end = performance.now() + 800; performance.now() < end;); }, { once: true }); 1`)
+	}
+	pressNamed(ctx, t, s, 5, "unsaved")
+	opened := make(chan error, 1)
+	go func() { _, err := s.Open(ctx, site+"/text"); opened <- err }()
+	eventually(ctx, t, "asked in every pane", func() bool { q := a.current(); return q.Kind == "leave" && len(q.Panes) == len(reference) })
+	if err := s.Answer(ctx, a.current().ID, Answer{OK: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-opened; err != nil {
+		t.Fatal(err)
 	}
 }
 

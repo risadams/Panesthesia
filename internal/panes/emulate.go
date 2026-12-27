@@ -547,6 +547,7 @@ func (s *Service) Change(ctx context.Context, pane Pane) error {
 	s.became(pane)
 	if pane.Own != before.Own || pane.Stays != before.Stays {
 		if to := pane.where(others); to != "" && to != page.where.address() {
+			page.hearOut(ctx)
 			return page.Send("Page.navigate", map[string]any{"url": to})
 		}
 	}
@@ -582,6 +583,7 @@ func (p *page) reload(ctx context.Context, fresh bool) error {
 	if now == "" {
 		return nil
 	}
+	p.hearOut(ctx)
 	if been.Entries[been.Current].By == "form_submit" {
 		address, _, _ := strings.Cut(now, "#") // With one it would only scroll.
 		return p.Call(ctx, "Page.navigate", map[string]any{"url": address}, nil)

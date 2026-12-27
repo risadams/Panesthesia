@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A page left just after a press could go without asking about something unsaved, in some panes and not in others. Every pane asks now. (#107)
+
 ## [0.1.0] - 2026-12-26
 
 The foundation: one page at every width at once, and tools that look at all of them.
