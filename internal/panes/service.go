@@ -171,8 +171,9 @@ type page struct {
 	held     *action // A press that a finger will make once it is let go of.
 	keysDown map[string]bool
 
-	using   sync.Mutex // Held while something is done in it, because the user and an agent may both.
-	gesture []action   // What a finger is doing in it. Only Input uses this.
+	using   sync.Mutex                    // Held while something is done in it, because the user and an agent may both.
+	dealing atomic.Pointer[chan struct{}] // Closed once the page has dealt with what was done in it last. Nil if nothing was.
+	gesture []action                      // What a finger is doing in it. Only Input uses this.
 
 	where   whereabouts
 	stopped atomic.Bool // Whether its page waits for an answer, and does nothing until then.
@@ -543,6 +544,7 @@ func (s *Service) navigate(ctx context.Context, page *page, full string) error {
 		Problem string `json:"errorText"`
 		Load    string `json:"loaderId"`
 	}
+	page.hearOut(ctx)
 	err := page.Call(ctx, "Page.navigate", map[string]any{"url": full}, &answer)
 	// One that another took the place of never comes, and may be heard of after that other.
 	if err == nil && answer.Problem != "net::ERR_ABORTED" && page.where.turning.asked(answer.Load) {

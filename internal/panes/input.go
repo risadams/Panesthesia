@@ -2,7 +2,6 @@ package panes
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"runtime"
 	"time"
@@ -121,13 +120,42 @@ func (s *Service) do(ctx context.Context, page *page, event Event) error {
 		return page.Send(method, params)
 	}
 	// The rest can move focus or change the page, and what comes next depends on that.
-	waiting, cancel := context.WithTimeout(ctx, handling)
-	defer cancel()
-	err = page.Call(waiting, method, params, nil)
-	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+	dealt := make(chan struct{})
+	page.dealing.Store(&dealt)
+	answered := make(chan error, 1)
+	go func() {
+		defer close(dealt)
+		waiting, cancel := context.WithTimeout(context.WithoutCancel(ctx), repeating)
+		defer cancel()
+		answered <- page.Call(waiting, method, params, nil)
+	}()
+	select {
+	case err := <-answered:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(handling):
 		return nil // It has it, and is slow.
 	}
-	return err
+}
+
+// hearOut waits until a page has dealt with what was done in it last, if anything was. Only then does
+// the browser know whether the page wants to be asked before it is left. One that is stuck is left all
+// the same.
+func (p *page) hearOut(ctx context.Context) {
+	dealt := p.dealing.Load()
+	if dealt == nil || p.stopped.Load() || p.where.crashed.Load() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, describing)
+	defer cancel()
+	select {
+	case <-*dealt:
+	case <-ctx.Done():
+		return
+	}
+	// The browser hears that a press is done a moment before it hears what the page made of it.
+	_ = p.Call(ctx, "Runtime.evaluate", map[string]any{"expression": "0"}, nil)
 }
 
 // holding names the button that a DOM event's buttons say is held down.
