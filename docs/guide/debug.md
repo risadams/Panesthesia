@@ -4,18 +4,53 @@ Press **Debug** in the rail. It has six parts. The last is [the browser's own De
 
 ## Console
 
-What the pages log, and what goes wrong in them. A message that several panes give is one line, with the widths it came from.
+What the pages log, and what goes wrong in them. A message from every pane is one line. If only some panes gave it, their widths are beside it.
 
 A pane whose page has had errors shows how many beside its name. Press that number to open the console with that pane's lines, or choose a pane at the top of the console.
 
-Type a script at the bottom and press <kbd>Enter</kbd> to run it in every pane. If the answers differ, you see each one and where it came from:
+Type a script at the bottom and press <kbd>Enter</kbd> to run it in every pane. That's a quick way to ask a question of every width at once. If the answers differ, you see each one and where it came from:
 
-![The console, with a script that counts the columns of the shop at each width](../img/console-light.webp#gh-light-mode-only)
-![The console, with a script that counts the columns of the shop at each width](../img/console-dark.webp#gh-dark-mode-only)
+![The console, with an object that differs from pane to pane opened under its line](../img/console-light.webp#gh-light-mode-only)
+![The console, with an object that differs from pane to pane opened under its line](../img/console-dark.webp#gh-dark-mode-only)
 
-That's a quick way to ask a question of every width at once.
+### What's in a line
 
-Type in **Find a line** to keep only the lines with those words, or choose errors, warnings, logs or what you ran.
+- **An object** opens under its line, in every pane at once. What isn't the same everywhere is marked, however deep it is, and **Only what differs between the panes** leaves out the rest. **Copy** gives you the whole object as JSON.
+- **An element** has **Pick it in every pane**, which outlines it on the canvas as [Build](inspector.md) does.
+- **A table** from `console.table` can be sorted by any column, and each cell says what differs.
+- **A group** folds. The page says whether it begins open.
+- **An error** opens to the calls that led to it. Those in a library stay folded until you ask for them.
+
+Colours that a page gives its own words with `%c` are kept, but made lighter or darker where you couldn't read them. High Contrast leaves them out.
+
+Something marked **Read it** is only worked out when it's read. The page's own code does that, so it waits until you press.
+
+Type in **Find a line** to keep only the lines with those words, or choose errors, warnings, logs or scripts.
+
+### Typing a script
+
+Names that could come next are listed as you type, with what each one is now. If only some panes have one, it says which.
+
+![The names that could come next in a script, with what each one is in every pane](../img/console-names-light.webp#gh-light-mode-only)
+![The names that could come next in a script, with what each one is in every pane](../img/console-names-dark.webp#gh-dark-mode-only)
+
+| Key | What it does |
+| --- | --- |
+| <kbd>Tab</kbd> | Takes the name that's marked |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Choose another name, or go through what you ran before |
+| <kbd>Esc</kbd> | Closes the list |
+| <kbd>Enter</kbd> | Runs the script, or takes a name that you chose with the arrows |
+| <kbd>Shift</kbd> <kbd>Enter</kbd> | Starts a new line |
+
+Under the field is what the script comes to so far. The browser stops it before it changes anything, and if it can't be sure, the script waits for <kbd>Enter</kbd>. Reading cookies or storage counts as something it can't be sure of.
+
+### How the console works
+
+The button at the end of the row has three choices, which are kept:
+
+- **Keep the lines when a page loads again.** A line says where each page began. Objects from an earlier page can't be opened any more.
+- **Show the time of each line.**
+- **Show an answer while I type.** On, until you turn it off.
 
 ## Network
 

@@ -185,8 +185,9 @@ type page struct {
 
 	opening []string // The browser's names for what begin gave it. Only for whoever holds mu, once it is open.
 
-	worldMu sync.Mutex
-	world   string // The browser's name for where page.js runs in the page that is open.
+	worldMu     sync.Mutex
+	world       string // The browser's name for where page.js runs in the page that is open.
+	worldNumber int    // The same as DOM.resolveNode takes it.
 }
 
 // Tell is what the panes have to say that nobody asked for.

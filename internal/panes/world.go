@@ -66,9 +66,10 @@ func (p *page) inWorld(ctx context.Context, function string, result any, argumen
 func (p *page) settleIn(params json.RawMessage) bool {
 	var made struct {
 		Context struct {
-			Name string `json:"name"`
-			ID   string `json:"uniqueId"`
-			Of   struct {
+			Name   string `json:"name"`
+			ID     string `json:"uniqueId"`
+			Number int    `json:"id"`
+			Of     struct {
 				Frame string `json:"frameId"`
 			} `json:"auxData"`
 		} `json:"context"`
@@ -78,7 +79,7 @@ func (p *page) settleIn(params json.RawMessage) bool {
 	}
 	p.worldMu.Lock()
 	defer p.worldMu.Unlock()
-	p.world = made.Context.ID
+	p.world, p.worldNumber = made.Context.ID, made.Context.Number
 	return true
 }
 
@@ -181,7 +182,7 @@ func (s *Service) prepare(ctx context.Context, p *page) error {
 	})
 	// The page has gone, and what it said goes with it.
 	p.On("Runtime.executionContextsCleared", func(json.RawMessage) {
-		s.console.forget(p.id)
+		s.console.loaded(p.id)
 		s.logged()
 	})
 	// Without this none of these events are sent.

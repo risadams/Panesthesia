@@ -42,6 +42,7 @@ Rose moves, teal holds still, and the rest is paper and ink.
 | Good | `#38602f` | `#7fae6a` | "Fits at 390" |
 | Waiting | `#7a5100` | `#d9a13f` | "Still loading" |
 | Wrong | `#8f0044` | `#e8659a` | "Scrolls sideways" |
+| Named | `#6b3a6e` | `#b183b5` | Names in the console, and words of a script |
 
 Text colours hold 4.5:1 on all three papers, and edges hold 3:1. Good, waiting and wrong always come with words. Never tint the page inside a pane: it isn't ours.
 

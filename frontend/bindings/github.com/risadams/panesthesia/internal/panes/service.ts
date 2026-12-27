@@ -39,6 +39,13 @@ export function AddToNote(id: number, text: string): $CancellablePromise<void> {
 }
 
 /**
+ * Ahead works out what a script comes to in every pane that is awake, if that changes nothing there.
+ */
+export function Ahead(script: string): $CancellablePromise<$models.Outcome[] | null> {
+    return $Call.ByID(3660672204, script);
+}
+
+/**
  * Answer answers a question in every pane that asked it. Those that follow and are about to ask it
  * get the same answer.
  */
@@ -291,6 +298,13 @@ export function InFront(is: boolean): $CancellablePromise<void> {
 }
 
 /**
+ * InWords returns a value as text to copy: as JSON if it can be, and an element as HTML.
+ */
+export function InWords(held: number): $CancellablePromise<string> {
+    return $Call.ByID(2574063557, held);
+}
+
+/**
  * Input passes on what was done in a pane, in order, and has the others do the same. The window
  * sends one batch at a time: two calls at once could swap a press and its release.
  */
@@ -299,10 +313,24 @@ export function Input(id: number, events: $models.Event[] | null): $CancellableP
 }
 
 /**
+ * Inside opens values of the console: the same one in each pane that said it.
+ */
+export function Inside(held: number[] | null): $CancellablePromise<$models.Opened[] | null> {
+    return $Call.ByID(2288619639, held);
+}
+
+/**
  * KeepEarlier keeps a picture of the whole page in every pane that is awake, to compare it with later.
  */
 export function KeepEarlier(): $CancellablePromise<$models.Earlier> {
     return $Call.ByID(1787917230);
+}
+
+/**
+ * KeepLines sets whether what a page said stays when the pane loads another.
+ */
+export function KeepLines(keep: boolean): $CancellablePromise<void> {
+    return $Call.ByID(845573293, keep);
 }
 
 /**
@@ -333,6 +361,14 @@ export function Links(): $CancellablePromise<$models.Leading[] | null> {
  */
 export function Mark(kinds: string[] | null): $CancellablePromise<void> {
     return $Call.ByID(1478786978, kinds);
+}
+
+/**
+ * Names returns what can follow a value, or what a page has if that is empty, for someone who has
+ * typed the start of it. What only some panes have is among them.
+ */
+export function Names($of: string, part: string): $CancellablePromise<$models.Name[] | null> {
+    return $Call.ByID(1195991173, $of, part);
 }
 
 /**
@@ -427,10 +463,24 @@ export function PointLayer(id: number, layer: number, pick: boolean): $Cancellab
 }
 
 /**
+ * PointLogged is Point for an element that a page put in its console.
+ */
+export function PointLogged(held: number, pick: boolean): $CancellablePromise<$models.Element> {
+    return $Call.ByID(3925014633, held, pick);
+}
+
+/**
  * PutAway puts a pane's keyboard away, as its own key for that does. The field is left.
  */
 export function PutAway(id: number): $CancellablePromise<void> {
     return $Call.ByID(1130649566, id);
+}
+
+/**
+ * ReadField works out a field of a value that is only worked out when it is read. The page's own code does that.
+ */
+export function ReadField(held: number, name: string): $CancellablePromise<$models.Value> {
+    return $Call.ByID(530264613, held, name);
 }
 
 /**
