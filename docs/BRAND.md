@@ -38,7 +38,7 @@ Rose moves, teal holds still, and the rest is paper and ink.
 | Ink | `#1a1614` | `#f4ecdd` | Text |
 | Quiet ink | `#625950` | `#a89e8f` | Sizes, times and labels |
 | Edge | `#7d6e54` | `#8c7f6d` | Outlines of panes and controls |
-| Plum | `#6b3a6e` | `#b183b5` | Selectors, and code in a line |
+| Plum | `#6b3a6e` | `#b183b5` | Selectors, names in the console, and code in a line |
 | Good | `#38602f` | `#7fae6a` | "Fits at 390" |
 | Waiting | `#7a5100` | `#d9a13f` | "Still loading" |
 | Wrong | `#8f0044` | `#e8659a` | "Scrolls sideways" |

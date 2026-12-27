@@ -23,7 +23,7 @@ function contrast(one: string, other: string): number {
   return (high + 0.05) / (low + 0.05)
 }
 
-const TEXT = ['ink', 'quiet', 'still', 'good', 'waiting', 'wrong']
+const TEXT = ['ink', 'quiet', 'still', 'good', 'waiting', 'wrong', 'plum']
 const GROUNDS = ['paper', 'warm', 'deep']
 
 describe.each(['ink', 'corporate', 'phosphor', 'contrast'])('%s', (look) => {
@@ -33,6 +33,12 @@ describe.each(['ink', 'corporate', 'phosphor', 'contrast'])('%s', (look) => {
     const faint = (pairs: string[][], floor: number) => pairs.filter(([one, other]) => contrast(all[one], all[other]) < floor).map(([one, other]) => `${one} on ${other}: ${contrast(all[one], all[other]).toFixed(2)}`)
     expect(faint(TEXT.flatMap((text) => GROUNDS.map((ground) => [text, ground])), least)).toEqual([])
     expect(faint([['on-accent', 'accent'], ['accent', 'paper'], ['paper', 'ink'], ['rail-ink', 'rail'], ['rail-quiet', 'rail']], least)).toEqual([])
+    // A line of the console with something wrong lies on a hint of its colour.
+    for (const kind of ['wrong', 'waiting']) {
+      const mixed = [1, 3, 5].map((at) => Math.round(parseInt(all[kind].slice(at, at + 2), 16) * 0.05 + parseInt(all.paper.slice(at, at + 2), 16) * 0.95))
+      all[`a hint of ${kind}`] = `#${mixed.map((part) => part.toString(16).padStart(2, '0')).join('')}`
+      expect(faint(TEXT.map((text) => [text, `a hint of ${kind}`]), least)).toEqual([])
+    }
     expect(faint([...GROUNDS.map((ground) => ['edge', ground]), ['accent', 'deep'], ['rail-accent', 'rail']], 3)).toEqual([])
   })
 })

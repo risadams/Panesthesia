@@ -1,6 +1,7 @@
 package panes
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -14,11 +15,14 @@ import (
 func shape(lines []Line) []string {
 	all := []string{}
 	for _, line := range lines {
-		by := map[int]int{}
+		by, unlike := map[int]int{}, ""
 		for _, said := range line.Said {
 			by[said.Pane] = said.Times
+			if said.Given != nil {
+				unlike += fmt.Sprintf(" %d says %s", said.Pane, said.Text)
+			}
 		}
-		all = append(all, strings.TrimSpace(fmt.Sprintf("%s: %s %v %s", line.Kind, line.Text, by, line.Where)))
+		all = append(all, strings.TrimSpace(fmt.Sprintf("%s: %s %v %s%s", line.Kind, line.Text, by, line.Where, unlike)))
 	}
 	return all
 }
@@ -52,6 +56,9 @@ func TestTheSameWordsFromSeveralPanesAreOneLine(t *testing.T) {
 	got := s.Console()
 	if last := []rune(got[len(got)-1].Text); len(got) != mostLines || len(last) != mostSaid+1 {
 		t.Errorf("it keeps %d lines, and %d characters", len(got), len(last))
+	}
+	if len(c.under) > mostLines || len(c.held) != 0 {
+		t.Errorf("it holds %d values, for %d lines", len(c.held), len(c.under))
 	}
 	s.ClearConsole()
 	if got := s.Console(); got == nil || len(got) != 0 {
@@ -173,7 +180,8 @@ func TestAScriptIsRunInEveryPane(t *testing.T) {
 	all := " map[1:1 2:1 3:1 4:1 5:1 6:1]"
 	for script, want := range map[string][]string{
 		"'a' + 1":                       {`answer: "a1"` + all},
-		"innerWidth > 800":              {"answer: false map[1:1 2:1 3:1]", "answer: true map[4:1 5:1 6:1]"},
+		"{a: 1}":                        {"answer: {a: 1}" + all},
+		"{ let a = 1; a + 1 }":          {"answer: 2" + all},
 		"await Promise.resolve([1, 2])": {"answer: [1, 2]" + all},
 		"nope":                          {"error: Uncaught ReferenceError: nope is not defined" + all},
 		"1 +":                           {"error: Uncaught SyntaxError: Unexpected end of input" + all},
@@ -195,6 +203,17 @@ func TestAScriptIsRunInEveryPane(t *testing.T) {
 				t.Errorf("%s: got %q, not %q", script, got[1:], want)
 				break
 			}
+		}
+	}
+	// What it comes to is one line, however much that differs.
+	run("innerWidth > 800")
+	lines := s.Console()
+	if len(lines) != 2 || len(lines[1].Said) != 6 {
+		t.Fatalf("it came to %q", shape(lines))
+	}
+	for _, said := range lines[1].Said {
+		if got := cmp.Or(said.Text, lines[1].Text); got != fmt.Sprint(said.Pane > 3) {
+			t.Errorf("pane %d came to %s", said.Pane, got)
 		}
 	}
 	// A pane that is alone is the only one that runs it.

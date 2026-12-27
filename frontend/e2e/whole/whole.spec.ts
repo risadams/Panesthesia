@@ -76,9 +76,23 @@ test('a page opens in six panes, moves together, and an agent tries CSS in it', 
     await page.getByLabel('Script').fill('console.warn(document.title), innerWidth > 700')
     await page.keyboard.press('Enter')
     const said = page.getByRole('log')
-    await expect(said.locator('.warning')).toHaveText(/Bakery.*Every pane/)
-    await expect(said.locator('.answer')).toHaveCount(2)
-    await expect(said.locator('.answer', { hasText: 'true' }).getByRole('button')).toHaveCount(4)
+    await expect(said.locator('.warning')).toContainText('Bakery')
+    await expect(said.locator('.warning .by')).toHaveCount(0) // Every pane said it.
+    await expect(said.locator('.line.answer')).toHaveText(/false 390 430 true 768 1024 1280 1920/)
+
+    // An object is opened in all of them, and a name that could come next is taken.
+    await page.getByLabel('Script').fill('({ kind: "bread", shelf: { wide: innerWidth } })')
+    await page.keyboard.press('Enter')
+    await said.locator('.line.answer').last().getByRole('button', { name: /^Open/ }).click()
+    await expect(said.locator('.row.differs')).toContainText('shelf')
+    await said.getByRole('button', { name: 'Open shelf', exact: true }).click()
+    await expect(said.locator('.row.differs').last()).toHaveText('wide: differs 700 390 430 768 768 1024 1024 1280 1280 1920 1920')
+    await page.getByLabel('Script').pressSequentially('document.tit')
+    await expect(page.getByRole('listbox', { name: 'What could come next' }).getByRole('option').first()).toHaveText('title "Bakery"')
+    await page.keyboard.press('Tab')
+    await expect(page.getByLabel('Script')).toHaveValue('document.title')
+    await expect(page.locator('.ahead')).toHaveText('Comes to "Bakery"')
+    await page.getByLabel('Script').fill('')
 
     // An element that is picked in one pane is found in all of them.
     await page.getByRole('button', { name: 'Build' }).click()

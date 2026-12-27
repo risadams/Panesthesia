@@ -33,6 +33,8 @@ The foundation: one page at every width at once, and tools that look at all of t
 - Write a rule of your own with a selector and a width, and change what an element says, in every pane. Copy, undo and the next start work as for other changes. (#169)
 - Pick a colour from any pane and copy it as hex, rgb, hsl or oklch. Pick two for their contrast, and what it's enough for. (#170)
 - **Debug** has one console for every pane, what the pages fetch, how fast each one is, and what the site has stored. (#60, #63, #67, #75, #76)
+- The console opens objects in every pane at once and marks what differs. It sorts tables, folds groups, keeps a page's colours readable, shows the calls behind an error, and picks an element that a page logged. (#242)
+- The console lists names as you type a script, with their values in each pane, and shows what the script comes to if it changes nothing. A script can have several lines, and lines can stay when a page loads again. (#242)
 - A pane shows how many errors its page has had, and pressing the number shows them. (#173)
 - Network shows the headers of a request and its answer, with cookies and keys covered until you ask. Network and Console can be narrowed by words and by kind. (#171)
 - Speed says how long a page takes to answer a press, and names the largest item and what jumped. Press a name to see it outlined in the panes. (#172)

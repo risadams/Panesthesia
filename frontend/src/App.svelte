@@ -23,6 +23,7 @@
   import Site from './lib/Site.svelte'
   import { walk } from './lib/walk.svelte'
   import { errorsOf } from './lib/console'
+  import { ways } from './lib/logging.svelte'
   import { DEVICES, nameOf, NETWORKS, ownSize, type Wanted } from './lib/devices'
   import type { Tool } from './lib/find'
   import FindTool from './lib/FindTool.svelte'
@@ -223,6 +224,7 @@
       void locate()
       for (const fits of (await Panes.Fitting()) ?? []) wide[fits.pane] ??= fits.wide
       errors = errorsOf((await Panes.Console()) ?? [])
+      if (ways.keep) await Panes.KeepLines(true)
       if (was) await Panes.Open(was).finally(welcome)
       else {
         try {
@@ -787,6 +789,13 @@
     if (!usual) return
     aim(false)
     took(await Panes.PickNoted(usual.id, note))
+  }
+  /** Picks an element that a page put in its console. */
+  async function pickLogged(held: number) {
+    const element = await Panes.PointLogged(held, true)
+    if (!element.name) throw new Error(element.shapes?.some(({ problem }) => problem === 'frame') ? 'it is in a frame, and only what is in the page itself can be picked here' : 'it is no longer in the page')
+    aim(false)
+    took(element)
   }
   function visit(to: string) {
     address = to
@@ -1790,7 +1799,7 @@
       />
     {/key}
   {:else if bench === 'Console'}
-    <Console {panes} {focus} {lines} bind:only={heard} {tabs} {pick} {attempt} close={() => (bench = undefined)} />
+    <Console {panes} {focus} {lines} bind:only={heard} {tabs} {pick} pickLogged={(held) => attempt(pickLogged(held))} {attempt} close={() => (bench = undefined)} />
   {:else if bench === 'Network'}
     <Network {panes} {tabs} {pick} close={() => (bench = undefined)} />
   {:else if bench === 'Speed'}

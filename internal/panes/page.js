@@ -1156,7 +1156,20 @@
     return told({ roots: rootsOf(element), x: box.left + box.width / 2, y: box.top + box.height / 2 }, pick)
   }
 
-  /** The element that another pane described. If it is picked, it is only looked for if it has gone. */
+  /** An element that the page put in its console. It is given by itself, and only pointed at then. */
+  let logged = null
+  function hold(element) {
+    logged = element
+  }
+  function pointLogged(pick) {
+    const element = logged?.nodeType === Node.ELEMENT_NODE ? logged : logged?.parentElement
+    logged = null
+    if (!element?.isConnected) return { problem: 'missing' }
+    if (pick && shown(element)) bringIn(element)
+    const box = element.getBoundingClientRect()
+    return told({ roots: rootsOf(element), x: box.left + box.width / 2, y: box.top + box.height / 2 }, pick)
+  }
+
   /** What is picked, for a note about it or for an agent that asks. */
   function pickedNow() {
     if (!picked?.isConnected) return { problem: 'missing' }
@@ -1175,6 +1188,7 @@
     return told({ roots: rootsOf(element), x: box.left + box.width / 2, y: box.top + box.height / 2 }, true)
   }
 
+  /** The element that another pane described. If it is picked, it is only looked for if it has gone. */
   function shapeOf(wanted, pick, anew) {
     let element = pick && !anew && picked?.isConnected ? picked : null
     if (!element) {
@@ -2670,6 +2684,8 @@
     marks: afresh(marks),
     pointAt: afresh(pointAt),
     pointLayer: afresh(pointLayer),
+    hold,
+    pointLogged: afresh(pointLogged),
     layers: afresh(layers),
     thePicked: () => (picked?.isConnected ? picked : null),
     shapeOf: afresh(shapeOf),

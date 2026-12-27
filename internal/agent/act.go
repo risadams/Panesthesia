@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -360,25 +361,30 @@ func latest(lines []string, none string) string {
 func (s *Service) console(_ context.Context, asked []int) string {
 	var lines []string
 	for _, line := range s.panes.Console() {
-		var ids []int
-		times := 0
+		// The same line can say something else in another pane.
+		var texts []string
+		ids, times := map[string][]int{}, map[string]int{}
 		for _, said := range line.Said {
-			if slices.Contains(asked, said.Pane) {
-				ids = append(ids, said.Pane)
-				times = max(times, said.Times)
+			if !slices.Contains(asked, said.Pane) {
+				continue
 			}
+			text := cmp.Or(said.Text, line.Text)
+			if ids[text] == nil {
+				texts = append(texts, text)
+			}
+			ids[text] = append(ids[text], said.Pane)
+			times[text] = max(times[text], said.Times)
 		}
-		if len(ids) == 0 {
-			continue
+		for _, said := range texts {
+			text := fmt.Sprintf("%s in %s: %s", line.Kind, among(ids[said], asked), tidy(said, 500))
+			if line.Where != "" {
+				text += " (" + tidy(line.Where, 200) + ")"
+			}
+			if times[said] > 1 {
+				text += fmt.Sprintf(", %d times", times[said])
+			}
+			lines = append(lines, text)
 		}
-		text := fmt.Sprintf("%s in %s: %s", line.Kind, among(ids, asked), tidy(line.Text, 500))
-		if line.Where != "" {
-			text += " (" + tidy(line.Where, 200) + ")"
-		}
-		if times > 1 {
-			text += fmt.Sprintf(", %d times", times)
-		}
-		lines = append(lines, text)
 	}
 	return latest(lines, "The pages have said nothing.")
 }

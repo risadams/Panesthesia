@@ -144,12 +144,18 @@ async function take(theme, port) {
 
     await press('Debug');
     const script = page.getByLabel('Script', { exact: true });
-    await script.fill("getComputedStyle(document.querySelector('.kites')).gridTemplateColumns.split(' ').length");
+    await script.fill("({ columns: getComputedStyle(document.querySelector('.kites')).gridTemplateColumns.split(' ').length, kites: 4, hero: { beside: innerWidth > 600, wide: innerWidth } })");
     await script.press('Enter');
     await rest(500);
-    await script.fill("matchMedia('(min-width: 600px)').matches");
-    await script.press('Enter');
+    const lines = page.getByRole('log');
+    await lines.getByRole('button', { name: /^Open/ }).last().click();
+    await rest(300);
+    await lines.evaluate((list) => list.scrollTo(0, 0));
+    await page.mouse.move(700, 20);
     await shot('console', 900);
+    await script.pressSequentially("document.querySelector('.hero').offset", { delay: 20 });
+    await shot('console-names', 900);
+    await script.fill('');
     await press('Network');
     await shot('network');
     await press('Speed');

@@ -83,6 +83,20 @@ export interface Box {
 }
 
 /**
+ * Call is one of the calls that led to a line.
+ */
+export interface Call {
+    "name": string;
+    "where": string;
+    "address": string;
+
+    /**
+     * Whether it is in a file that somebody else wrote, as far as its address says.
+     */
+    "library": boolean;
+}
+
+/**
  * Change is what is done to a rule: a line is turned off or on, rewritten, taken out or added.
  */
 export interface Change {
@@ -439,6 +453,29 @@ export interface Fetched {
      * Milliseconds, so far as is known. Zero while it waits.
      */
     "took": number;
+}
+
+/**
+ * Field is something in a value.
+ */
+export interface Field {
+    "name": string;
+
+    /**
+     * The key of an entry of a map.
+     */
+    "key": Value | null;
+    "value": Value;
+
+    /**
+     * Whether the object itself leaves it out when its fields are gone through.
+     */
+    "quiet": boolean;
+
+    /**
+     * Print is the same in two panes if all that is in it is, however deep. It is empty if that isn't known.
+     */
+    "print": string;
 }
 
 /**
@@ -912,10 +949,19 @@ export interface Line {
 
     /**
      * "error", "warning" or "log", or "run" for script that was run in the pages and "answer" for
-     * what that came to.
+     * what that came to, or "loaded" where a page was loaded and the lines before it were kept.
      */
     "kind": string;
+
+    /**
+     * All of it as words.
+     */
     "text": string;
+
+    /**
+     * The same in parts, one after the other.
+     */
+    "given": Value[] | null;
 
     /**
      * The file and the line, such as "shop.js:14", if it is known.
@@ -926,6 +972,26 @@ export interface Line {
      * The same in full.
      */
     "address": string;
+
+    /**
+     * What led there, the last call first, if that is worth saying.
+     */
+    "calls": Call[] | null;
+
+    /**
+     * "open" or "closed" if other lines are in it.
+     */
+    "group": string;
+
+    /**
+     * The line of the group that this is in, or 0.
+     */
+    "in": number;
+
+    /**
+     * When it was first said, in milliseconds since 1970.
+     */
+    "time": number;
 
     /**
      * By whom. The same words from several panes are one line.
@@ -1078,6 +1144,31 @@ export interface Meta {
 }
 
 /**
+ * Name is something that could be typed next.
+ */
+export interface Name {
+    "name": string;
+
+    /**
+     * Those that have it, if some don't.
+     */
+    "panes": number[] | null;
+
+    /**
+     * What it is in each, for the first few.
+     */
+    "values": Named[] | null;
+}
+
+/**
+ * Named is what a name is in one pane.
+ */
+export interface Named {
+    "pane": number;
+    "value": Value;
+}
+
+/**
  * Note is what a pane has to say about following another.
  */
 export interface Note {
@@ -1100,6 +1191,25 @@ export interface Note {
      * For "download", what the file would have been called.
      */
     "name": string;
+}
+
+/**
+ * Opened is what is in a value of the console, in one pane.
+ */
+export interface Opened {
+    "pane": number;
+    "held": number;
+    "fields": Field[] | null;
+
+    /**
+     * How many more there are than Fields has.
+     */
+    "left": number;
+
+    /**
+     * Why it can't be opened, if it can't.
+     */
+    "problem": string;
 }
 
 /**
@@ -1139,6 +1249,21 @@ export interface Options {
      * Sizes to add a pane of, beside those that everyone has.
      */
     "devices": Device[] | null;
+}
+
+/**
+ * Outcome is what a script would come to in a pane.
+ */
+export interface Outcome {
+    "pane": number;
+    "value": Value | null;
+
+    /**
+     * Why there is no value: "may change" if the browser can't be sure that it changes nothing,
+     * "wrong" with what is wrong in Text, or "unfinished" if it can't be read yet.
+     */
+    "says": string;
+    "text": string;
 }
 
 /**
@@ -1498,6 +1623,21 @@ export interface Ruled {
 export interface Said {
     "pane": number;
     "times": number;
+
+    /**
+     * What this pane's says, if it isn't the line's own words.
+     */
+    "text": string;
+
+    /**
+     * The same in parts, or nothing if it is as the line has it.
+     */
+    "given": Value[] | null;
+
+    /**
+     * For each part, what Inside takes to open it in this pane, or 0.
+     */
+    "held": number[] | null;
 }
 
 /**
@@ -1851,6 +1991,40 @@ export interface Usage {
      * In bytes.
      */
     "size": number;
+}
+
+/**
+ * Value is something from a page, in enough parts for the window to draw it. All of its words are
+ * the page's, so they are only ever text.
+ */
+export interface Value {
+    /**
+     * "words" for text that is said as it is, "string", "number", "boolean", "undefined", "null",
+     * "symbol", "function", "array", "object", "map", "set", "promise", "date", "regexp", "error",
+     * "element", "table", or "getter" for what is only worked out when it is read.
+     */
+    "kind": string;
+    "text": string;
+
+    /**
+     * CSS that the page wants for its words.
+     */
+    "style": string;
+
+    /**
+     * Some of what is in it.
+     */
+    "inside": Field[] | null;
+
+    /**
+     * Whether there is more than that.
+     */
+    "more": boolean;
+
+    /**
+     * What Inside takes to open it, or 0 if there is nothing to open.
+     */
+    "held": number;
 }
 
 /**

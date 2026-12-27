@@ -2,12 +2,14 @@ package panes
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 // object is a value in a page, as the browser describes it.
 type object struct {
+	ID          string          `json:"objectId"`
 	Type        string          `json:"type"`
 	Subtype     string          `json:"subtype"`
 	Class       string          `json:"className"`
@@ -22,10 +24,11 @@ type preview struct {
 	Description string `json:"description"`
 	Overflow    bool   `json:"overflow"` // Whether there is more.
 	Properties  []struct {
-		Name    string `json:"name"`
-		Type    string `json:"type"`
-		Subtype string `json:"subtype"`
-		Value   string `json:"value"`
+		Name    string   `json:"name"`
+		Type    string   `json:"type"`
+		Subtype string   `json:"subtype"`
+		Value   string   `json:"value"`
+		Inside  *preview `json:"valuePreview"` // For what console.table is given.
 	} `json:"properties"`
 	Entries []struct {
 		Key   *preview `json:"key"`
@@ -48,7 +51,7 @@ func (o object) words(quoted bool) string {
 		return "undefined"
 	case o.Subtype == "null":
 		return "null"
-	case o.Subtype == "error":
+	case slices.Contains([]string{"error", "node", "date", "regexp"}, o.Subtype):
 		return o.Description
 	case o.Preview != nil && (len(o.Preview.Properties) > 0 || len(o.Preview.Entries) > 0 || o.Subtype == "array"):
 		return o.Preview.words()
@@ -93,6 +96,9 @@ func (p *preview) words() string {
 			value = strconv.Quote(value)
 		case "function":
 			value = "ƒ"
+		}
+		if property.Inside != nil {
+			value = property.Inside.words()
 		}
 		if p.Subtype != "array" || property.Name != strconv.Itoa(i) {
 			value = property.Name + ": " + value
