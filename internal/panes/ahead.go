@@ -75,6 +75,9 @@ func (s *Service) Ahead(ctx context.Context, script string) []Outcome {
 		switch {
 		case err != nil, made.misspelt(): // It may also have taken too long, such as a loop that isn't written yet.
 			answer.Says = "unfinished"
+			if err != nil {
+				answer.Text = err.Error()
+			}
 		case made.Fault != nil && made.Fault.Exception != nil && made.Fault.Exception.Class == "EvalError":
 			answer.Says = "may change"
 		case made.Fault != nil:

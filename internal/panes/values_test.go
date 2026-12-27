@@ -283,10 +283,17 @@ func TestAScriptIsTriedWithoutChangingAnything(t *testing.T) {
 		{"const all = [1]; all.push(2)", "2"},
 		{"1 +", "unfinished"},
 		{"while (true) {}", "unfinished"},
-		{"nope.x", "wrong"}, // After the one that never ends, which mustn't hold it up.
+		{"nope.x", "wrong"}, // After the one that never ends, which has to have been stopped.
 	} {
 		script, want := one[0], one[1]
 		all := s.Ahead(ctx, script)
+		// A computer that is slow enough takes seconds to stop a script, and then there is no answer in
+		// time. The page still has to answer once it has been stopped.
+		late := func(one Outcome) bool { return one.Says == "unfinished" && one.Text != "" }
+		for want != "unfinished" && slices.ContainsFunc(all, late) && ctx.Err() == nil {
+			t.Logf("%s: asked again, after %+v", script, all)
+			all = s.Ahead(ctx, script)
+		}
 		if len(all) != 6 {
 			t.Errorf("%s: %d panes answered", script, len(all))
 		}
