@@ -112,7 +112,7 @@
     flex: none;
     max-width: 40%;
     overflow-wrap: anywhere;
-    color: var(--named);
+    color: var(--plum);
   }
 
   .quiet .name {

@@ -16,7 +16,7 @@
   --good: light-dark(#38602f, #7fae6a);
   --waiting: light-dark(#7a5100, #d9a13f);
   --wrong: light-dark(#8f0044, #e8659a);
-  --named: light-dark(#6b3a6e, #b183b5);
+  --plum: light-dark(#6b3a6e, #b183b5);
   --rail: #14100e;
   --rail-ink: #f4ecdd;
   --rail-quiet: #a89e8f;
@@ -60,7 +60,7 @@
   --good: light-dark(#2f6b45, #74b48c);
   --waiting: light-dark(#7a5200, #d6a84e);
   --wrong: light-dark(#a53a3a, #e58a8a);
-  --named: light-dark(#55507a, #a9a2d6);
+  --plum: light-dark(#55507a, #a9a2d6);
   --rail: light-dark(#1d2530, #0e1218);
   --rail-ink: #e4e8ee;
   --rail-quiet: #a3adba;
@@ -87,7 +87,7 @@
   --good: light-dark(#1b6433, #5ee08a);
   --waiting: light-dark(#6f4a00, #e6b450);
   --wrong: light-dark(#a1302f, #f0787a);
-  --named: light-dark(#24636e, #6fcbd6);
+  --plum: light-dark(#24636e, #6fcbd6);
   --rail: light-dark(#16241a, #000000);
   --rail-ink: #d3f0d8;
   --rail-quiet: #86a98c;
@@ -116,7 +116,7 @@
   --good: light-dark(#0a5a24, #7be38f);
   --waiting: light-dark(#663f00, #ffd23f);
   --wrong: light-dark(#9e001c, #ff8c9a);
-  --named: light-dark(#5c1a8a, #e0a8ff);
+  --plum: light-dark(#5c1a8a, #e0a8ff);
   --rail: #000000;
   --rail-ink: #ffffff;
   --rail-quiet: #d0d0d0;

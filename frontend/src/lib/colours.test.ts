@@ -23,7 +23,7 @@ function contrast(one: string, other: string): number {
   return (high + 0.05) / (low + 0.05)
 }
 
-const TEXT = ['ink', 'quiet', 'still', 'good', 'waiting', 'wrong', 'named']
+const TEXT = ['ink', 'quiet', 'still', 'good', 'waiting', 'wrong', 'plum']
 const GROUNDS = ['paper', 'warm', 'deep']
 
 describe.each(['ink', 'corporate', 'phosphor', 'contrast'])('%s', (look) => {

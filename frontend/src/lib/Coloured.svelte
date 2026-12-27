@@ -19,7 +19,7 @@
   }
 
   .word {
-    color: var(--named);
+    color: var(--plum);
   }
 
   .comment {

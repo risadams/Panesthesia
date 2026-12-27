@@ -42,7 +42,7 @@
 
   .word,
   .name {
-    color: var(--named);
+    color: var(--plum);
   }
 
   .quiet {

@@ -132,10 +132,16 @@
   function leave(event: Event) {
     if (event.target instanceof Node && !menu?.contains(event.target)) choosing = false
   }
+  function escape(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || !choosing) return
+    choosing = false
+    // Not every browser gives the keys to a box that is pressed.
+    if (document.activeElement === document.body || menu?.contains(document.activeElement)) menu?.querySelector('button')?.focus()
+  }
   const all = $state<Record<number, boolean>>({}) // Whose calls in libraries show too.
 </script>
 
-<svelte:window onpointerdown={leave} />
+<svelte:window onpointerdown={leave} onkeydown={escape} />
 
 <Bench title="Console" about={ways.keep ? 'Every pane, with what earlier pages said' : 'Every pane, since its page was loaded'} {tabs} {close}>
   <div class="bar">
@@ -151,18 +157,7 @@
       {#each panes as pane (pane.id)}<option value={pane.id}>{nameOf(pane)}</option>{/each}
     </select>
     <button disabled={lines.length === 0} onclick={() => attempt(Panes.ClearConsole())}>Clear</button>
-    <!-- Escape closes what is open in it. -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div
-      class="ways"
-      bind:this={menu}
-      onkeydown={(event) => {
-        if (event.key !== 'Escape' || !choosing) return
-        event.stopPropagation()
-        choosing = false
-        menu?.querySelector('button')?.focus()
-      }}
-    >
+    <div class="ways" bind:this={menu}>
       <button class="icon" aria-label="How the console works" title="How the console works" aria-expanded={choosing} onclick={() => (choosing = !choosing)}><Icon name="settings" /></button>
       {#if choosing}
         <div class="choices" role="group" aria-label="How the console works">
