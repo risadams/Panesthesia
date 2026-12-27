@@ -271,20 +271,21 @@ func TestAScriptIsTriedWithoutChangingAnything(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Settle(ctx)
-	for script, want := range map[string]string{
-		"1 + 1":                                 "2",
-		"{a: 1}.a":                              "unfinished",
-		"const n = 4\nn + 1":                    "5",
-		"document.querySelectorAll('a').length": "1",
-		"kite":                                  "Kite",
-		"kite.cost":                             "may change",
-		"document.title = 'x'":                  "may change",
-		"location.reload()":                     "may change",
-		"const all = [1]; all.push(2)":          "2",
-		"1 +":                                   "unfinished",
-		"while (true) {}":                       "unfinished",
-		"nope.x":                                "wrong",
+	for _, one := range [][2]string{
+		{"1 + 1", "2"},
+		{"{a: 1}.a", "unfinished"},
+		{"const n = 4\nn + 1", "5"},
+		{"document.querySelectorAll('a').length", "1"},
+		{"kite", "Kite"},
+		{"kite.cost", "may change"},
+		{"document.title = 'x'", "may change"},
+		{"location.reload()", "may change"},
+		{"const all = [1]; all.push(2)", "2"},
+		{"1 +", "unfinished"},
+		{"while (true) {}", "unfinished"},
+		{"nope.x", "wrong"}, // After the one that never ends, which mustn't hold it up.
 	} {
+		script, want := one[0], one[1]
 		all := s.Ahead(ctx, script)
 		if len(all) != 6 {
 			t.Errorf("%s: %d panes answered", script, len(all))

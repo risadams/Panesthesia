@@ -38,7 +38,10 @@ type Named struct {
 }
 
 const (
-	tryingFor  = 400 * time.Millisecond // For what is only tried while someone types.
+	tryingFor = 400 * time.Millisecond // For what is only tried while someone types. The browser stops it then.
+	// A slow computer stops it later. What is asked before it has stopped would wait behind it and
+	// have no answer, so this waits for the browser, unless the page itself is stuck.
+	waitingFor = 4 * time.Second
 	mostNames  = 40
 	valuedToo  = 14
 	aheadGroup = "ahead" // What holds objects while they are looked at. Each lets go of its own.
@@ -54,7 +57,7 @@ var declares = regexp.MustCompile(`(?m)^\s*(const|let|class)\s`)
 
 // Ahead works out what a script comes to in every pane that is awake, if that changes nothing there.
 func (s *Service) Ahead(ctx context.Context, script string) []Outcome {
-	ctx, cancel := context.WithTimeout(ctx, 2*tryingFor)
+	ctx, cancel := context.WithTimeout(ctx, waitingFor)
 	defer cancel()
 	block := declares.MatchString(script) // What it declares would stay, unless it is in a block.
 	return eachAwake(s, func(id int, p *page) (Outcome, bool) {
@@ -145,7 +148,7 @@ func (s *Service) Names(ctx context.Context, of, part string) []Name {
 	if of == "" && part == "" {
 		return all
 	}
-	ctx, cancel := context.WithTimeout(ctx, 4*tryingFor)
+	ctx, cancel := context.WithTimeout(ctx, waitingFor)
 	defer cancel()
 	low := strings.ToLower(part)
 	holders := eachAwake(s, func(_ int, p *page) (holder, bool) { return p.names(ctx, of, low) })
